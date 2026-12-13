@@ -44,6 +44,9 @@ Not screenshots:
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `architecture.svg`, `architecture-dark.svg` | The diagram in the README, for GitHub's light and dark themes                                  |
 | `social-preview.png`                        | 1280 × 640, for the repository's social preview (GitHub: Settings → General → Social preview) |
+| `social-preview.jpg`                        | The same at 1200 × 630, the website's link preview (`og:image`)                                |
 
 The diagram is plain SVG in the colours of [docs/design.md](../design.md) §2; change both files
-together. The social preview is the mark, the name and `panels.png` on the brand teal.
+together. The social preview is the mark, the name and `panels.png` on the brand teal. The JPEG is the PNG
+scaled to 1260 × 630, 30 px cropped off each side, at quality 88 (about 65 KB); make it again when
+the PNG changes.

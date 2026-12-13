@@ -8,7 +8,7 @@ All notable changes are listed here. The format follows
 
 - A website: one page on what Panelkeeper is, the admin page, the Homey app, the tablets it runs on,
   the demo and the guides, in `website/`: `pnpm site` to see it, `pnpm deploy:website` to put it on
-  your own host.
+  your own host, with its canonical address, structured data, `robots.txt` and `sitemap.xml`.
 - Linux installer: `PK_SSH=lan` allows SSH logins only from private addresses, and `PK_SSH=off`
   turns SSH off. The default, `on`, works as before.
 - Linux tablets: the kiosk and the agent are no longer in the `input` group, which could read every

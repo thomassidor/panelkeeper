@@ -16,8 +16,10 @@ node website/build.ts                       # the published folder, in website/_
   [build.ts](build.ts) lists where each is served; add a file there when the page uses a new one.
 - The look and words follow [docs/design.md](../docs/design.md), Decision 9. It loads nothing from
   other sites.
-- `test/site.test.ts` checks that every picture, font and section link resolves, and that every
-  link into the repo points at a file that exists. A renamed guide fails the test.
+- `test/site.test.ts` checks that every picture, font and section link resolves, that every
+  link into the repo points at a file that exists, that the page has no inline script or style
+  (the host's CSP allows only the site's own files), and that every picture but the mark has
+  alt text. A renamed guide fails the test.
 - `pnpm deploy:website` builds it for its real address and runs your own deploy command on the
   folder. Both are yours, so they go in `deploy/local.env` (gitignored) or the environment:
 
@@ -28,3 +30,14 @@ node website/build.ts                       # the published folder, in website/_
 
   `{dir}` becomes the built folder; `--dry-run` builds it and prints the command. Any host that
   serves static files will do.
+
+  The address goes into the page where it has to be absolute: the canonical link, the link
+  preview (`og:url`, `og:image`), the structured data for search engines (a
+  `<script type="application/ld+json">`, which is data, not a script, so the CSP allows it), and
+  the `robots.txt` and `sitemap.xml` the build adds. Two more settings, both optional, name who
+  made the site, in the footer and in the structured data:
+
+  ```sh
+  PK_WEBSITE_AUTHOR_NAME=Your Name
+  PK_WEBSITE_AUTHOR_URL=https://you.example.com/
+  ```

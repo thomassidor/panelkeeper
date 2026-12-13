@@ -717,6 +717,10 @@ figcaption {
   font-size: 13px;
   width: 100%;
 }
+.foot .fine a {
+  font-size: inherit;
+  text-decoration: underline;
+}
 
 /* Phones (docs/design.md §4): the header keeps the mark and GitHub; sections are one column */
 @media (max-width: 860px) {
