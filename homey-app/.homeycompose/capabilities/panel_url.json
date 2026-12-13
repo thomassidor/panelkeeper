@@ -1,6 +1,11 @@
 {
   "type": "string",
-  "title": { "en": "Page" },
+  "title": {
+    "en": "Page",
+    "nl": "Pagina",
+    "de": "Seite",
+    "da": "Side"
+  },
   "getable": true,
   "setable": false,
   "uiComponent": null

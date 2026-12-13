@@ -10,10 +10,16 @@
     "local"
   ],
   "name": {
-    "en": "Panelkeeper"
+    "en": "Panelkeeper",
+    "nl": "Panelkeeper",
+    "de": "Panelkeeper",
+    "da": "Panelkeeper"
   },
   "description": {
-    "en": "Control your wall tablets"
+    "en": "Control your wall tablets",
+    "nl": "Bedien je wandtablets",
+    "de": "Steuere deine Wandtablets",
+    "da": "Styr dine vægtablets"
   },
   "category": [
     "appliances"
@@ -27,6 +33,39 @@
       "screen",
       "camera",
       "motion",
+      "Android",
+      "Linux"
+    ],
+    "nl": [
+      "tablet",
+      "wandpaneel",
+      "kiosk",
+      "dashboard",
+      "scherm",
+      "camera",
+      "beweging",
+      "Android",
+      "Linux"
+    ],
+    "de": [
+      "Tablet",
+      "Wandpanel",
+      "Kiosk",
+      "Dashboard",
+      "Bildschirm",
+      "Kamera",
+      "Bewegung",
+      "Android",
+      "Linux"
+    ],
+    "da": [
+      "tablet",
+      "vægpanel",
+      "kiosk",
+      "dashboard",
+      "skærm",
+      "kamera",
+      "bevægelse",
       "Android",
       "Linux"
     ]
@@ -58,7 +97,10 @@
       {
         "id": "touched",
         "title": {
-          "en": "The panel was touched"
+          "en": "The panel was touched",
+          "nl": "Het paneel is aangeraakt",
+          "de": "Das Panel wurde berührt",
+          "da": "Panelet blev rørt"
         },
         "args": [
           {
@@ -71,27 +113,42 @@
       {
         "id": "person_seen",
         "title": {
-          "en": "A person was seen"
+          "en": "A person was seen",
+          "nl": "Er is iemand gezien",
+          "de": "Eine Person wurde gesehen",
+          "da": "En person blev set"
         },
         "hint": {
-          "en": "Someone came into view of the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off once they have been gone for 10 seconds."
+          "en": "Someone came into view of the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off once they have been gone for 10 seconds.",
+          "nl": "Iemand kwam in beeld van de camera die bij Persoonsdetectie in de instellingen van het paneel is gekozen. Het bewegingsalarm van het paneel gaat uit zodra er 10 seconden niemand meer is.",
+          "de": "Jemand kam ins Bild der Kamera, die in den Einstellungen des Panels unter Personenerkennung gewählt ist. Der Bewegungsalarm des Panels geht aus, sobald 10 Sekunden lang niemand mehr da ist.",
+          "da": "Nogen kom ind i billedet fra det kamera, der er valgt under Personregistrering i panelets indstillinger. Panelets bevægelsesalarm slukker, når der ikke har været nogen i 10 sekunder."
         },
         "tokens": [
           {
             "name": "camera",
             "type": "string",
             "title": {
-              "en": "Camera"
+              "en": "Camera",
+              "nl": "Camera",
+              "de": "Kamera",
+              "da": "Kamera"
             },
             "example": {
-              "en": "Front camera"
+              "en": "Front camera",
+              "nl": "Camera voor",
+              "de": "Frontkamera",
+              "da": "Frontkamera"
             }
           },
           {
             "name": "score",
             "type": "number",
             "title": {
-              "en": "Confidence (%)"
+              "en": "Confidence (%)",
+              "nl": "Zekerheid (%)",
+              "de": "Sicherheit (%)",
+              "da": "Sikkerhed (%)"
             },
             "example": 87
           }
@@ -105,9 +162,52 @@
         ]
       },
       {
+        "id": "person_left",
+        "title": {
+          "en": "No one is seen any more",
+          "nl": "Er is niemand meer te zien",
+          "de": "Niemand ist mehr zu sehen",
+          "da": "Der ses ikke længere nogen"
+        },
+        "hint": {
+          "en": "Nobody has been seen for 10 seconds by the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off at the same time.",
+          "nl": "De camera die bij Persoonsdetectie in de instellingen van het paneel is gekozen, heeft 10 seconden niemand gezien. Het bewegingsalarm van het paneel gaat tegelijk uit.",
+          "de": "Die Kamera, die in den Einstellungen des Panels unter Personenerkennung gewählt ist, hat 10 Sekunden lang niemanden gesehen. Der Bewegungsalarm des Panels geht gleichzeitig aus.",
+          "da": "Det kamera, der er valgt under Personregistrering i panelets indstillinger, har ikke set nogen i 10 sekunder. Panelets bevægelsesalarm slukker samtidig."
+        },
+        "tokens": [
+          {
+            "name": "camera",
+            "type": "string",
+            "title": {
+              "en": "Camera",
+              "nl": "Camera",
+              "de": "Kamera",
+              "da": "Kamera"
+            },
+            "example": {
+              "en": "Front camera",
+              "nl": "Camera voor",
+              "de": "Frontkamera",
+              "da": "Frontkamera"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
         "id": "went_offline",
         "title": {
-          "en": "The panel went offline"
+          "en": "The panel went offline",
+          "nl": "Het paneel ging offline",
+          "de": "Das Panel ist offline gegangen",
+          "da": "Panelet gik offline"
         },
         "args": [
           {
@@ -120,8 +220,61 @@
       {
         "id": "came_online",
         "title": {
-          "en": "The panel came online"
+          "en": "The panel came online",
+          "nl": "Het paneel kwam online",
+          "de": "Das Panel ist online gekommen",
+          "da": "Panelet kom online"
         },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "page_loaded",
+        "title": {
+          "en": "The page loaded",
+          "nl": "De pagina is geladen",
+          "de": "Die Seite wurde geladen",
+          "da": "Siden blev indlæst"
+        },
+        "tokens": [
+          {
+            "name": "url",
+            "type": "string",
+            "title": {
+              "en": "Page",
+              "nl": "Pagina",
+              "de": "Seite",
+              "da": "Side"
+            },
+            "example": {
+              "en": "https://example.com",
+              "nl": "https://example.com",
+              "de": "https://example.com",
+              "da": "https://example.com"
+            }
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "title": {
+              "en": "Page title",
+              "nl": "Paginatitel",
+              "de": "Seitentitel",
+              "da": "Sidetitel"
+            },
+            "example": {
+              "en": "Kitchen",
+              "nl": "Keuken",
+              "de": "Küche",
+              "da": "Køkken"
+            }
+          }
+        ],
         "args": [
           {
             "type": "device",
@@ -133,27 +286,42 @@
       {
         "id": "page_failed",
         "title": {
-          "en": "The page failed to load"
+          "en": "The page failed to load",
+          "nl": "De pagina kon niet laden",
+          "de": "Die Seite konnte nicht geladen werden",
+          "da": "Siden kunne ikke indlæses"
         },
         "tokens": [
           {
             "name": "error",
             "type": "string",
             "title": {
-              "en": "Error"
+              "en": "Error",
+              "nl": "Fout",
+              "de": "Fehler",
+              "da": "Fejl"
             },
             "example": {
-              "en": "net::ERR_CONNECTION_REFUSED"
+              "en": "net::ERR_CONNECTION_REFUSED",
+              "nl": "net::ERR_CONNECTION_REFUSED",
+              "de": "net::ERR_CONNECTION_REFUSED",
+              "da": "net::ERR_CONNECTION_REFUSED"
             }
           },
           {
             "name": "url",
             "type": "string",
             "title": {
-              "en": "Page"
+              "en": "Page",
+              "nl": "Pagina",
+              "de": "Seite",
+              "da": "Side"
             },
             "example": {
-              "en": "https://example.com"
+              "en": "https://example.com",
+              "nl": "https://example.com",
+              "de": "https://example.com",
+              "da": "https://example.com"
             }
           }
         ],
@@ -168,10 +336,16 @@
       {
         "id": "battery_below",
         "title": {
-          "en": "The battery dropped below a level"
+          "en": "The battery dropped below a level",
+          "nl": "De batterij zakte onder een niveau",
+          "de": "Der Akku fiel unter einen Wert",
+          "da": "Batteriet faldt under et niveau"
         },
         "titleFormatted": {
-          "en": "The battery dropped below [[percent]]%"
+          "en": "The battery dropped below [[percent]]%",
+          "nl": "De batterij zakte onder [[percent]]%",
+          "de": "Der Akku fiel unter [[percent]]%",
+          "da": "Batteriet faldt under [[percent]]%"
         },
         "args": [
           {
@@ -183,7 +357,10 @@
             "name": "percent",
             "type": "number",
             "title": {
-              "en": "Level"
+              "en": "Level",
+              "nl": "Niveau",
+              "de": "Wert",
+              "da": "Niveau"
             },
             "min": 1,
             "max": 100,
@@ -195,9 +372,68 @@
             "name": "level",
             "type": "number",
             "title": {
-              "en": "Battery level"
+              "en": "Battery level",
+              "nl": "Batterijniveau",
+              "de": "Akkustand",
+              "da": "Batteriniveau"
             },
             "example": 19
+          }
+        ]
+      },
+      {
+        "id": "update_failed",
+        "title": {
+          "en": "An update failed",
+          "nl": "Een update is mislukt",
+          "de": "Ein Update ist fehlgeschlagen",
+          "da": "En opdatering mislykkedes"
+        },
+        "hint": {
+          "en": "The panel refused an update, or undid it after installing it, and kept the version it had.",
+          "nl": "Het paneel weigerde een update, of draaide die na de installatie terug, en hield de versie die het had.",
+          "de": "Das Panel hat ein Update abgelehnt oder nach der Installation rückgängig gemacht und die bisherige Version behalten.",
+          "da": "Panelet afviste en opdatering eller fortrød den efter installationen og beholdt den version, det havde."
+        },
+        "tokens": [
+          {
+            "name": "version",
+            "type": "string",
+            "title": {
+              "en": "Version",
+              "nl": "Versie",
+              "de": "Version",
+              "da": "Version"
+            },
+            "example": {
+              "en": "0.3.0",
+              "nl": "0.3.0",
+              "de": "0.3.0",
+              "da": "0.3.0"
+            }
+          },
+          {
+            "name": "error",
+            "type": "string",
+            "title": {
+              "en": "Error",
+              "nl": "Fout",
+              "de": "Fehler",
+              "da": "Fejl"
+            },
+            "example": {
+              "en": "The signature is not valid",
+              "nl": "De handtekening is niet geldig",
+              "de": "Die Signatur ist ungültig",
+              "da": "Signaturen er ikke gyldig"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
           }
         ]
       }
@@ -206,7 +442,26 @@
       {
         "id": "is_online",
         "title": {
-          "en": "The panel !{{is|is not}} online"
+          "en": "The panel !{{is|is not}} online",
+          "nl": "Het paneel !{{is|is niet}} online",
+          "de": "Das Panel !{{ist|ist nicht}} online",
+          "da": "Panelet !{{er|er ikke}} online"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "is_charging",
+        "title": {
+          "en": "The panel !{{is|is not}} charging",
+          "nl": "Het paneel !{{is|is niet}} aan het laden",
+          "de": "Das Panel !{{lädt|lädt nicht}}",
+          "da": "Panelet !{{oplader|oplader ikke}}"
         },
         "args": [
           {
@@ -219,7 +474,10 @@
       {
         "id": "detection_on",
         "title": {
-          "en": "Person detection !{{is|is not}} on"
+          "en": "Person detection !{{is|is not}} on",
+          "nl": "Persoonsdetectie !{{staat|staat niet}} aan",
+          "de": "Die Personenerkennung !{{ist|ist nicht}} an",
+          "da": "Personregistrering !{{er|er ikke}} slået til"
         },
         "args": [
           {
@@ -232,10 +490,16 @@
       {
         "id": "url_contains",
         "title": {
-          "en": "The page !{{contains|does not contain}}..."
+          "en": "The page !{{contains|does not contain}}...",
+          "nl": "De pagina !{{bevat|bevat niet}}...",
+          "de": "Die Seite !{{enthält|enthält nicht}}...",
+          "da": "Siden !{{indeholder|indeholder ikke}}..."
         },
         "titleFormatted": {
-          "en": "The page's address !{{contains|does not contain}} [[text]]"
+          "en": "The page's address !{{contains|does not contain}} [[text]]",
+          "nl": "Het adres van de pagina !{{bevat|bevat niet}} [[text]]",
+          "de": "Die Adresse der Seite !{{enthält|enthält nicht}} [[text]]",
+          "da": "Sidens adresse !{{indeholder|indeholder ikke}} [[text]]"
         },
         "args": [
           {
@@ -247,10 +511,16 @@
             "name": "text",
             "type": "text",
             "title": {
-              "en": "Text"
+              "en": "Text",
+              "nl": "Tekst",
+              "de": "Text",
+              "da": "Tekst"
             },
             "placeholder": {
-              "en": "dashboard"
+              "en": "dashboard",
+              "nl": "dashboard",
+              "de": "Dashboard",
+              "da": "dashboard"
             }
           }
         ]
@@ -260,10 +530,16 @@
       {
         "id": "show_url",
         "title": {
-          "en": "Show a page"
+          "en": "Show a page",
+          "nl": "Toon een pagina",
+          "de": "Eine Seite zeigen",
+          "da": "Vis en side"
         },
         "titleFormatted": {
-          "en": "Show [[url]], and keep it as the panel's page: [[persist]]"
+          "en": "Show [[url]], and keep it as the panel's page: [[persist]]",
+          "nl": "Toon [[url]] en houd die als pagina van het paneel: [[persist]]",
+          "de": "[[url]] zeigen und als Seite des Panels behalten: [[persist]]",
+          "da": "Vis [[url]], og behold den som panelets side: [[persist]]"
         },
         "args": [
           {
@@ -275,26 +551,117 @@
             "name": "url",
             "type": "text",
             "title": {
-              "en": "Address"
+              "en": "Address",
+              "nl": "Adres",
+              "de": "Adresse",
+              "da": "Adresse"
             },
             "placeholder": {
-              "en": "https://example.com"
+              "en": "https://example.com",
+              "nl": "https://example.com",
+              "de": "https://example.com",
+              "da": "https://example.com"
             }
           },
           {
             "name": "persist",
             "type": "checkbox",
             "title": {
-              "en": "Keep as the panel's page"
+              "en": "Keep as the panel's page",
+              "nl": "Houden als pagina van het paneel",
+              "de": "Als Seite des Panels behalten",
+              "da": "Behold som panelets side"
             },
             "value": false
           }
         ]
       },
       {
+        "id": "show_url_for",
+        "title": {
+          "en": "Show a page for a while",
+          "nl": "Toon een pagina voor een tijdje",
+          "de": "Eine Seite eine Weile zeigen",
+          "da": "Vis en side et stykke tid"
+        },
+        "titleFormatted": {
+          "en": "Show [[url]] for [[minutes]] minutes",
+          "nl": "Toon [[url]] voor [[minutes]] minuten",
+          "de": "[[url]] für [[minutes]] Minuten zeigen",
+          "da": "Vis [[url]] i [[minutes]] minutter"
+        },
+        "hint": {
+          "en": "Then the panel shows its own page again. Another page shown meanwhile stays.",
+          "nl": "Daarna toont het paneel weer zijn eigen pagina. Een andere pagina die intussen wordt getoond, blijft staan.",
+          "de": "Danach zeigt das Panel wieder seine eigene Seite. Eine andere Seite, die inzwischen gezeigt wird, bleibt.",
+          "da": "Derefter viser panelet sin egen side igen. En anden side, der vises i mellemtiden, bliver stående."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "url",
+            "type": "text",
+            "title": {
+              "en": "Address",
+              "nl": "Adres",
+              "de": "Adresse",
+              "da": "Adresse"
+            },
+            "placeholder": {
+              "en": "https://example.com",
+              "nl": "https://example.com",
+              "de": "https://example.com",
+              "da": "https://example.com"
+            }
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes",
+              "nl": "Minuten",
+              "de": "Minuten",
+              "da": "Minutter"
+            },
+            "min": 1,
+            "max": 1440,
+            "value": 5
+          }
+        ]
+      },
+      {
         "id": "reload_page",
         "title": {
-          "en": "Reload the page"
+          "en": "Reload the page",
+          "nl": "Laad de pagina opnieuw",
+          "de": "Die Seite neu laden",
+          "da": "Genindlæs siden"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "clear_cache",
+        "title": {
+          "en": "Clear the cache and reload the page",
+          "nl": "Wis de cache en laad de pagina opnieuw",
+          "de": "Den Cache leeren und die Seite neu laden",
+          "da": "Ryd cachen og genindlæs siden"
+        },
+        "hint": {
+          "en": "For when a page shows something old after it changed.",
+          "nl": "Voor als een pagina na een wijziging nog iets ouds toont.",
+          "de": "Für den Fall, dass eine Seite nach einer Änderung noch Altes zeigt.",
+          "da": "Til når en side stadig viser noget gammelt, efter den er ændret."
         },
         "args": [
           {
@@ -307,10 +674,16 @@
       {
         "id": "set_brightness",
         "title": {
-          "en": "Set the brightness"
+          "en": "Set the brightness",
+          "nl": "Stel de helderheid in",
+          "de": "Die Helligkeit einstellen",
+          "da": "Indstil lysstyrken"
         },
         "titleFormatted": {
-          "en": "Set the brightness to [[brightness]], and keep it as the panel's brightness: [[persist]]"
+          "en": "Set the brightness to [[brightness]], and keep it as the panel's brightness: [[persist]]",
+          "nl": "Stel de helderheid in op [[brightness]] en houd die als helderheid van het paneel: [[persist]]",
+          "de": "Die Helligkeit auf [[brightness]] stellen und als Helligkeit des Panels behalten: [[persist]]",
+          "da": "Indstil lysstyrken til [[brightness]], og behold den som panelets lysstyrke: [[persist]]"
         },
         "args": [
           {
@@ -322,7 +695,10 @@
             "name": "brightness",
             "type": "range",
             "title": {
-              "en": "Brightness"
+              "en": "Brightness",
+              "nl": "Helderheid",
+              "de": "Helligkeit",
+              "da": "Lysstyrke"
             },
             "min": 0,
             "max": 100,
@@ -334,7 +710,10 @@
             "name": "persist",
             "type": "checkbox",
             "title": {
-              "en": "Keep as the panel's brightness"
+              "en": "Keep as the panel's brightness",
+              "nl": "Houden als helderheid van het paneel",
+              "de": "Als Helligkeit des Panels behalten",
+              "da": "Behold som panelets lysstyrke"
             },
             "value": false
           }
@@ -343,13 +722,22 @@
       {
         "id": "wake_screen",
         "title": {
-          "en": "Wake the screen for some seconds"
+          "en": "Wake the screen for some seconds",
+          "nl": "Zet het scherm een paar seconden aan",
+          "de": "Den Bildschirm einige Sekunden einschalten",
+          "da": "Tænd skærmen i nogle sekunder"
         },
         "titleFormatted": {
-          "en": "Wake the screen for [[seconds]] seconds"
+          "en": "Wake the screen for [[seconds]] seconds",
+          "nl": "Zet het scherm [[seconds]] seconden aan",
+          "de": "Den Bildschirm [[seconds]] Sekunden einschalten",
+          "da": "Tænd skærmen i [[seconds]] sekunder"
         },
         "hint": {
-          "en": "If the screen was off, it turns off again afterwards."
+          "en": "If the screen was off, it turns off again afterwards.",
+          "nl": "Als het scherm uit was, gaat het daarna weer uit.",
+          "de": "War der Bildschirm aus, geht er danach wieder aus.",
+          "da": "Hvis skærmen var slukket, slukker den igen bagefter."
         },
         "args": [
           {
@@ -361,7 +749,10 @@
             "name": "seconds",
             "type": "number",
             "title": {
-              "en": "Seconds"
+              "en": "Seconds",
+              "nl": "Seconden",
+              "de": "Sekunden",
+              "da": "Sekunder"
             },
             "min": 1,
             "max": 3600,
@@ -372,14 +763,20 @@
       {
         "id": "take_screenshot",
         "title": {
-          "en": "Take a screenshot"
+          "en": "Take a screenshot",
+          "nl": "Maak een schermafbeelding",
+          "de": "Einen Screenshot machen",
+          "da": "Tag et skærmbillede"
         },
         "tokens": [
           {
             "name": "screenshot",
             "type": "image",
             "title": {
-              "en": "Screenshot"
+              "en": "Screenshot",
+              "nl": "Schermafbeelding",
+              "de": "Screenshot",
+              "da": "Skærmbillede"
             }
           }
         ],
@@ -394,14 +791,20 @@
       {
         "id": "take_snapshot",
         "title": {
-          "en": "Take a photo with the camera"
+          "en": "Take a photo with the camera",
+          "nl": "Maak een foto met de camera",
+          "de": "Ein Foto mit der Kamera machen",
+          "da": "Tag et foto med kameraet"
         },
         "tokens": [
           {
             "name": "snapshot",
             "type": "image",
             "title": {
-              "en": "Photo"
+              "en": "Photo",
+              "nl": "Foto",
+              "de": "Foto",
+              "da": "Foto"
             }
           }
         ],
@@ -416,13 +819,22 @@
       {
         "id": "watch_for_people",
         "title": {
-          "en": "Turn person detection on or off"
+          "en": "Turn person detection on or off",
+          "nl": "Zet persoonsdetectie aan of uit",
+          "de": "Personenerkennung ein- oder ausschalten",
+          "da": "Slå personregistrering til eller fra"
         },
         "titleFormatted": {
-          "en": "Watch for people with [[camera]]"
+          "en": "Watch for people with [[camera]]",
+          "nl": "Let op personen met [[camera]]",
+          "de": "Nach Personen Ausschau halten mit [[camera]]",
+          "da": "Hold øje med personer med [[camera]]"
         },
         "hint": {
-          "en": "Changes the camera in the panel's Person detection settings. Where detection runs and whether it wakes the screen stay as set there."
+          "en": "Changes the camera in the panel's Person detection settings. Where detection runs and whether it wakes the screen stay as set there.",
+          "nl": "Wijzigt de camera in de instellingen voor Persoonsdetectie van het paneel. Waar de detectie draait en of die het scherm aanzet, blijft zoals het daar is ingesteld.",
+          "de": "Ändert die Kamera in den Einstellungen des Panels unter Personenerkennung. Wo die Erkennung läuft und ob sie den Bildschirm einschaltet, bleibt wie dort eingestellt.",
+          "da": "Skifter kameraet i panelets indstillinger for Personregistrering. Hvor registreringen kører, og om den tænder skærmen, forbliver som indstillet der."
         },
         "args": [
           {
@@ -434,25 +846,37 @@
             "name": "camera",
             "type": "dropdown",
             "title": {
-              "en": "Camera"
+              "en": "Camera",
+              "nl": "Camera",
+              "de": "Kamera",
+              "da": "Kamera"
             },
             "values": [
               {
                 "id": "front",
                 "label": {
-                  "en": "the front camera"
+                  "en": "the front camera",
+                  "nl": "de camera voor",
+                  "de": "der Frontkamera",
+                  "da": "frontkameraet"
                 }
               },
               {
                 "id": "rear",
                 "label": {
-                  "en": "the rear camera"
+                  "en": "the rear camera",
+                  "nl": "de camera achter",
+                  "de": "der Rückkamera",
+                  "da": "bagkameraet"
                 }
               },
               {
                 "id": "off",
                 "label": {
-                  "en": "no camera: detection off"
+                  "en": "no camera: detection off",
+                  "nl": "geen camera: detectie uit",
+                  "de": "keiner Kamera: Erkennung aus",
+                  "da": "intet kamera: registrering fra"
                 }
               }
             ]
@@ -460,9 +884,53 @@
         ]
       },
       {
+        "id": "maintenance",
+        "title": {
+          "en": "Let people leave the kiosk for a while",
+          "nl": "Laat mensen de kiosk een tijdje verlaten",
+          "de": "Den Kiosk eine Weile verlassen lassen",
+          "da": "Lad folk forlade kiosken et stykke tid"
+        },
+        "titleFormatted": {
+          "en": "Let people leave the kiosk for [[minutes]] minutes",
+          "nl": "Laat mensen de kiosk [[minutes]] minuten verlaten",
+          "de": "Den Kiosk [[minutes]] Minuten lang verlassen lassen",
+          "da": "Lad folk forlade kiosken i [[minutes]] minutter"
+        },
+        "hint": {
+          "en": "Android panels only: maintenance mode, as with the PIN on the tablet, so someone can use Android's settings. Then the kiosk comes back by itself.",
+          "nl": "Alleen Android-panelen: onderhoudsmodus, zoals met de pincode op de tablet, zodat iemand de instellingen van Android kan gebruiken. Daarna komt de kiosk vanzelf terug.",
+          "de": "Nur Android-Panels: Wartungsmodus wie mit der PIN am Tablet, damit jemand die Android-Einstellungen benutzen kann. Danach kommt der Kiosk von selbst zurück.",
+          "da": "Kun Android-paneler: vedligeholdelsestilstand, som med pinkoden på tabletten, så nogen kan bruge Androids indstillinger. Derefter vender kiosken selv tilbage."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes",
+              "nl": "Minuten",
+              "de": "Minuten",
+              "da": "Minutter"
+            },
+            "min": 1,
+            "max": 60,
+            "value": 10
+          }
+        ]
+      },
+      {
         "id": "reboot",
         "title": {
-          "en": "Restart the panel"
+          "en": "Restart the panel",
+          "nl": "Herstart het paneel",
+          "de": "Das Panel neu starten",
+          "da": "Genstart panelet"
         },
         "args": [
           {
@@ -477,7 +945,10 @@
   "drivers": [
     {
       "name": {
-        "en": "Panel"
+        "en": "Panel",
+        "nl": "Paneel",
+        "de": "Panel",
+        "da": "Panel"
       },
       "class": "other",
       "images": {
@@ -499,17 +970,34 @@
       "capabilitiesOptions": {
         "onoff": {
           "title": {
-            "en": "Screen"
+            "en": "Screen",
+            "nl": "Scherm",
+            "de": "Bildschirm",
+            "da": "Skærm"
           }
         },
         "dim": {
           "title": {
-            "en": "Brightness"
+            "en": "Brightness",
+            "nl": "Helderheid",
+            "de": "Helligkeit",
+            "da": "Lysstyrke"
           }
         },
         "measure_temperature": {
           "title": {
-            "en": "Battery temperature"
+            "en": "Battery temperature",
+            "nl": "Batterijtemperatuur",
+            "de": "Akkutemperatur",
+            "da": "Batteritemperatur"
+          }
+        },
+        "alarm_generic": {
+          "title": {
+            "en": "Needs attention",
+            "nl": "Vraagt aandacht",
+            "de": "Braucht Aufmerksamkeit",
+            "da": "Kræver opmærksomhed"
           }
         }
       },
@@ -537,10 +1025,16 @@
           "id": "kiosk_url",
           "type": "text",
           "label": {
-            "en": "Page to show"
+            "en": "Page to show",
+            "nl": "Te tonen pagina",
+            "de": "Angezeigte Seite",
+            "da": "Side, der vises"
           },
           "hint": {
-            "en": "The panel shows this page when it starts."
+            "en": "The panel shows this page when it starts.",
+            "nl": "Het paneel toont deze pagina als het start.",
+            "de": "Das Panel zeigt diese Seite beim Start.",
+            "da": "Panelet viser denne side, når det starter."
           },
           "value": ""
         },
@@ -548,10 +1042,16 @@
           "id": "brightness",
           "type": "number",
           "label": {
-            "en": "Brightness"
+            "en": "Brightness",
+            "nl": "Helderheid",
+            "de": "Helligkeit",
+            "da": "Lysstyrke"
           },
           "units": {
-            "en": "%"
+            "en": "%",
+            "nl": "%",
+            "de": "%",
+            "da": "%"
           },
           "min": 0,
           "max": 100,
@@ -561,20 +1061,29 @@
           "id": "off_mode",
           "type": "dropdown",
           "label": {
-            "en": "When the screen is off"
+            "en": "When the screen is off",
+            "nl": "Als het scherm uit is",
+            "de": "Wenn der Bildschirm aus ist",
+            "da": "Når skærmen er slukket"
           },
           "value": "black",
           "values": [
             {
               "id": "black",
               "label": {
-                "en": "Show black (a touch wakes it)"
+                "en": "Show black (a touch wakes it)",
+                "nl": "Zwart tonen (aanraken zet het aan)",
+                "de": "Schwarz zeigen (Berühren weckt ihn)",
+                "da": "Vis sort (et tryk vækker den)"
               }
             },
             {
               "id": "off",
               "label": {
-                "en": "Turn the display off (a touch may not wake it)"
+                "en": "Turn the display off (a touch may not wake it)",
+                "nl": "Het scherm uitzetten (aanraken zet het misschien niet aan)",
+                "de": "Das Display ausschalten (Berühren weckt es vielleicht nicht)",
+                "da": "Sluk skærmen (et tryk vækker den måske ikke)"
               }
             }
           ]
@@ -583,29 +1092,44 @@
           "id": "video_encoder",
           "type": "dropdown",
           "label": {
-            "en": "Video encoding"
+            "en": "Video encoding",
+            "nl": "Videocodering",
+            "de": "Videokodierung",
+            "da": "Videokodning"
           },
           "hint": {
-            "en": "Where the live video of the cameras is made. Automatic uses the panel if it can, and the controller otherwise."
+            "en": "Where the live video of the cameras is made. Automatic uses the panel if it can, and the controller otherwise.",
+            "nl": "Waar de livevideo van de camera's wordt gemaakt. Automatisch gebruikt het paneel als dat kan, en anders de controller.",
+            "de": "Wo das Live-Video der Kameras erzeugt wird. Automatisch nutzt das Panel, wenn es kann, sonst den Controller.",
+            "da": "Hvor kameraernes livevideo laves. Automatisk bruger panelet, hvis det kan, og ellers controlleren."
           },
           "value": "auto",
           "values": [
             {
               "id": "auto",
               "label": {
-                "en": "Automatic"
+                "en": "Automatic",
+                "nl": "Automatisch",
+                "de": "Automatisch",
+                "da": "Automatisk"
               }
             },
             {
               "id": "tablet",
               "label": {
-                "en": "On the panel"
+                "en": "On the panel",
+                "nl": "Op het paneel",
+                "de": "Auf dem Panel",
+                "da": "På panelet"
               }
             },
             {
               "id": "controller",
               "label": {
-                "en": "On the controller"
+                "en": "On the controller",
+                "nl": "Op de controller",
+                "de": "Auf dem Controller",
+                "da": "På controlleren"
               }
             }
           ]
@@ -613,36 +1137,54 @@
         {
           "type": "group",
           "label": {
-            "en": "Person detection"
+            "en": "Person detection",
+            "nl": "Persoonsdetectie",
+            "de": "Personenerkennung",
+            "da": "Personregistrering"
           },
           "children": [
             {
               "id": "detection_camera",
               "type": "dropdown",
               "label": {
-                "en": "Watch for people with"
+                "en": "Watch for people with",
+                "nl": "Let op personen met",
+                "de": "Nach Personen Ausschau halten mit",
+                "da": "Hold øje med personer med"
               },
               "hint": {
-                "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone."
+                "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone.",
+                "nl": "De camera blijft aan zolang hij oplet. Als er iemand wordt gezien, gaat het bewegingsalarm aan en starten 'Er is iemand gezien'-Flows; het gaat 10 seconden nadat ze weg zijn weer uit.",
+                "de": "Die Kamera bleibt an, solange sie Ausschau hält. Wird jemand gesehen, geht der Bewegungsalarm an und 'Eine Person wurde gesehen'-Flows starten; er geht 10 Sekunden, nachdem sie weg sind, wieder aus.",
+                "da": "Kameraet er tændt, mens det holder øje. Ses nogen, tænder bevægelsesalarmen, og 'En person blev set'-Flows starter; den slukker 10 sekunder efter, de er gået."
               },
               "value": "off",
               "values": [
                 {
                   "id": "off",
                   "label": {
-                    "en": "Off"
+                    "en": "Off",
+                    "nl": "Uit",
+                    "de": "Aus",
+                    "da": "Fra"
                   }
                 },
                 {
                   "id": "front",
                   "label": {
-                    "en": "Front camera"
+                    "en": "Front camera",
+                    "nl": "Camera voor",
+                    "de": "Frontkamera",
+                    "da": "Frontkamera"
                   }
                 },
                 {
                   "id": "rear",
                   "label": {
-                    "en": "Rear camera"
+                    "en": "Rear camera",
+                    "nl": "Camera achter",
+                    "de": "Rückkamera",
+                    "da": "Bagkamera"
                   }
                 }
               ]
@@ -651,29 +1193,44 @@
               "id": "detection_where",
               "type": "dropdown",
               "label": {
-                "en": "Detect on"
+                "en": "Detect on",
+                "nl": "Detecteren op",
+                "de": "Erkennen auf",
+                "da": "Registrér på"
               },
               "hint": {
-                "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise."
+                "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise.",
+                "nl": "Waar de beelden van de camera worden bekeken. Automatisch gebruikt het paneel als dat kan, en anders de controller.",
+                "de": "Wo die Bilder der Kamera ausgewertet werden. Automatisch nutzt das Panel, wenn es kann, sonst den Controller.",
+                "da": "Hvor kameraets billeder bliver gennemset. Automatisk bruger panelet, hvis det kan, og ellers controlleren."
               },
               "value": "auto",
               "values": [
                 {
                   "id": "auto",
                   "label": {
-                    "en": "Automatic"
+                    "en": "Automatic",
+                    "nl": "Automatisch",
+                    "de": "Automatisch",
+                    "da": "Automatisk"
                   }
                 },
                 {
                   "id": "tablet",
                   "label": {
-                    "en": "The panel"
+                    "en": "The panel",
+                    "nl": "Het paneel",
+                    "de": "Das Panel",
+                    "da": "Panelet"
                   }
                 },
                 {
                   "id": "controller",
                   "label": {
-                    "en": "The controller"
+                    "en": "The controller",
+                    "nl": "De controller",
+                    "de": "Der Controller",
+                    "da": "Controlleren"
                   }
                 }
               ]
@@ -682,10 +1239,16 @@
               "id": "detection_wake",
               "type": "checkbox",
               "label": {
-                "en": "Turn the screen on for them"
+                "en": "Turn the screen on for them",
+                "nl": "Zet het scherm voor ze aan",
+                "de": "Den Bildschirm für sie einschalten",
+                "da": "Tænd skærmen for dem"
               },
               "hint": {
-                "en": "If the screen is off when someone comes, it turns on, and off again once they're gone."
+                "en": "If the screen is off when someone comes, it turns on, and off again once they're gone.",
+                "nl": "Als het scherm uit is wanneer er iemand komt, gaat het aan, en weer uit als ze weg zijn.",
+                "de": "Ist der Bildschirm aus, wenn jemand kommt, geht er an, und wieder aus, wenn sie weg sind.",
+                "da": "Hvis skærmen er slukket, når nogen kommer, tænder den, og den slukker igen, når de er gået."
               },
               "value": false
             }
@@ -694,14 +1257,20 @@
         {
           "type": "group",
           "label": {
-            "en": "Night"
+            "en": "Night",
+            "nl": "Nacht",
+            "de": "Nacht",
+            "da": "Nat"
           },
           "children": [
             {
               "id": "night_enabled",
               "type": "checkbox",
               "label": {
-                "en": "Dim at night"
+                "en": "Dim at night",
+                "nl": "'s Nachts dimmen",
+                "de": "Nachts dimmen",
+                "da": "Dæmp om natten"
               },
               "value": false
             },
@@ -709,10 +1278,16 @@
               "id": "night_from",
               "type": "text",
               "label": {
-                "en": "From"
+                "en": "From",
+                "nl": "Van",
+                "de": "Von",
+                "da": "Fra"
               },
               "hint": {
-                "en": "For example 23:00"
+                "en": "For example 23:00",
+                "nl": "Bijvoorbeeld 23:00",
+                "de": "Zum Beispiel 23:00",
+                "da": "For eksempel 23:00"
               },
               "value": "23:00"
             },
@@ -720,10 +1295,16 @@
               "id": "night_to",
               "type": "text",
               "label": {
-                "en": "To"
+                "en": "To",
+                "nl": "Tot",
+                "de": "Bis",
+                "da": "Til"
               },
               "hint": {
-                "en": "For example 06:30"
+                "en": "For example 06:30",
+                "nl": "Bijvoorbeeld 06:30",
+                "de": "Zum Beispiel 06:30",
+                "da": "For eksempel 06:30"
               },
               "value": "06:30"
             },
@@ -731,10 +1312,16 @@
               "id": "night_brightness",
               "type": "number",
               "label": {
-                "en": "Brightness at night"
+                "en": "Brightness at night",
+                "nl": "Helderheid 's nachts",
+                "de": "Helligkeit nachts",
+                "da": "Lysstyrke om natten"
               },
               "units": {
-                "en": "%"
+                "en": "%",
+                "nl": "%",
+                "de": "%",
+                "da": "%"
               },
               "min": 0,
               "max": 100,
@@ -748,7 +1335,10 @@
   "widgets": {
     "panels": {
       "name": {
-        "en": "Panels"
+        "en": "Panels",
+        "nl": "Panelen",
+        "de": "Panels",
+        "da": "Paneler"
       },
       "devices": {
         "type": "app",
@@ -756,15 +1346,50 @@
       },
       "settings": [
         {
-          "id": "show_screen",
-          "type": "checkbox",
+          "id": "picture",
+          "type": "dropdown",
           "title": {
-            "en": "Show each panel's screen"
+            "en": "Picture",
+            "nl": "Afbeelding",
+            "de": "Bild",
+            "da": "Billede"
           },
           "hint": {
-            "en": "A picture of what the panel shows, taken every minute while the dashboard is open. Tap it for a new one."
+            "en": "A picture of each panel, taken every minute while the dashboard is open. Tap it for a new one.",
+            "nl": "Een afbeelding van elk paneel, elke minuut gemaakt zolang het dashboard open is. Tik erop voor een nieuwe.",
+            "de": "Ein Bild jedes Panels, jede Minute aufgenommen, solange das Dashboard offen ist. Tippe darauf für ein neues.",
+            "da": "Et billede af hvert panel, taget hvert minut, mens dashboardet er åbent. Tryk på det for et nyt."
           },
-          "value": false
+          "value": "none",
+          "values": [
+            {
+              "id": "none",
+              "title": {
+                "en": "None",
+                "nl": "Geen",
+                "de": "Keins",
+                "da": "Intet"
+              }
+            },
+            {
+              "id": "screen",
+              "title": {
+                "en": "The screen",
+                "nl": "Het scherm",
+                "de": "Der Bildschirm",
+                "da": "Skærmen"
+              }
+            },
+            {
+              "id": "camera",
+              "title": {
+                "en": "The camera",
+                "nl": "De camera",
+                "de": "Die Kamera",
+                "da": "Kameraet"
+              }
+            }
+          ]
         }
       ],
       "api": {
@@ -775,6 +1400,14 @@
         "screen": {
           "method": "GET",
           "path": "/screen/:id"
+        },
+        "camera": {
+          "method": "GET",
+          "path": "/camera/:id"
+        },
+        "control": {
+          "method": "PUT",
+          "path": "/:id"
         }
       },
       "id": "panels"
@@ -784,7 +1417,10 @@
     "panel_charging": {
       "type": "boolean",
       "title": {
-        "en": "Charging"
+        "en": "Charging",
+        "nl": "Laden",
+        "de": "Lädt",
+        "da": "Oplader"
       },
       "getable": true,
       "setable": false,
@@ -792,16 +1428,25 @@
       "icon": "/assets/charging.svg",
       "insights": true,
       "insightsTitleTrue": {
-        "en": "Started charging"
+        "en": "Started charging",
+        "nl": "Begon met laden",
+        "de": "Laden begonnen",
+        "da": "Begyndte at oplade"
       },
       "insightsTitleFalse": {
-        "en": "Stopped charging"
+        "en": "Stopped charging",
+        "nl": "Stopte met laden",
+        "de": "Laden beendet",
+        "da": "Stoppede med at oplade"
       }
     },
     "panel_url": {
       "type": "string",
       "title": {
-        "en": "Page"
+        "en": "Page",
+        "nl": "Pagina",
+        "de": "Seite",
+        "da": "Side"
       },
       "getable": true,
       "setable": false,

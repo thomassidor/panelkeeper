@@ -1,0 +1,53 @@
+{
+  "problem": {
+    "setup": "Indstil Panelkeeper i appens indstillinger",
+    "connecting": "Forbinder…",
+    "unreachable": "Kan ikke nå Panelkeeper-controlleren",
+    "removed": "Dette panel er fjernet fra Panelkeeper",
+    "offline": "Panelet er offline"
+  },
+  "error": {
+    "setupFirst": "Indstil først Panelkeeper i appens indstillinger.",
+    "noAddress": "Udfyld controllerens adresse.",
+    "notHttp": "Adressen skal begynde med https:// (eller http://).",
+    "noToken": "Udfyld API-tokenet.",
+    "unreachable": "Kan ikke nå Panelkeeper-controlleren (__reason__).",
+    "tokenRefused": "Controlleren afviste API-tokenet.",
+    "offline": "Panelet er offline.",
+    "status": "Controlleren svarede med fejl __status__.",
+    "refused": "Panelet kunne ikke gøre det.",
+    "noFrontCamera": "Dette panel har intet frontkamera.",
+    "noRearCamera": "Dette panel har intet bagkamera.",
+    "noCamera": "Dette panel har intet kamera.",
+    "time": "Skriv tiderne som 23:00 eller 06:30.",
+    "removedFromHomey": "Dette panel er fjernet fra Homey."
+  },
+  "settings": {
+    "subtitle": "Hvordan Homey når din Panelkeeper-controller.",
+    "address": "Controllerens adresse",
+    "token": "API-token",
+    "tokenHint": "Lav et på Panelkeepers adminside: Settings → Homey and other apps.",
+    "save": "Test og gem",
+    "connecting": "Forbinder…",
+    "notSaved": "Ikke gemt. __message__",
+    "savedOne": "Gemt. Forbundet; 1 panel.",
+    "saved": "Gemt. Forbundet; __count__ paneler."
+  },
+  "widget": {
+    "screenOn": "Skærm tændt",
+    "screenOnAt": "Skærm tændt · __brightness__%",
+    "screenOff": "Skærm slukket",
+    "offlineSince": "Offline siden __time__",
+    "battery": "Batteri __level__%",
+    "batteryCharging": "Batteri __level__%, oplader",
+    "brightness": "Lysstyrke",
+    "choose": "Vælg paneler i denne widgets indstillinger.",
+    "removed": "De paneler, der er valgt til denne widget, er fjernet fra Homey.",
+    "screen": "Skærm",
+    "picture": "Billede: tryk for et nyt"
+  },
+  "camera": {
+    "screen": "Skærm",
+    "camera": "Kamera"
+  }
+}

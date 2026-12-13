@@ -1,0 +1,3 @@
+Panelkeeper brengt de tablets aan je muren naar Homey. Zie wat elke tablet toont en wat de camera ziet, dim hem of zet het scherm 's nachts uit, stuur hem naar een andere pagina, houd ze allemaal in de gaten vanuit een dashboardwidget, en laat ze Flows starten als iemand er een aanraakt of erlangs loopt.
+
+Panelkeeper is gratis, opensource software die je zelf draait: een controller op je eigen netwerk beheert de tablets, die Linux of Android draaien als kiosk op volledig scherm, en deze app praat alleen met die controller, nooit met het internet. Je hebt een draaiende Panelkeeper-controller nodig en een API-token van de beheerpagina; de installatiegids staat achter de websitelink hieronder.

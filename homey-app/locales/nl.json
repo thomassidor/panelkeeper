@@ -1,0 +1,53 @@
+{
+  "problem": {
+    "setup": "Stel Panelkeeper in bij de instellingen van de app",
+    "connecting": "Verbinden…",
+    "unreachable": "Kan de Panelkeeper-controller niet bereiken",
+    "removed": "Dit paneel is uit Panelkeeper verwijderd",
+    "offline": "Het paneel is offline"
+  },
+  "error": {
+    "setupFirst": "Stel Panelkeeper eerst in bij de instellingen van de app.",
+    "noAddress": "Vul het adres van de controller in.",
+    "notHttp": "Het adres moet beginnen met https:// (of http://).",
+    "noToken": "Vul de API-token in.",
+    "unreachable": "Kan de Panelkeeper-controller niet bereiken (__reason__).",
+    "tokenRefused": "De controller weigerde de API-token.",
+    "offline": "Het paneel is offline.",
+    "status": "De controller antwoordde met fout __status__.",
+    "refused": "Het paneel kon dat niet doen.",
+    "noFrontCamera": "Dit paneel heeft geen camera voor.",
+    "noRearCamera": "Dit paneel heeft geen camera achter.",
+    "noCamera": "Dit paneel heeft geen camera.",
+    "time": "Schrijf de tijden als 23:00 of 06:30.",
+    "removedFromHomey": "Dit paneel is uit Homey verwijderd."
+  },
+  "settings": {
+    "subtitle": "Hoe Homey je Panelkeeper-controller bereikt.",
+    "address": "Adres van de controller",
+    "token": "API-token",
+    "tokenHint": "Maak er een in de beheerpagina van Panelkeeper: Settings → Homey and other apps.",
+    "save": "Testen en opslaan",
+    "connecting": "Verbinden…",
+    "notSaved": "Niet opgeslagen. __message__",
+    "savedOne": "Opgeslagen. Verbonden; 1 paneel.",
+    "saved": "Opgeslagen. Verbonden; __count__ panelen."
+  },
+  "widget": {
+    "screenOn": "Scherm aan",
+    "screenOnAt": "Scherm aan · __brightness__%",
+    "screenOff": "Scherm uit",
+    "offlineSince": "Offline sinds __time__",
+    "battery": "Batterij __level__%",
+    "batteryCharging": "Batterij __level__%, aan het laden",
+    "brightness": "Helderheid",
+    "choose": "Kies panelen in de instellingen van deze widget.",
+    "removed": "De panelen die voor deze widget zijn gekozen, zijn uit Homey verwijderd.",
+    "screen": "Scherm",
+    "picture": "Afbeelding: tik voor een nieuwe"
+  },
+  "camera": {
+    "screen": "Scherm",
+    "camera": "Camera"
+  }
+}

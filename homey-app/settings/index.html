@@ -33,12 +33,12 @@
   <body>
     <header class="homey-header">
       <h1 class="homey-title">Panelkeeper</h1>
-      <p class="homey-subtitle">How Homey reaches your Panelkeeper controller.</p>
+      <p class="homey-subtitle" data-text="subtitle"></p>
     </header>
 
     <form class="homey-form" id="form">
       <div class="homey-form-group">
-        <label class="homey-form-label" for="url">Controller address</label>
+        <label class="homey-form-label" for="url" data-text="address"></label>
         <input
           class="homey-form-input"
           id="url"
@@ -47,18 +47,19 @@
         />
       </div>
       <div class="homey-form-group">
-        <label class="homey-form-label" for="token">API token</label>
+        <label class="homey-form-label" for="token" data-text="token"></label>
         <input class="homey-form-input" id="token" type="password" autocomplete="off" />
-        <p class="homey-form-hint">
-          Make one in Panelkeeper's admin page: Settings → Homey and other apps.
-        </p>
+        <p class="homey-form-hint" data-text="tokenHint"></p>
       </div>
-      <button class="homey-button-primary-full" id="save" type="submit">Test and save</button>
+      <button class="homey-button-primary-full" id="save" type="submit" data-text="save"></button>
       <p id="status" role="status"></p>
     </form>
 
     <script>
       function onHomeyReady(Homey) {
+        const __ = (key, tags) => Homey.__(`settings.${key}`, tags);
+        for (const el of document.querySelectorAll('[data-text]'))
+          el.textContent = __(el.dataset.text);
         const url = document.getElementById('url');
         const token = document.getElementById('token');
         const save = document.getElementById('save');
@@ -79,16 +80,14 @@
         document.getElementById('form').addEventListener('submit', (ev) => {
           ev.preventDefault();
           save.disabled = true;
-          show('Connecting…', '');
+          show(__('connecting'), '');
           const body = { url: url.value, token: token.value };
           Homey.api('POST', '/test', body, (err, result) => {
             save.disabled = false;
-            if (err) show('Not saved. ' + (err.message || err), 'error');
+            if (err) show(__('notSaved', { message: err.message || String(err) }), 'error');
             else
               show(
-                'Saved. Connected; ' +
-                  result.panels +
-                  (result.panels === 1 ? ' panel.' : ' panels.'),
+                result.panels === 1 ? __('savedOne') : __('saved', { count: result.panels }),
                 'ok',
               );
           });

@@ -1,0 +1,53 @@
+{
+  "problem": {
+    "setup": "Richte Panelkeeper in den Einstellungen der App ein",
+    "connecting": "Verbinde…",
+    "unreachable": "Der Panelkeeper-Controller ist nicht erreichbar",
+    "removed": "Dieses Panel wurde aus Panelkeeper entfernt",
+    "offline": "Das Panel ist offline"
+  },
+  "error": {
+    "setupFirst": "Richte Panelkeeper zuerst in den Einstellungen der App ein.",
+    "noAddress": "Gib die Adresse des Controllers ein.",
+    "notHttp": "Die Adresse muss mit https:// (oder http://) beginnen.",
+    "noToken": "Gib das API-Token ein.",
+    "unreachable": "Der Panelkeeper-Controller ist nicht erreichbar (__reason__).",
+    "tokenRefused": "Der Controller hat das API-Token abgelehnt.",
+    "offline": "Das Panel ist offline.",
+    "status": "Der Controller hat mit Fehler __status__ geantwortet.",
+    "refused": "Das Panel konnte das nicht tun.",
+    "noFrontCamera": "Dieses Panel hat keine Frontkamera.",
+    "noRearCamera": "Dieses Panel hat keine Rückkamera.",
+    "noCamera": "Dieses Panel hat keine Kamera.",
+    "time": "Schreibe die Zeiten wie 23:00 oder 06:30.",
+    "removedFromHomey": "Dieses Panel wurde aus Homey entfernt."
+  },
+  "settings": {
+    "subtitle": "Wie Homey deinen Panelkeeper-Controller erreicht.",
+    "address": "Adresse des Controllers",
+    "token": "API-Token",
+    "tokenHint": "Erstelle eines auf der Admin-Seite von Panelkeeper: Settings → Homey and other apps.",
+    "save": "Testen und speichern",
+    "connecting": "Verbinde…",
+    "notSaved": "Nicht gespeichert. __message__",
+    "savedOne": "Gespeichert. Verbunden; 1 Panel.",
+    "saved": "Gespeichert. Verbunden; __count__ Panels."
+  },
+  "widget": {
+    "screenOn": "Bildschirm an",
+    "screenOnAt": "Bildschirm an · __brightness__%",
+    "screenOff": "Bildschirm aus",
+    "offlineSince": "Offline seit __time__",
+    "battery": "Akku __level__%",
+    "batteryCharging": "Akku __level__%, lädt",
+    "brightness": "Helligkeit",
+    "choose": "Wähle Panels in den Einstellungen dieses Widgets.",
+    "removed": "Die für dieses Widget gewählten Panels wurden aus Homey entfernt.",
+    "screen": "Bildschirm",
+    "picture": "Bild: tippe für ein neues"
+  },
+  "camera": {
+    "screen": "Bildschirm",
+    "camera": "Kamera"
+  }
+}

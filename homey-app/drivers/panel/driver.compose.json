@@ -1,6 +1,9 @@
 {
   "name": {
-    "en": "Panel"
+    "en": "Panel",
+    "nl": "Paneel",
+    "de": "Panel",
+    "da": "Panel"
   },
   "class": "other",
   "images": {
@@ -14,22 +17,34 @@
   "capabilitiesOptions": {
     "onoff": {
       "title": {
-        "en": "Screen"
+        "en": "Screen",
+        "nl": "Scherm",
+        "de": "Bildschirm",
+        "da": "Skærm"
       }
     },
     "dim": {
       "title": {
-        "en": "Brightness"
+        "en": "Brightness",
+        "nl": "Helderheid",
+        "de": "Helligkeit",
+        "da": "Lysstyrke"
       }
     },
     "measure_temperature": {
       "title": {
-        "en": "Battery temperature"
+        "en": "Battery temperature",
+        "nl": "Batterijtemperatuur",
+        "de": "Akkutemperatur",
+        "da": "Batteritemperatur"
       }
     },
     "alarm_generic": {
       "title": {
-        "en": "Needs attention"
+        "en": "Needs attention",
+        "nl": "Vraagt aandacht",
+        "de": "Braucht Aufmerksamkeit",
+        "da": "Kræver opmærksomhed"
       }
     }
   },

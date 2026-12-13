@@ -6,8 +6,18 @@
   "runtime": "nodejs",
   "esm": true,
   "platforms": ["local"],
-  "name": { "en": "Panelkeeper" },
-  "description": { "en": "Control your wall tablets" },
+  "name": {
+    "en": "Panelkeeper",
+    "nl": "Panelkeeper",
+    "de": "Panelkeeper",
+    "da": "Panelkeeper"
+  },
+  "description": {
+    "en": "Control your wall tablets",
+    "nl": "Bedien je wandtablets",
+    "de": "Steuere deine Wandtablets",
+    "da": "Styr dine vægtablets"
+  },
   "category": ["appliances"],
   "tags": {
     "en": [
@@ -20,6 +30,39 @@
       "motion",
       "Android",
       "Linux"
+    ],
+    "nl": [
+      "tablet",
+      "wandpaneel",
+      "kiosk",
+      "dashboard",
+      "scherm",
+      "camera",
+      "beweging",
+      "Android",
+      "Linux"
+    ],
+    "de": [
+      "Tablet",
+      "Wandpanel",
+      "Kiosk",
+      "Dashboard",
+      "Bildschirm",
+      "Kamera",
+      "Bewegung",
+      "Android",
+      "Linux"
+    ],
+    "da": [
+      "tablet",
+      "vægpanel",
+      "kiosk",
+      "dashboard",
+      "skærm",
+      "kamera",
+      "bevægelse",
+      "Android",
+      "Linux"
     ]
   },
   "permissions": [],
@@ -29,12 +72,19 @@
     "large": "/assets/images/large.png",
     "xlarge": "/assets/images/xlarge.png"
   },
-  "author": { "name": "thomassidor" },
+  "author": {
+    "name": "thomassidor"
+  },
   "homepage": "https://github.com/thomassidor/panelkeeper",
   "source": "https://github.com/thomassidor/panelkeeper",
   "support": "https://github.com/thomassidor/panelkeeper/issues",
-  "bugs": { "url": "https://github.com/thomassidor/panelkeeper/issues" },
+  "bugs": {
+    "url": "https://github.com/thomassidor/panelkeeper/issues"
+  },
   "api": {
-    "test": { "method": "POST", "path": "/test" }
+    "test": {
+      "method": "POST",
+      "path": "/test"
+    }
   }
 }
