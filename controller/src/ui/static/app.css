@@ -151,13 +151,34 @@ header form button {
 header form button:hover {
   color: var(--on-brand);
 }
+/* The accent is the header's own teal in the light theme: the ring takes the glow there. */
+header :focus-visible {
+  outline-color: var(--glow);
+  outline-offset: -2px;
+}
+/* Phones: the brand and Log out on one row, the pages on a second, all of them visible. */
 @media (max-width: 600px) {
   header {
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
     padding: 0 0.75rem;
   }
-  header .brand span {
-    display: none;
+  header .brand {
+    flex: 1;
+    min-height: 48px;
+  }
+  header nav {
+    order: 3;
+    flex: 1 0 100%;
+    overflow: visible;
+    margin: 0 -0.75rem;
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+  }
+  header nav a {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 0.25rem;
   }
 }
 
@@ -165,6 +186,11 @@ main {
   max-width: 1240px;
   margin: 0 auto;
   padding: 1.5rem;
+}
+@media (max-width: 600px) {
+  main {
+    padding: 1rem 0.75rem;
+  }
 }
 h1 {
   font-size: 1.75rem;
@@ -207,7 +233,7 @@ h2 {
 }
 @media (max-width: 900px) {
   .cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .stack > * + * {
@@ -377,7 +403,7 @@ h2 {
 }
 dl.kv {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.25rem 1rem;
   margin: 0;
 }
@@ -386,7 +412,15 @@ dl.kv dt {
 }
 dl.kv dd {
   margin: 0;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  dl.kv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dl.kv dd + dt {
+    margin-top: 0.4rem;
+  }
 }
 
 /* Controls: 44 px tall, for a mouse and for a tablet held at the wall. */
@@ -410,11 +444,25 @@ textarea {
   width: 100%;
   font-size: 0.85rem;
 }
+/* Nothing a control holds may make it wider than its column, on a phone least of all. */
+select,
+input:not([type='checkbox'], [type='radio']) {
+  max-width: 100%;
+  min-width: 0;
+}
+form.fields input:not([type='checkbox']),
+form.fields select {
+  width: 100%;
+}
+input[type='file'] {
+  width: 100%;
+}
 input.masked {
   -webkit-text-security: disc;
 }
 input[type='range'] {
   padding: 0;
+  width: 100%;
   accent-color: var(--accent);
 }
 input[type='checkbox'] {
@@ -470,6 +518,7 @@ label.check > span {
 }
 form.fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   max-width: 32rem;
 }
@@ -487,6 +536,13 @@ table {
   border-collapse: collapse;
   width: 100%;
   font-size: 0.9rem;
+}
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+td.empty {
+  color: var(--muted);
 }
 th,
 td {
@@ -537,6 +593,14 @@ th {
 }
 .toast.error {
   color: #ffd9d5;
+}
+@media (max-width: 600px) {
+  .toast {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    max-width: none;
+  }
 }
 .toast.error::before {
   background: #ff8278;
@@ -610,7 +674,9 @@ fieldset.settings {
   border-radius: var(--radius-ctl);
   padding: 0.5rem 0.75rem 0.75rem;
   margin: 0;
+  min-inline-size: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
 }
 fieldset.settings legend {
@@ -619,12 +685,81 @@ fieldset.settings legend {
 }
 .setting {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.2rem;
 }
+/* A whole field's width is too much for a number or a time on a wide screen. */
+.setting > input,
+.setting > select {
+  max-width: 26rem;
+}
 .setting.check {
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 0.5rem;
+  column-gap: 0.6rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+/* A schedule line wraps between its two halves first. */
+.sched {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.sched > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.sched input[type='number'] {
+  width: 5.5rem;
+}
+.sched input[type='time'] {
+  width: 8.5rem;
+  padding-inline: 0.5rem;
+}
+/* Controls: one label column, so the controls line up; stacked on phones. */
+.control {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.control > select {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .control {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.url-row > input {
+  flex: 1 1 16rem;
+}
+.url-row > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+fieldset.wifi {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  display: grid;
+  gap: 0.75rem;
 }
 .setting.check .hint {
   grid-column: 2;

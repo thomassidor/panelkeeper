@@ -54,6 +54,8 @@ Every text pair meets 4.5:1 in both themes (the closest is `--ok` on white, 4.6:
 - Panel cards: the screenshot, the status dot with the name and a platform chip, a battery meter and brightness, the URL in mono, then model and agent version. An offline panel's screenshot is greyed, with "Offline · seen …" over it.
 - Toasts are night-coloured in both themes, with a glow dot (red for errors).
 - The live screen sits in a dark frame, like the tablet.
+- **On a phone** (600 px and narrower) the header takes two rows: the mark and Log out, then the four pages side by side, never scrolled out of sight. Pages are one column, labels sit above their controls, tables scroll sideways inside their card, and toasts span the bottom of the screen. Nothing may make a page wider than the screen, down to 320 px.
+- Table columns show dates without seconds; the exact time is in the event log and the API.
 
 ## 5. The Homey app
 
@@ -81,3 +83,4 @@ What the tablet shows when it has no dashboard: while it connects, when the page
 2. **"Panel" in user-facing text, "device" in the API** (December 2026). The Homey app already said panel; the API, protocol and code keep `device`, so nothing on the wire changes.
 3. **Panel screens are always in night colours** (December 2026), whatever the time. Following the brightness schedule instead would mean two looks to test for a screen people rarely see.
 4. **Fonts are bundled, not loaded from Google** (December 2026), because the controller is often on a network without internet access, and the admin page shouldn't call out.
+5. **The admin page is made to work on a phone** (December 2026), because a panel is often looked after from the hallway it hangs in. The layout shrinks with the screen rather than having a separate mobile view, so there is one page to test. A test checks the two CSS habits that once made pages wider than a phone: a bare `1fr` grid track and a `fieldset` without `min-inline-size: 0`.
