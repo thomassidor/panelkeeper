@@ -12,6 +12,8 @@ const repo = 'https://github.com/thomassidor/panelkeeper';
 const attrs = (name: string) =>
   [...html.matchAll(new RegExp(`\\s${name}="([^"]*)"`, 'g'))].map((m) => m[1]!);
 const isExternal = (url: string) => /^[a-z]+:/i.test(url);
+// The host's first-party analytics: served from the site's own address by the host, not from the repo.
+const analytics = '/_ek/script.js';
 
 describe('the website', () => {
   it('serves files that are in the repo', () => {
@@ -27,7 +29,8 @@ describe('the website', () => {
       ...[...css.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]!),
     ];
     expect(local.length).toBeGreaterThan(10);
-    for (const url of local) {
+    expect(local.filter((url) => url === analytics)).toHaveLength(1);
+    for (const url of local.filter((u) => u !== analytics)) {
       expect(isExternal(url), `${url} is loaded from outside the site`).toBe(false);
       expect(siteFiles[url], `${url} is not served`).toBeDefined();
     }
