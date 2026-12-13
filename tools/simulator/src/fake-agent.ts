@@ -13,6 +13,7 @@ import {
   type StreamOptions,
 } from '@panelkeeper/agent-core';
 import { h264Encoder } from './h264.ts';
+import { ScreenPicture } from './picture.ts';
 import { fitWidth, renderTestPattern } from './test-pattern.ts';
 
 export type { Credentials } from '@panelkeeper/agent-core';
@@ -40,6 +41,8 @@ export interface FakeAgentOptions {
   camera?: boolean;
   /** The cameras it reports; one by default. */
   cameras?: AgentIdentity['cameras'];
+  /** A JPEG the screen shows instead of the test pattern (`demoPicture` has the demo's). */
+  screenPicture?: Buffer;
   /** Encodes video itself, with ffmpeg, as a tablet does in hardware. */
   h264?: boolean;
   /** Simulated touch every N seconds (±50 %). 0 disables. */
@@ -53,7 +56,7 @@ export interface FakeAgentOptions {
 
 /**
  * A fake agent: the real agent core (`@panelkeeper/agent-core`) driving simulated hardware that
- * renders test-pattern JPEGs.
+ * renders test-pattern JPEGs (or a picture of a dashboard on the screen).
  */
 export class FakeAgent extends AgentCore {
   readonly name: string;
@@ -135,6 +138,7 @@ class SimDriver implements AgentDriver {
   agentVersion: string;
   private readonly opts: FakeAgentOptions;
   private readonly display: { width: number; height: number };
+  private readonly picture: ScreenPicture | null;
   private agent!: FakeAgent;
   private rebootDowntimeMs = 3_000;
   private startedAt = Date.now();
@@ -148,6 +152,7 @@ class SimDriver implements AgentDriver {
     this.platform = opts.platform ?? 'linux';
     this.agentVersion = opts.agentVersion ?? SIM_AGENT_VERSION;
     this.display = opts.display ?? { width: 1280, height: 800 };
+    this.picture = opts.screenPicture ? new ScreenPicture(opts.screenPicture) : null;
     this.rnd = pseudoRandom(opts.index);
     this.battery = {
       level: 40 + Math.floor(this.rnd() * 55),
@@ -347,6 +352,9 @@ class SimDriver implements AgentDriver {
     const { width, height } = fitWidth(this.display.width, this.display.height, opts.maxWidth);
     const camera = source === 'camera' ? this.cameraIndex(opts.cameraId) : null;
     const s = this.agent.state;
+    if (camera === null && this.picture) {
+      return this.picture.render({ width, height, quality: opts.quality, screenOn: s.screen.on });
+    }
     return renderTestPattern({
       kind: source,
       width,

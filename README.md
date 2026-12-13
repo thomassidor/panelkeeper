@@ -1,34 +1,86 @@
-# Panelkeeper
+<p align="center">
+  <img src="assets/brand/mark.svg" width="88" height="88" alt="">
+</p>
 
-Self-hosted management for wall-mounted tablets: kiosk screens you set up once and then run from a
-web page and from [Homey](https://homey.app), on your own network, without a cloud service.
+<h1 align="center">Panelkeeper</h1>
 
-- **Set up a tablet in minutes:** a USB installer turns an x86-64 tablet into a Linux kiosk, and an
-  Android tablet sets itself up from a QR code.
-- **See and control every tablet** from the admin page: what it shows, brightness and a night
-  schedule, battery and Wi-Fi, its screen live, remote touch and keys, its cameras.
-- **Homey integration:** tablets as Homey devices with Flow cards, camera pictures and live video,
-  and a motion sensor from person detection on the tablet's camera.
-- **Signed updates** for the tablets, built and signed by you; Linux tablets undo an update that
-  fails by themselves.
+<p align="center">
+  <strong>Self-hosted management for wall-mounted tablets.</strong><br>
+  Kiosk screens you set up once, then run from a web page and from <a href="https://homey.app">Homey</a>,<br>
+  on your own network, without a cloud service.
+</p>
 
-```
- ┌────────────┐   REST + SSE    ┌──────────────────────┐   WebSocket, opened    ┌─────────────────────┐
- │ Homey app  │ ──────────────► │ Controller           │ ◄──── by the tablet ── │ Linux tablet        │
- └────────────┘                 │ Docker, on your LAN  │                        │ (agent + Chrome)    │
- ┌────────────┐   Browser       │ SQLite · updates     │ ◄───────────────────── ├─────────────────────┤
- │ Admin page │ ──────────────► │ enrollment · relay   │                        │ Android tablet      │
- └────────────┘                 └──────────────────────┘                        │ (device-owner app)  │
-                                                                                └─────────────────────┘
-```
+<p align="center">
+  <a href="https://github.com/thomassidor/panelkeeper/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/thomassidor/panelkeeper/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/thomassidor/panelkeeper/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/thomassidor/panelkeeper?color=1F4E5F&label=release"></a>
+  <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-1F4E5F"></a>
+</p>
 
-Homey, browsers and tablets only talk to the controller; nothing talks to a tablet directly, and
+<p align="center">
+  <a href="#try-it">Try the demo</a> ·
+  <a href="docs/getting-started.md">Get started</a> ·
+  <a href="docs/hardware.md">Hardware</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panels-dark.png">
+  <img src="docs/images/panels.png" alt="The Panels page: four tablets, each with its live screen, battery, brightness, the page it shows and its software version">
+</picture>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Set up a tablet in minutes</strong><br>
+      A USB installer turns an x86-64 tablet into a Linux kiosk. An Android tablet sets itself up
+      from a QR code.
+    </td>
+    <td width="50%" valign="top">
+      <strong>See and control every tablet</strong><br>
+      What it shows, brightness and a night schedule, battery and Wi-Fi, its screen live, remote
+      touch and keys, its cameras.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <strong>Made for Homey</strong><br>
+      Tablets become Homey devices with Flow cards, camera pictures or live video, and a motion
+      sensor from person detection on the tablet's camera.
+    </td>
+    <td valign="top">
+      <strong>Signed updates</strong><br>
+      Built and signed by you, installed from the admin page. Linux tablets undo an update that
+      fails by themselves.
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="73%"><img src="docs/images/panel-overview.png" alt="A panel's Overview tab: the live screen with cameras to pick from, the screen's brightness for now and its schedule for the day, and a health verdict per part"></td>
+    <td width="27%"><img src="docs/images/phone-overview.png" alt="The same page on a phone"></td>
+  </tr>
+  <tr>
+    <td>A panel's page: its live screen (or a camera), brightness and schedule, health.</td>
+    <td>It works on a phone too.</td>
+  </tr>
+</table>
+
+## How it fits together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img src="docs/images/architecture.svg" alt="The admin page, the Homey app and your scripts talk to the controller over HTTPS. The controller runs in Docker on your network. Linux and Android tablets each open a WebSocket to the controller.">
+</picture>
+
+Homey, browsers and tablets only talk to the controller. Nothing talks to a tablet directly, and
 tablets open no network ports.
 
-**Status:** 0.2, the first public release. It runs every day on the tablets it was built for (a Dell
-Venue 11 Pro on Linux, a Galaxy Tab A7 on Android; [docs/hardware.md](docs/hardware.md)), but
-expect rough edges, and breaking changes between minor versions while at 0.x
-([CHANGELOG.md](CHANGELOG.md)).
+> [!NOTE]
+> **Status: 0.2, the first public release.** It runs every day on the tablets it was built for (a
+> Dell Venue 11 Pro on Linux, a Galaxy Tab A7 on Android; [docs/hardware.md](docs/hardware.md)),
+> but expect rough edges, and breaking changes between minor versions while at 0.x
+> ([CHANGELOG.md](CHANGELOG.md)).
 
 ## Try it
 
@@ -40,46 +92,68 @@ corepack enable && pnpm install
 pnpm demo           # http://127.0.0.1:8470, password: panelkeeper
 ```
 
-The demo runs the real controller with three simulated tablets, in memory.
+The demo runs the real controller with three simulated tablets, in memory. Nothing is saved, and
+Ctrl+C ends it. The screenshots in these docs are of the demo; the dashboards on its tablets are
+pictures.
 
 ## Use it
 
-You need a machine on your LAN that runs Docker, a name for the controller with a publicly trusted
-HTTPS certificate (it can be LAN-only), and a computer to build what goes on the tablets.
+You need:
 
-1. [docs/getting-started.md](docs/getting-started.md): from nothing to a tablet on the wall.
+- a machine on your LAN that runs Docker (a NAS, a mini PC, a Raspberry Pi 4 or 5);
+- a name for the controller with a publicly trusted HTTPS certificate (it can be a name that only
+  works on your LAN);
+- a computer with git and Node.js 24, to make your signing keys and build what goes on the tablets.
+
+Then follow the guides in order:
+
+1. [docs/getting-started.md](docs/getting-started.md): from nothing to a tablet on the wall, step by
+   step. Start here.
 2. [deploy/README.md](deploy/README.md): running the controller (image
    `ghcr.io/thomassidor/panelkeeper`), HTTPS, settings, backups.
+   [deploy/synology.md](deploy/synology.md) does it on a Synology NAS.
 3. [installer-linux/README.md](installer-linux/README.md) and
    [agent-android/README.md](agent-android/README.md): setting up tablets.
 4. [homey-app/README.md](homey-app/README.md): the Homey app.
 5. [docs/updates.md](docs/updates.md): your signing keys, and updating the tablets.
 
-Read [SECURITY.md](SECURITY.md) before you put the controller on a network you share: it explains
-what the controller assumes and who can do what.
+> [!IMPORTANT]
+> Read [SECURITY.md](SECURITY.md) before you put the controller on a network you share: it explains
+> what the controller assumes and who can do what.
 
-## How it is built
+## Documentation
 
-| Folder                                    | What                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| [`controller/`](controller)               | Node.js/TypeScript service, admin page, REST API; the Docker image  |
-| [`agent-linux/`](agent-linux)             | The Linux tablets' agent (Node.js, systemd)                         |
-| [`installer-linux/`](installer-linux)     | Ubuntu autoinstall USB builder, and the tablets' system files       |
-| [`agent-android/`](agent-android)         | Kotlin device-owner app: agent and kiosk in one                     |
-| [`homey-app/`](homey-app)                 | Homey SDK v3 app                                                    |
-| [`packages/protocol/`](packages/protocol) | The wire protocol: TypeScript types and JSON Schemas                |
-| [`packages/detect/`](packages/detect)     | Person detection (YOLOX-Nano on ONNX Runtime)                       |
-| [`tools/simulator/`](tools/simulator)     | Simulated tablets, for development and tests                        |
+| If you want to…                              | Read                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Set it up                                    | [Getting started](docs/getting-started.md), then the guides it links to                          |
+| Know which tablets work                      | [Hardware](docs/hardware.md)                                                                     |
+| Fix something that doesn't work              | [Getting started → When something doesn't work](docs/getting-started.md#when-something-doesnt-work) |
+| Script it, or connect something else         | [The REST API](docs/03-controller.md#3-rest-api-apiv1-for-homey-app-and-scripts)                 |
+| Understand how it works                      | The design, below                                                                                |
+| Change the code                              | [CONTRIBUTING.md](CONTRIBUTING.md); for coding agents, [AGENTS.md](AGENTS.md)                     |
 
 The design is in [`docs/`](docs): [architecture](docs/01-architecture.md),
 [protocol](docs/02-protocol.md), [controller](docs/03-controller.md),
 [Linux agent and installer](docs/04-agent-linux.md), [Android agent](docs/05-agent-android.md),
 [Homey app](docs/06-homey-app.md) and [roadmap](docs/07-roadmap.md). Each ends with the decisions
-made along the way, and why.
+made along the way, and why. The visual identity (mark, colours, type, the screens on the tablets)
+is in [docs/design.md](docs/design.md), with mock-ups in [docs/identity.html](docs/identity.html)
+and the mark's SVG sources in [assets/brand/](assets/brand/).
 
-Design: the visual identity (mark, colours, type, the screens on the tablets) is described in
-[docs/design.md](docs/design.md), with mock-ups of every screen in
-[docs/identity.html](docs/identity.html); the mark's SVG sources are in [assets/brand/](assets/brand/).
+## How it is built
+
+| Folder                                        | What                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| [`controller/`](controller)                   | Node.js/TypeScript service, admin page, REST API; the Docker image      |
+| [`agent-linux/`](agent-linux)                 | The Linux tablets' agent (Node.js, systemd)                             |
+| [`installer-linux/`](installer-linux)         | Ubuntu autoinstall USB builder, and the tablets' system files           |
+| [`agent-android/`](agent-android)             | Kotlin device-owner app: agent and kiosk in one                         |
+| [`homey-app/`](homey-app)                     | Homey SDK v3 app                                                        |
+| [`packages/protocol/`](packages/protocol)     | The wire protocol: TypeScript types and JSON Schemas                    |
+| [`packages/agent-core/`](packages/agent-core) | The protocol half of an agent, shared by the Linux agent and simulator  |
+| [`packages/detect/`](packages/detect)         | Person detection (YOLOX-Nano on ONNX Runtime)                           |
+| [`tools/simulator/`](tools/simulator)         | Simulated tablets, for development and tests                            |
+| [`deploy/`](deploy)                           | The compose file, settings template and deployment guides               |
 
 ## Contributing
 

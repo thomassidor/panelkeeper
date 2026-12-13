@@ -1,13 +1,13 @@
 # 03 — Controller
 
-Node.js 24 LTS + TypeScript. Suggested libraries: Fastify (HTTP), `ws` (WebSocket), `better-sqlite3` (storage), `@node-rs/argon2` (hashing), `tweetnacl` or Node's `crypto` Ed25519 (signatures), `qrcode` (QR generation). Admin UI: server-rendered HTML + a little vanilla JS or Preact. No build-heavy frontend frameworks.
+Node.js 24 LTS + TypeScript. Libraries: Fastify (HTTP), `ws` (WebSocket), `qrcode` (QR codes). Node built-ins do the rest: `node:sqlite` (storage), `crypto.argon2` (password and secret hashing) and `crypto`'s Ed25519 (update signatures) (Decision 3). Admin UI: server-rendered HTML and a little vanilla JS, with no frontend framework and no build step.
 
 ## 1. Deployment
 
 - Single image `ghcr.io/thomassidor/panelkeeper`, multi-arch (amd64 and arm64).
 - `deploy/docker-compose.yml` for any Docker host (a NAS or small home server):
-  - Volume `/data` → SQLite DB, artifacts, generated installer files.
-  - Env: `PK_PUBLIC_URL` (what devices use), `PK_PORT` (default 8470), `PK_RTSP_PORT` (live video; off if unset), `PK_ADMIN_PASSWORD_HASH`, `PK_ALLOW_INSECURE_HTTP` (default false), `PK_LOG_LEVEL`.
+  - Volume `/data` (`PK_DATA_DIR`) → the SQLite database `panelkeeper.db`, uploaded updates in `artifacts/`, and daily copies of the database in `backups/`.
+  - Env: `PK_PUBLIC_URL` and `PK_ARTIFACT_PUBLIC_KEY` are required; the controller doesn't start without them. The others are `PK_ADMIN_PASSWORD_HASH`, `PK_TIMEZONE`, `PK_TRUST_PROXY`, `PK_RTSP_PORT` (live video; off if unset), `PK_PORT`, `PK_HOST`, `PK_DATA_DIR`, `PK_LOG_LEVEL` and `PK_ALLOW_INSECURE_HTTP`. The settings reference in [deploy/README.md](../deploy/README.md#settings-reference) has their defaults and meaning; `controller/src/settings.ts` reads them.
 - Health check: `GET /healthz` → `200 {"ok":true,"version":"…","build":"…"}` (`build` is `null` outside a published image).
 - Backups: back up the `/data` volume with the host's own backups; `deploy/README.md` says how. The controller also keeps daily copies of its database there (Decision 15).
 
@@ -20,11 +20,11 @@ device_state(device_id PK FK, state JSON, updated_at)
 device_config(device_id PK FK, version INT, config JSON, updated_at, applied_version INT, apply_errors JSON)
 enrollment_tokens(token_hash PK, created_at, expires_at, max_uses, use_count, used_at, used_by_device_id, label, platform)
 api_tokens(id PK, name, token_hash, created_at, last_used_at, revoked_at)
-artifacts(id PK, platform, version, filename, sha256, signature, size, uploaded_at)
+artifacts(id PK, platform, version, filename, sha256, signature, size, uploaded_at, deleted_at)
 deployments(id PK, artifact_id FK, device_id FK, status, created_at, finished_at, error)
 audit_log(id PK, ts, actor, device_id, action, params JSON, result JSON)
 ```
-Config defaults live in code; `device_config.config` stores the full merged object so agents always receive a complete config.
+Config defaults live in code; `device_config.config` stores the full merged object so agents always receive a complete config. A revoked API token keeps its row with `revoked_at` set. A deleted artifact loses its file but keeps its row with `deleted_at` set, because deployments refer to it. The schema changes only by migrations appended in `controller/src/store.ts`.
 
 ## 3. REST API (`/api/v1`, for Homey app and scripts)
 
@@ -32,30 +32,31 @@ Auth: `Authorization: Bearer pk_api_…`, or the admin UI's session cookie. A fe
 
 | Method & path | Purpose |
 |---|---|
+| `GET /info` | `version`, `protocol`, `publicUrl`, `wsUrl`, `defaultTimezone`, `artifactPublicKey`, `androidSignatureChecksum` (empty until an Android app is uploaded) |
 | `GET /devices` | List devices with online flag, capabilities, latest state |
 | `GET /devices/:id` | One device incl. config and state, its `recentEvents` (newest first, in the shape `GET /events` sends them plus `type`) and `lastPersonAt` (Decision 32) |
 | `PATCH /devices/:id` | Rename |
 | `DELETE /devices/:id` | Revoke (closes WS with 4003) |
 | `GET /devices/:id/config` | Desired config + applied version |
 | `PATCH /devices/:id/config` | JSON merge-patch; bumps version; pushes to device if online. Turning on `linux.execAllowed` or `linux.execAsRoot` needs the admin session (Decision 26) |
-| `POST /devices/:id/commands` | `{ name, params }` → waits for `result` (default timeout 10 s) → `200 { ok, data }` / `409 device_offline` / `504 timeout`. `system.exec` needs the admin session (403 `forbidden` with a token) |
+| `POST /devices/:id/commands` | `{ name, params, timeoutMs? }` → waits for `result` (`timeoutMs` 100–120000, default 10 s) → `200 { ok, data }` / `409 device_offline` / `504 timeout` (Decision 7). `system.exec` needs the admin session (403 `forbidden` with a token) |
 | `GET /devices/:id/screen.jpg` | Fresh screenshot (runs `screen.capture`). Query: `maxWidth`, `quality` |
-| `GET /devices/:id/camera.jpg` | Fresh camera snapshot. Query: `cameraId` (default: the first camera), `maxWidth` |
-| `GET /devices/:id/screen.mjpeg` | Live MJPEG (`multipart/x-mixed-replace`). Starts stream on first viewer, stops 5 s after last viewer leaves. Query: `fps`, `maxWidth` |
+| `GET /devices/:id/camera.jpg` | Fresh camera snapshot. Query: `cameraId` (default: the first camera), `maxWidth`, `quality` |
+| `GET /devices/:id/screen.mjpeg` | Live MJPEG (`multipart/x-mixed-replace`). Starts stream on first viewer, stops 5 s after last viewer leaves. Query: `fps`, `maxWidth`, `quality` |
 | `GET /devices/:id/camera.mjpeg` | Same for a camera. Query: also `cameraId` (default: the first camera) |
-| `POST /devices/:id/video` | Live video from a camera, for Homey. Body: `{ cameraId? }` (default: the first camera). Returns `{ url }`, an RTSP address. 404 `video_off` without `PK_RTSP_PORT` (Decision 23) |
+| `POST /devices/:id/video` | Live video from a camera, for Homey. Body: `{ cameraId? }` (default: the first camera). Returns `{ url }`, an RTSP address. 404 `video_off` without `PK_RTSP_PORT` (Decision 23); 409 `device_offline`; 400 `not_supported` (no camera) or `invalid_params` (no such camera) |
 | `GET /events` | Server-Sent Events: `device.online`, `device.offline`, `device.state` (patch), `device.event`, `device.config.applied`, `deployment`. Supports `Last-Event-ID` replay from a 500-event ring buffer |
-| `POST /enrollment-tokens` | `{ label, platform, ttlHours?, maxUses? }` → `{ id, token, expiresAt, androidQr?: { png (base64), payload } }` |
+| `POST /enrollment-tokens` | `{ label, platform, ttlHours?, maxUses?, wifi? }`: `ttlHours` 1–720 (default 24), `maxUses` 1–100 (default 1); `wifi` is `{ ssid, password?, security? }` (`WPA`, `WEP` or `NONE`), Android only (Decision 13). → `{ id, token, expiresAt }`, plus for Linux `linux: { PK_CONTROLLER_URL, PK_ENROLLMENT_TOKEN, PK_DEVICE_NAME, PK_TIMEZONE }` and for Android `androidQr: { png (base64), payload, warnings[] }` |
 | `GET /enrollment-tokens` | List, each with its `id` (no plaintext tokens) |
 | `DELETE /enrollment-tokens/:id` | Deletes the token, so nothing more can enroll with it; devices already enrolled are unaffected. 204, or 404 if unknown. Audited |
-| `POST /artifacts` | Uploads a signed update: the body is a `.pkupdate` file, sent as `application/octet-stream` (Decision 19). Controller computes sha256 and verifies signature against configured public key |
+| `POST /artifacts` | Uploads a signed update: the body is a `.pkupdate` file, sent as `application/octet-stream` (Decision 19). Controller computes sha256 and verifies signature against configured public key. → 201. Errors: 400 `bad_signature` / `invalid_update`; 409 `exists`, `other_certificate` (Decision 13) or `no_signing_key`; 413 above 512 MiB |
 | `GET /artifacts` | List |
-| `DELETE /artifacts/:id` | Deletes the file; 409 while a device waits for it |
-| `POST /deployments` | `{ artifactId, deviceIds: [] \| "all-<platform>" }` → sends `agent.update` to online devices, queues the rest until they reconnect; an older version than a device runs needs the admin session (Decision 29) |
-| `GET /deployments` | Status per device |
-| `DELETE /deployments/:id` | Cancels one that is still waiting for its device |
-| `GET /audit?deviceId=&limit=` | Audit log |
-| `POST /api-tokens`, `GET /api-tokens`, `DELETE /api-tokens/:id` | Token management (admin session only) |
+| `DELETE /artifacts/:id` | Deletes the file; 409 `in_use` while a deployment of it is `pending` or `sent` |
+| `POST /deployments` | `{ artifactId, deviceIds: [] \| "all-<platform>" }` → sends `agent.update` to online devices, queues the rest until they reconnect → 201. 409 `busy` if a target is already installing (Decision 21); an older version than a device runs needs the admin session (Decision 29) |
+| `GET /deployments` | Status per device, the newest 200 |
+| `DELETE /deployments/:id` | Cancels one that is still waiting for its device; 409 `not_pending` otherwise |
+| `GET /audit?deviceId=&limit=` | Audit log, newest first; `limit` default 100, at most 1000 |
+| `POST /api-tokens`, `GET /api-tokens`, `DELETE /api-tokens/:id` | Token management (admin session only). `DELETE` revokes the token; it stays listed with `revokedAt` |
 
 Media relay rules:
 - Multiple viewers of the same device's screen, or of the same camera, share one agent stream (fan-out in the controller).
@@ -97,8 +98,8 @@ The controller does **not** run brightness schedules; agents apply `display.sche
 3. **Node built-ins instead of native modules** (M1): `node:sqlite` replaces `better-sqlite3` and `crypto.argon2` replaces `@node-rs/argon2`. Both are in Node 24, so the image needs no native builds. Argon2id parameters: m=19456 KiB, t=2, p=1 (OWASP's minimum), stored as a PHC string.
 4. **The controller runs its TypeScript sources directly** (Node type stripping, `--conditions=panelkeeper-source`), in Docker too. There is no build step to forget; `tsc -b` only type-checks.
 5. **Agent authentication happens before the WebSocket upgrade completes**, so no message can arrive before the handlers are attached. Failures still upgrade and then close with 4003 (rather than answering HTTP 401), so agents see the close code from `02-protocol.md`'s table. A first message that fails the schema closes with 4010 if its `v` or `protocol` is unsupported and 4001 otherwise.
-6. **Admin sessions are in memory** (30 days, `HttpOnly`, `SameSite=Strict`, `Secure` on https). A restart logs the admin out. Cookie-authenticated requests that change anything must carry an `Origin` of the controller itself. API-token management needs the admin session; API tokens can't mint more API tokens. A failed login waits 750 ms.
-7. **Commands are serialised per device**, except `*.stream.start/stop`, which interleave (`02-protocol.md` §5). Unknown device → 404; bad params or a missing capability → 400 (`invalid_params` / `not_supported`); offline → 409 `device_offline`; no result → 504 `timeout`. Failures the agent reports return `200 { ok: false, error }`.
+6. **Admin sessions are in memory** (30 days, `HttpOnly`, `SameSite=Strict`, `Secure` on https). A restart logs the admin out. Cookie-authenticated requests that change anything must carry an `Origin` of the controller itself. API-token management needs the admin session; API tokens can't mint more API tokens. A failed login waits 750 ms. (Since then: failed logins wait 1 s, doubling up to 30 s; see Decision 25. The `Origin` may also be `http://` or `https://` plus the request's `Host` header, so the admin UI works at the address it was opened at, not only at `PK_PUBLIC_URL`.)
+7. **Commands are serialised per device**, except `*.stream.start/stop`, which interleave (`02-protocol.md` §5). (Since then: every `screen.stream.*` and `camera.stream.*` command and `agent.update` skip the queue, `controller/src/hub.ts`.) Unknown device → 404; bad params or a missing capability → 400 (`invalid_params` / `not_supported`); offline → 409 `device_offline`; no result → 504 `timeout`. Failures the agent reports return `200 { ok: false, error }`.
 8. **`persist: true`** on `display.setBrightness` and `kiosk.loadUrl` also patches the stored config (and bumps its version) once the command succeeds.
 9. **Config PATCH is an RFC 7396 merge patch** onto the stored full config. `null` resets a field to its default; the result must validate or nothing changes (400 `invalid_config`).
 10. **Snapshots** (`screen.jpg`, `camera.jpg`) are cached for 2 s per device, source, camera and size, and concurrent requests share one capture. They are not written to the audit log, because Homey polls them.

@@ -23,9 +23,9 @@ mkdir -p data && sudo chown 1000:1000 data
 Fill in `controller.env`:
 
 1. `PK_PUBLIC_URL`: the `https://` address of the controller ([HTTPS](#https)).
-2. `PK_ADMIN_PASSWORD_HASH`: run the command in the file. It asks for a password and prints the
-   line to paste. Keep the single quotes: without them Compose reads every `$` in the hash as a
-   variable.
+2. `PK_ADMIN_PASSWORD_HASH`: run the command in the file. It asks for a password (at least 10
+   characters) and prints the line to paste. Keep the single quotes: without them Compose reads
+   every `$` in the hash as a variable.
 3. `PK_ARTIFACT_PUBLIC_KEY`: the line `pnpm signing-key` prints ([docs/updates.md](../docs/updates.md)).
    The controller doesn't start without it.
 
@@ -37,8 +37,14 @@ docker compose logs -f
 ```
 
 After about ten seconds the container is _healthy_ and the log says `Server listening at
-http://…:8470`, then `database backup written`. `unable to open database file` means `data/` isn't
-writable by uid 1000.
+http://…:8470`, then `database backup written`.
+
+If it stops instead:
+
+- `unable to open database file`: `data/` isn't writable by uid 1000.
+- `panelkeeper: <reason>`: a setting is missing or wrong, and the reason says which (no usable
+  `PK_ARTIFACT_PUBLIC_KEY`, an `http://` `PK_PUBLIC_URL`, an unknown `PK_TIMEZONE`, a bad port).
+- Without `PK_ADMIN_PASSWORD_HASH` it starts, but logs a warning and nobody can log in.
 
 ## HTTPS
 
@@ -100,8 +106,10 @@ certificate warning.
 
 - Tablets need to reach the proxy's HTTPS port. If they are on an IoT network of their own, allow
   that and nothing else from it to the controller's machine.
-- Homey connects straight to the container's RTSP port, 8554, for live video. That video isn't
-  encrypted: allow 8554 only from Homey.
+- Homey connects straight to the container's RTSP port, 8554, for live video, at the host name in
+  `PK_PUBLIC_URL`. So that name must lead to the Docker host itself (not only to a proxy on
+  another machine), and the port number must be the same inside and outside the container. That
+  video isn't encrypted: allow 8554 only from Homey.
 - **Never make 8470 or 8554 reachable from the internet.** Use a VPN to manage the controller from
   away ([SECURITY.md](../SECURITY.md)).
 
@@ -113,8 +121,9 @@ certificate warning.
    value.
 3. In a checkout of the repo:
    `pnpm sim --controller <PK_PUBLIC_URL> --count 3 --platform linux --enroll <token>`.
-4. Three simulated tablets appear on the **Devices** page, with test-pattern screens. Stop the
-   simulator with Ctrl+C, and revoke them from their pages.
+4. Three simulated tablets appear on the **Panels** page, with test-pattern screens. Stop the
+   simulator with Ctrl+C, then remove them: open each, and **Remove panel…** at the bottom of its
+   **Settings** tab.
 
 Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md).
 
@@ -131,7 +140,7 @@ Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md)
 | `PK_PORT`                | `8470`               | HTTP port inside the container                                                                |
 | `PK_HOST`                | `0.0.0.0`            | Address to listen on                                                                          |
 | `PK_DATA_DIR`            | `/data` in the image | Database, uploaded updates, backups                                                           |
-| `PK_LOG_LEVEL`           | `info`               | `trace`, `debug`, `info`, `warn`, `error` or `silent`                                         |
+| `PK_LOG_LEVEL`           | `info`               | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`                                |
 | `PK_ALLOW_INSECURE_HTTP` | `false`              | Allow an `http://` `PK_PUBLIC_URL`. Development only: release builds of the tablets refuse it |
 
 Read by the scripts in the repo, not by the controller:
@@ -140,7 +149,8 @@ Read by the scripts in the repo, not by the controller:
 | -------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `PK_SIGNING_KEY`                       | `release:*`, `update:tablets`, `demo`, agent builds | Your update signing key (default `secrets/signing.key`)                                          |
 | `PK_UPDATE_PUBLIC_KEY`                 | Linux agent build                                   | Build with this public key instead of the signing key's                                          |
-| `PK_DEPLOY_IMAGE`, `PK_CONTROLLER_URL` | `deploy:controller`, `update:tablets`               | Where your own builds go ([below](#your-own-builds)); also read from `deploy/local.env`          |
+| `PK_DEPLOY_IMAGE`                      | `deploy:controller`                                 | Where your own builds go ([below](#your-own-builds)); also read from `deploy/local.env`          |
+| `PK_CONTROLLER_URL`                    | `deploy:controller`, `update:tablets`               | Your controller's address; also read from `deploy/local.env`                                     |
 | `PK_DEMO_DEVICES`, `PK_DEMO_PASSWORD`  | `demo`                                              | Number of simulated tablets (default 3) and the admin password (default `panelkeeper`)           |
 
 ## Upgrading
@@ -175,6 +185,11 @@ To run a controller built from your checkout instead of a release, build the ima
    `PK_CONTROLLER_URL=<PK_PUBLIC_URL>`. Point the compose file's `image:` at
    `<registry>/<name>:latest`, and have the controller's machine pull it regularly
    (`docker compose pull -q && docker compose up -d` every few minutes, or Watchtower).
-2. `pnpm deploy:controller` builds what is in your folder, committed or not, tries it once, pushes it
+2. Sign Docker in to the registry once (`docker login <registry>`). For `ghcr.io` the command uses
+   the GitHub CLI's sign-in instead, which needs the `write:packages` scope
+   (`gh auth refresh -h github.com -s write:packages`).
+3. `pnpm deploy:controller` builds what is in your folder, committed or not, tries it once, pushes it
    as `:<build>` and `:latest`, and waits until the controller's `/healthz` reports the new build.
-   `--rollback <build>` puts an earlier build back; `--dry-run` pushes nothing.
+   It builds for `linux/amd64`; for a Raspberry Pi or another ARM machine add
+   `--platform linux/arm64`. `--rollback <build>` puts an earlier build back; `--dry-run` pushes
+   nothing; `--image` and `--controller` override `deploy/local.env`.

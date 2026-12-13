@@ -155,7 +155,7 @@ async function waitForController(controller: string, build: string): Promise<voi
   }
   throw new Error(
     'published, but the controller is not running it after 10 minutes. Check that its host pulls ' +
-      "new images (deploy/README.md, Updating), and the container's log.",
+      "new images (deploy/README.md, Your own builds), and the container's log.",
   );
 }
 

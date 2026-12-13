@@ -1,0 +1,49 @@
+# Screenshots
+
+The screenshots in the guides are of `pnpm demo`: the real controller and admin page, with
+simulated tablets. Their screens show made-up dashboards, pictures from
+[tools/simulator/screens/](../../tools/simulator/screens/). Take the screenshots again when a
+change alters a page they show.
+
+How they were taken, so new ones match:
+
+- `PK_DEMO_DEVICES=4 pnpm demo` (Kitchen, Hallway, Office, Bedroom), with `PK_SIGNING_KEY` pointing
+  at a throwaway key so a signed Linux update could be uploaded and installed on some of them.
+- Start pages set to plausible dashboards (`https://my.homey.app/dashboard/…`,
+  `http://homeassistant.local:8123/lovelace/…`) and a brightness schedule on Kitchen.
+- A browser window of 1280 × 860 CSS pixels at device scale 2 (the phone shot: 390 × 844). Light
+  theme, except `panels-dark.png`.
+- The Panels pages cropped below the cards, and the empty page ground trimmed off the bottom of
+  the others; the phone shot cropped below the live screen, so it lines up with the Overview in
+  the README.
+- For the pages that show the controller's address (`add-panel-*`, `settings`, `welcome`), the
+  demo ran with `PK_PUBLIC_URL=https://panelkeeper.home.example.com`, so they show an address like
+  a real one. Leave that out for the other pages: the simulated tablets connect to the address it
+  gives them, so with it they go offline.
+
+Nothing private belongs in them: no real addresses, tokens or keys, and no computer names (the
+simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hide it).
+
+| File                         | Shows                                                 | Used in                                       |
+| ---------------------------- | ----------------------------------------------------- | --------------------------------------------- |
+| `panels.png`                 | The Panels page                                       | README                                        |
+| `panels-dark.png`            | The same in dark mode                                 | README (GitHub's dark theme)                  |
+| `panel-overview.png`         | A panel's Overview tab                                | README                                        |
+| `phone-overview.png`         | The Overview on a phone                               | README                                        |
+| `panel-settings.png`         | A panel's Settings tab                                | getting-started                               |
+| `panel-activity.png`         | A panel's Activity tab                                | getting-started                               |
+| `add-panel-linux.png`        | Add a panel, a Linux setup code made                  | getting-started, installer-linux/README       |
+| `add-panel-android-form.png` | Add a panel, the Android form before an app is there  | agent-android/README                          |
+| `updates.png`                | The Updates page with an update installed             | getting-started, updates                      |
+| `settings.png`               | Settings: Homey and other apps, About this controller | getting-started, homey-app/README             |
+| `welcome.png`                | The welcome page a new tablet shows                   | getting-started                               |
+
+Not screenshots:
+
+| File                                        | What                                                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `architecture.svg`, `architecture-dark.svg` | The diagram in the README, for GitHub's light and dark themes                                  |
+| `social-preview.png`                        | 1280 × 640, for the repository's social preview (GitHub: Settings → General → Social preview) |
+
+The diagram is plain SVG in the colours of [docs/design.md](../design.md) §2; change both files
+together. The social preview is the mark, the name and `panels.png` on the brand teal.

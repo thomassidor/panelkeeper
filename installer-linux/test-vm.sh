@@ -31,7 +31,7 @@
 #   4. boots the installed disk and waits until the device is online in the controller
 #   5. checks the kiosk shows the configured page, and saves what Chrome renders (via the agent)
 #      to out/vm/page.jpg and the VM's display (QMP) to out/vm/screen.png
-# Fails if the device isn't online within 20 minutes of the first boot.
+# Fails if the device isn't online within 20 minutes of the start (install and first boot together).
 #
 # Needs (Linux or WSL2 with KVM): qemu-system-x86 qemu-utils ovmf xorriso python3 openssl
 # ssh-keygen, membership of the kvm group, and the agent tarball with its Node runtime
