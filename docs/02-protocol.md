@@ -212,7 +212,7 @@ Sent every 5 s for each active stream while it has viewers (§5 rules).
 | `logs.tail` | `{ lines: 1–1000 }` | `{ lines: string[] }` | always |
 | `input.touch` | `{ action: "down" \| "move" \| "up", x: 0–1, y: 0–1 }` | `{}` | `input` |
 | `input.key` | `{ key }` (`Enter`, `Backspace`, `Delete`, `Tab`, `Escape`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp`, `PageDown`) or `{ text: 1–1000 chars }` | `{}` | `input` |
-| `system.exec` | `{ cmd: string[], timeoutMs }` | `{ exitCode, stdout, stderr }` (each the last 64 KB; `exitCode` is `null` if the agent killed the command, at the timeout or when it wrote over 256 KB to one stream, and `stderr` then ends with `[killed after <timeoutMs> ms]`) | `system.exec` (Linux agent, always reported; answers `forbidden` unless config `linux.execAllowed`) |
+| `system.exec` | `{ cmd: string[], timeoutMs }` | `{ exitCode, stdout, stderr }` (each the last 64 KB; `exitCode` is `null` if the agent killed the command, and `stderr` then ends with why: `[killed after <timeoutMs> ms]` at the timeout, `[stopped: more than 256 KB of output]` when it wrote that much to one stream) | `system.exec` (Linux agent, always reported; answers `forbidden` unless config `linux.execAllowed`) |
 
 Rules:
 - Unknown command → `not_supported`. Params that don't match the catalogue → `invalid_params`.
