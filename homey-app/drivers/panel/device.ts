@@ -20,11 +20,16 @@ export interface PanelSummary {
   name: string;
   /** Why it can't be used now (the message Homey shows), or null. */
   problem: string | null;
+  /** When it was last heard from, if the problem is only that it is offline. */
+  offlineSince: string | null;
   screenOn: boolean | null;
   brightness: number | null;
   battery: number | null;
   charging: boolean | null;
   canShowScreen: boolean;
+  canShowCamera: boolean;
+  canTurnOff: boolean;
+  canDim: boolean;
 }
 
 export default class PanelDevice extends Homey.Device {
@@ -214,24 +219,42 @@ export default class PanelDevice extends Homey.Device {
   summary(): PanelSummary {
     const info = this.panels.get(this.panelId);
     const { screen, battery } = info?.state ?? {};
+    const can = (c: string) => info?.capabilities.includes(c) ?? false;
     return {
       id: this.getId(),
       name: this.getName(),
       problem: this.panels.problem(this.panelId),
+      offlineSince: this.panels.offlineSince(this.panelId),
       screenOn: screen?.on ?? null,
       brightness: screen?.brightness ?? null,
       battery: battery?.level ?? null,
       charging: battery?.charging ?? null,
-      canShowScreen: info?.capabilities.includes('screen.capture') ?? false,
+      canShowScreen: can('screen.capture'),
+      canShowCamera: (info?.cameras.length ?? 0) > 0,
+      canTurnOff: can('display.power'),
+      canDim: can('display.brightness'),
     };
   }
 
-  /** The screen now, small enough for a widget, as a data: URL. */
-  async screenPicture(): Promise<string> {
+  /** The screen or the first camera now, small enough for a widget, as a data: URL. */
+  async widgetPicture(source: Source): Promise<string> {
     const problem = this.panels.problem(this.panelId);
     if (problem) throw new Error(problem);
-    const jpeg = await this.client.picture(this.panelId, 'screen', undefined, 640);
+    const camera = this.panels.get(this.panelId)?.cameras[0]?.id;
+    if (source === 'camera' && !camera) throw new Error(this.homey.__('error.noCamera'));
+    const jpeg = await this.client.picture(this.panelId, source, camera, 640);
     return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  }
+
+  /** The screen on or off, as the Screen switch in Homey does. */
+  async setScreen(on: boolean): Promise<void> {
+    this.stopWaking();
+    await this.command('display.setPower', { on });
+  }
+
+  /** The brightness for now, as dimming in Homey does. */
+  async setBrightness(percent: number): Promise<void> {
+    await this.command('display.setBrightness', { value: Math.round(percent) });
   }
 
   // ---------------------------------------------------------------- keeping up with the panel
@@ -265,13 +288,8 @@ export default class PanelDevice extends Homey.Device {
     if (!panel) return;
     // Added when the panel turns out to have them, never removed: that would break Flows.
     for (const c of capabilitiesFor(panel)) if (!this.hasCapability(c)) await this.addCapability(c);
-    this.listen('onoff', async (on: boolean) => {
-      this.stopWaking();
-      await this.command('display.setPower', { on });
-    });
-    this.listen('dim', (dim: number) =>
-      this.command('display.setBrightness', { value: Math.round(dim * 100) }),
-    );
+    this.listen('onoff', (on: boolean) => this.setScreen(on));
+    this.listen('dim', (dim: number) => this.setBrightness(dim * 100));
     if (panel.capabilities.includes('screen.capture'))
       await this.showCamera('screen', this.homey.__('camera.screen'), 'screen');
     for (const { id, label } of panel.cameras) {

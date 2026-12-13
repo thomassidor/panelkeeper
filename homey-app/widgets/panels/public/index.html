@@ -12,11 +12,18 @@
         --danger: var(--homey-color-danger, #bf2f2b);
         --muted: var(--homey-text-color-light, #54666c);
         --ring: var(--homey-color-mono-400, #7d8d92);
+        --line: var(--homey-line-color, #d8e0df);
+        --accent: #1f4e5f;
+        --on-accent: #ffffff;
         --night: #0b181d;
         --unlit: #1b2c32;
         margin: 0;
         color: var(--homey-text-color, #0f2229);
         font-family: var(--homey-font-family, system-ui, sans-serif);
+      }
+      body.homey-dark-mode {
+        --accent: #7fe7cf;
+        --on-accent: #0b181d;
       }
       ul {
         list-style: none;
@@ -25,7 +32,7 @@
         display: grid;
         gap: var(--homey-su-3, 12px);
       }
-      ul.screens {
+      ul.pictures {
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
         gap: var(--homey-su-4, 16px) var(--homey-su-3, 12px);
       }
@@ -34,6 +41,7 @@
       li {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
+        align-content: start; /* a neighbour's open controls don't stretch it */
         gap: var(--homey-su-2, 8px);
         min-width: 0;
       }
@@ -42,6 +50,10 @@
         align-items: flex-start;
         gap: var(--homey-su-2, 8px);
         min-width: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .row[role='button'] {
+        cursor: pointer;
       }
       .dot {
         flex: none;
@@ -63,7 +75,7 @@
         min-width: 0;
         display: grid;
       }
-      /* With screens, the panels sit two abreast: the battery goes under the name. */
+      /* With pictures, the panels sit two abreast: the battery goes under the name. */
       .meta {
         display: flex;
         flex-wrap: wrap;
@@ -79,6 +91,19 @@
       }
       .away .state {
         color: var(--muted);
+      }
+      .chevron {
+        flex: none;
+        margin: 8px 2px 0 0; /* level with the name */
+        width: 8px;
+        height: 8px;
+        border: solid var(--muted);
+        border-width: 0 2px 2px 0;
+        transform: translateY(-2px) rotate(45deg);
+        transition: transform 0.15s;
+      }
+      .open .chevron {
+        transform: translateY(2px) rotate(-135deg);
       }
       .battery {
         flex: none;
@@ -127,7 +152,7 @@
         background: currentColor;
         clip-path: polygon(60% 0, 0 58%, 42% 58%, 30% 100%, 100% 40%, 56% 40%);
       }
-      /* The screen in a dark frame, like the tablet. */
+      /* The picture in a dark frame, like the tablet. */
       .screen {
         position: relative;
         width: 100%;
@@ -158,6 +183,71 @@
       .screen.busy .pane {
         opacity: 0.7;
       }
+      /* What a tap on the row opens: the screen switch and the brightness. */
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--homey-su-2, 8px) var(--homey-su-4, 16px);
+        padding: var(--homey-su-2, 8px) 0 var(--homey-su-1, 4px) 18px;
+        border-top: 1px solid var(--line);
+      }
+      .switch {
+        display: flex;
+        align-items: center;
+        gap: var(--homey-su-2, 8px);
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .switch .track {
+        position: relative;
+        width: 40px;
+        height: 24px;
+        border-radius: 12px;
+        background: var(--ring);
+        transition: background 0.15s;
+      }
+      .switch .track::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.15s;
+      }
+      .switch[aria-checked='true'] .track {
+        background: var(--accent);
+      }
+      .switch[aria-checked='true'] .track::after {
+        transform: translateX(16px);
+        background: var(--on-accent);
+      }
+      .level {
+        flex: 1 1 120px;
+        display: flex;
+        align-items: center;
+        gap: var(--homey-su-2, 8px);
+        min-width: 0;
+      }
+      .level input {
+        flex: 1;
+        min-width: 0;
+        height: 24px;
+        margin: 0;
+        accent-color: var(--accent);
+      }
+      .level output {
+        min-width: 3.2em;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
       #note {
         margin: 0;
         color: var(--muted);
@@ -172,13 +262,20 @@
       const EVERY_MINUTE = 60_000;
 
       function onHomeyReady(Homey) {
+        const __ = (key, tags) => Homey.__(`widget.${key}`, tags);
         const list = document.getElementById('list');
         const note = document.getElementById('note');
         const ids = Homey.getDeviceIds ? Homey.getDeviceIds() : [];
-        const showScreen = Homey.getSettings().show_screen === true;
-        /** The last picture of each screen, kept while the list is drawn again. */
+        const settings = Homey.getSettings();
+        // "Show each panel's screen" was a checkbox before there was a choice.
+        const picture = settings.picture ?? (settings.show_screen === true ? 'screen' : 'none');
+        /** The last picture of each panel, kept while the list is drawn again. */
         const pictures = new Map();
+        /** The panels whose controls are open. */
+        const open = new Set();
+        let latest = [];
         let ready = false;
+        let sliding = false;
 
         const fitHeight = () => {
           const height = Math.ceil(document.body.getBoundingClientRect().height);
@@ -190,21 +287,35 @@
           note.textContent = text;
           note.hidden = !text;
         };
-
-        const stateOf = (p) => {
-          if (p.problem) return p.problem;
-          if (p.screenOn === false) return 'Screen off';
-          if (p.screenOn === true)
-            return p.brightness === null ? 'Screen on' : `Screen on · ${p.brightness}%`;
-          return '';
-        };
-
         const el = (tag, className, text) => {
           const e = document.createElement(tag);
           if (className) e.className = className;
           if (text !== undefined) e.textContent = text;
           return e;
         };
+
+        /** "19:02" today, "12 Dec" before. */
+        const when = (iso) => {
+          const d = new Date(iso);
+          return d.toDateString() === new Date().toDateString()
+            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+        };
+        const stateOf = (p) => {
+          if (p.offlineSince) return __('offlineSince', { time: when(p.offlineSince) });
+          if (p.problem) return p.problem;
+          if (p.screenOn === false) return __('screenOff');
+          if (p.screenOn === true)
+            return p.brightness === null
+              ? __('screenOn')
+              : __('screenOnAt', { brightness: p.brightness });
+          return '';
+        };
+        const canControl = (p) => !p.problem && (p.canTurnOff || p.canDim);
+        const showsPicture = (p) =>
+          picture === 'camera' ? p.canShowCamera : picture === 'screen' && p.canShowScreen;
+        const canTake = (p) =>
+          showsPicture(p) && !p.problem && (picture === 'camera' || p.screenOn !== false);
 
         const batteryOf = (p) => {
           const b = el('span', 'battery homey-text-small');
@@ -214,20 +325,21 @@
           cell.style.setProperty('--level', String(Math.max(0, Math.min(100, p.battery)) / 100));
           b.append(cell, `${p.battery}%`);
           if (p.charging) b.append(el('span', 'bolt'));
-          b.title = p.charging ? `Battery ${p.battery}%, charging` : `Battery ${p.battery}%`;
+          b.title = __(p.charging ? 'batteryCharging' : 'battery', { level: p.battery });
           return b;
         };
 
-        const show = (frame, picture) => {
+        const show = (frame, src) => {
           const img = el('img', 'pane');
           img.alt = ''; // the name is under it
-          img.src = picture;
+          img.src = src;
           frame.replaceChildren(img);
         };
-        const screenOf = (p) => {
+        const pictureOf = (p) => {
           const frame = el('figure', 'screen');
+          frame.title = __('picture');
           // A screen that is off is black: the unlit pane says so, and no picture is taken.
-          if (p.screenOn === false) pictures.delete(p.id);
+          if (picture === 'screen' && p.screenOn === false) pictures.delete(p.id);
           if (pictures.has(p.id)) show(frame, pictures.get(p.id));
           else frame.append(el('span', 'pane'));
           frame.addEventListener('click', () => {
@@ -237,14 +349,68 @@
           return frame;
         };
 
+        /** Sends a change, shows it at once, and the real state when it comes. */
+        const control = async (p, change) => {
+          Object.assign(p, change.on === undefined ? {} : { screenOn: change.on });
+          Object.assign(
+            p,
+            change.brightness === undefined ? {} : { brightness: change.brightness },
+          );
+          draw(latest);
+          try {
+            await Homey.api('PUT', `/${encodeURIComponent(p.id)}`, change);
+          } catch (err) {
+            say(err && err.message ? err.message : String(err));
+            readStatus();
+          }
+        };
+        const controlsOf = (p) => {
+          const box = el('div', 'controls');
+          if (p.canTurnOff) {
+            const sw = el('button', 'switch homey-text-small');
+            sw.type = 'button';
+            sw.setAttribute('role', 'switch');
+            sw.setAttribute('aria-checked', String(p.screenOn === true));
+            sw.append(el('span', 'track'), __('screen'));
+            sw.addEventListener('click', () => {
+              Homey.hapticFeedback();
+              control(p, { on: p.screenOn !== true });
+            });
+            box.append(sw);
+          }
+          if (p.canDim) {
+            const level = el('label', 'level homey-text-small');
+            const input = el('input');
+            input.type = 'range';
+            input.min = '0';
+            input.max = '100';
+            input.step = '1';
+            input.value = String(p.brightness ?? 0);
+            input.setAttribute('aria-label', __('brightness'));
+            const out = el('output', '', `${input.value}%`);
+            input.addEventListener('pointerdown', () => (sliding = true));
+            for (const ev of ['pointerup', 'pointercancel'])
+              input.addEventListener(ev, () => setTimeout(() => (sliding = false), 0));
+            input.addEventListener('input', () => (out.textContent = `${input.value}%`));
+            input.addEventListener('change', () => {
+              sliding = false;
+              control(p, { brightness: Number(input.value) });
+            });
+            level.append(input, out);
+            box.append(level);
+          }
+          return box;
+        };
+
         const draw = (panels) => {
-          list.className = showScreen ? 'screens' : '';
+          if (sliding) return; // not under someone's finger; the slider's change draws it
+          list.className = picture === 'none' ? '' : 'pictures';
           list.replaceChildren(
             ...panels.map((p) => {
               const li = el('li');
               li.dataset.id = p.id;
               if (p.problem) li.classList.add('away');
-              if (showScreen && p.canShowScreen) li.append(screenOf(p));
+              if (showsPicture(p)) li.append(pictureOf(p));
               const text = el('span', 'text');
               text.append(el('span', 'name homey-text-medium', p.name));
               const state = stateOf(p);
@@ -252,23 +418,31 @@
               if (state) meta.append(el('span', 'state homey-text-small-light', state));
               const row = el('div', 'row');
               row.append(el('span', 'dot'), text);
-              if (p.battery !== null) (showScreen ? meta : row).append(batteryOf(p));
+              if (p.battery !== null) (picture === 'none' ? row : meta).append(batteryOf(p));
               if (meta.childElementCount) text.append(meta);
               li.append(row);
+              if (canControl(p)) {
+                row.setAttribute('role', 'button');
+                row.setAttribute('aria-expanded', String(open.has(p.id)));
+                row.tabIndex = 0;
+                row.append(el('span', 'chevron'));
+                row.addEventListener('click', () => {
+                  Homey.hapticFeedback();
+                  if (!open.delete(p.id)) open.add(p.id);
+                  draw(latest);
+                });
+                if (open.has(p.id)) {
+                  li.classList.add('open');
+                  li.append(controlsOf(p));
+                }
+              }
               return li;
             }),
           );
-          say(
-            !ids.length
-              ? "Choose panels in this widget's settings."
-              : !panels.length
-                ? 'The panels chosen for this widget were removed from Homey.'
-                : '',
-          );
+          say(!ids.length ? __('choose') : !panels.length ? __('removed') : '');
           fitHeight();
         };
 
-        let latest = [];
         const readStatus = async () => {
           if (!ids.length) return draw([]);
           try {
@@ -287,25 +461,24 @@
           }
         };
 
-        const canTake = (p) => p.canShowScreen && !p.problem && p.screenOn !== false;
+        const frameOf = (id) => list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`);
         const takePicture = async (id) => {
-          const frame = list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`);
           const panel = latest.find((p) => p.id === id);
-          if (!showScreen || !frame || !panel || !canTake(panel)) return;
-          frame.classList.add('busy');
+          if (!frameOf(id) || !panel || !canTake(panel)) return;
+          frameOf(id).classList.add('busy');
           try {
-            const { picture } = await Homey.api('GET', `/screen/${encodeURIComponent(id)}`);
-            pictures.set(id, picture);
-            const now = list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`);
-            if (now) show(now, picture);
+            const path = `/${picture}/${encodeURIComponent(id)}`;
+            const { picture: src } = await Homey.api('GET', path);
+            pictures.set(id, src);
+            if (frameOf(id)) show(frameOf(id), src);
           } catch {
             // It went offline meanwhile: the next status says so.
           } finally {
-            list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`)?.classList.remove('busy');
+            frameOf(id)?.classList.remove('busy');
           }
         };
         const takePictures = () => {
-          if (!showScreen || document.hidden) return;
+          if (picture === 'none' || document.hidden) return;
           for (const p of latest) if (canTake(p)) takePicture(p.id);
         };
 

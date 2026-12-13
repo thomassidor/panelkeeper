@@ -561,8 +561,12 @@ describe('the Panels widget', () => {
       id: one.getId(),
       name: 'Kitchen',
       problem: null,
+      offlineSince: null,
       screenOn: true,
       canShowScreen: true,
+      canShowCamera: true,
+      canTurnOff: true,
+      canDim: true,
     });
     expect([typeof brightness, typeof battery, typeof charging]).toEqual([
       'number',
@@ -576,7 +580,9 @@ describe('the Panels widget', () => {
     const d = await paired(a);
     await a.stop();
     await until(() => d.unavailable !== null, 3000, 'offline');
-    expect((await status(d.getId())).panels[0]).toMatchObject({ problem: 'The panel is offline' });
+    const [panel] = (await status(d.getId())).panels;
+    expect(panel).toMatchObject({ problem: 'The panel is offline' });
+    expect(Date.now() - Date.parse(panel!.offlineSince!)).toBeLessThan(5000);
   });
 
   it('gets a picture of the screen', async () => {
@@ -586,6 +592,25 @@ describe('the Panels widget', () => {
     await expect(widget.screen({ homey, params: { id: 'gone' } } as never)).rejects.toThrow(
       /removed/,
     );
+  });
+
+  it('gets a picture from the camera', async () => {
+    const d = await paired(await started());
+    const { picture } = await widget.camera({ homey, params: { id: d.getId() } } as never);
+    expect(picture).toMatch(/^data:image\/jpeg;base64,\/9j\//);
+  });
+
+  it('turns the screen off and dims it', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const control = (body: object) =>
+      widget.control({ homey, params: { id: d.getId() }, body } as never);
+    await control({ brightness: 30 });
+    await until(() => state(a).screen.brightness === 30, 3000, 'dimmed');
+    await control({ on: false });
+    await until(() => state(a).screen.on === false, 3000, 'off');
+    await control({ on: true });
+    await until(() => state(a).screen.on === true, 3000, 'on');
   });
 
   it('is told when a panel changes', async () => {

@@ -1,19 +1,60 @@
 {
-  "name": { "en": "Panels" },
-  "devices": { "type": "app", "singular": false },
+  "name": {
+    "en": "Panels"
+  },
+  "devices": {
+    "type": "app",
+    "singular": false
+  },
   "settings": [
     {
-      "id": "show_screen",
-      "type": "checkbox",
-      "title": { "en": "Show each panel's screen" },
-      "hint": {
-        "en": "A picture of what the panel shows, taken every minute while the dashboard is open. Tap it for a new one."
+      "id": "picture",
+      "type": "dropdown",
+      "title": {
+        "en": "Picture"
       },
-      "value": false
+      "hint": {
+        "en": "A picture of each panel, taken every minute while the dashboard is open. Tap it for a new one."
+      },
+      "value": "none",
+      "values": [
+        {
+          "id": "none",
+          "title": {
+            "en": "None"
+          }
+        },
+        {
+          "id": "screen",
+          "title": {
+            "en": "The screen"
+          }
+        },
+        {
+          "id": "camera",
+          "title": {
+            "en": "The camera"
+          }
+        }
+      ]
     }
   ],
   "api": {
-    "status": { "method": "GET", "path": "/" },
-    "screen": { "method": "GET", "path": "/screen/:id" }
+    "status": {
+      "method": "GET",
+      "path": "/"
+    },
+    "screen": {
+      "method": "GET",
+      "path": "/screen/:id"
+    },
+    "camera": {
+      "method": "GET",
+      "path": "/camera/:id"
+    },
+    "control": {
+      "method": "PUT",
+      "path": "/:id"
+    }
   }
 }

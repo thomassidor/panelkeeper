@@ -42,7 +42,9 @@
     "batteryCharging": "Battery __level__%, charging",
     "brightness": "Brightness",
     "choose": "Choose panels in this widget’s settings.",
-    "removed": "The panels chosen for this widget were removed from Homey."
+    "removed": "The panels chosen for this widget were removed from Homey.",
+    "screen": "Screen",
+    "picture": "Picture: tap for a new one"
   },
   "camera": {
     "screen": "Screen",
