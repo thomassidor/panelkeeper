@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Linux tablets: Chrome's DevTools and `file://` pages are blocked in the kiosk, so a keyboard at
+  the tablet can't open them.
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
   page and a **Get started** checklist; a panel's page has Overview, Settings and Activity tabs,
   and everything that is saved is on Settings.

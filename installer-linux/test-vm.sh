@@ -310,6 +310,29 @@ PY
 kiosk_ok || { screenshot "$work/screen.png" || true; die "kiosk not on the configured page (screen: out/vm/screen.png)"; }
 # What Chrome shows, captured through the agent (DevTools), independent of the VM's display.
 api "http://127.0.0.1:$port/api/v1/devices/$online/screen.jpg" -o "$work/page.jpg" && say "page as Chrome renders it: out/vm/page.jpg"
+# Chrome's policy blocks file:// (04-agent-linux.md Decision 34). DevTools are off in the browser,
+# but the agent's connection on 127.0.0.1:9222 must still work: kiosk_ok and page.jpg went through
+# it, and so does this, which tries a file:// page and goes back.
+blocked=$(vm_ssh '/opt/panelkeeper/current/node --input-type=module -' <<'JS'
+const page = (await (await fetch('http://127.0.0.1:9222/json/list')).json()).find((t) => t.type === 'page');
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+let id = 0;
+const send = (method, params) => new Promise((resolve) => {
+  const mine = ++id;
+  ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id === mine) resolve(m); });
+  ws.send(JSON.stringify({ id: mine, method, params }));
+});
+const tried = await send('Page.navigate', { url: 'file:///etc/hostname' });
+await send('Page.navigate', { url: page.url });
+console.log(tried.result?.errorText ?? JSON.stringify(tried));
+ws.close();
+JS
+) || die "couldn't reach Chrome's DevTools port in the VM"
+[[ $blocked == *ERR_BLOCKED_BY_ADMINISTRATOR* ]] || die "Chrome opened a file:// page: $blocked"
+say "Chrome's policy blocks file:// pages"
+for _ in $(seq 24); do kiosk_ok && break; sleep 5; done
+kiosk_ok || die "kiosk not back on its page after the file:// test"
 # The VM's display redraws slowly (software rendering), so give it time before the screenshot.
 sleep 30
 screenshot "$work/screen.png" && say "VM display: out/vm/screen.png"
