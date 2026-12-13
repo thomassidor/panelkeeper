@@ -4,14 +4,15 @@
 // puts it elsewhere), as agent-linux/dist/panelkeeper-linux-<version>.pkupdate. Upload that file
 // on the Updates page.
 //
-// --artifact <file> --version <v> [--out <file>] signs an existing tarball instead (test-vm.sh).
+// --artifact <file> [--version <v>] [--out <file>] signs an existing tarball instead (test-vm.sh),
+// as the version in its VERSION file; --version, if given, must be the same.
 // Either way the release must carry the public half of the signing key: a tablet replaces the key
 // it trusts with the one in the release it installs.
-import { execFileSync } from 'node:child_process';
 import { createPublicKey, type KeyObject } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { artifactVersion, fileInTarball } from './artifact.ts';
 import { buildVersion, bundle, dist, fetchNode, tarball } from './bundle.ts';
 import { writeUpdateFile } from './sign.ts';
 import { publicKeyOf, sameKey, signingKeyFile } from './update-key.ts';
@@ -34,8 +35,15 @@ const keyFile = signingKeyFile();
 if (!existsSync(keyFile)) fail(`no signing key at ${keyFile}; make one with: pnpm signing-key`);
 const key = publicKeyOf(keyFile);
 
-let version = values.version ?? buildVersion();
-if (!values.artifact) {
+let version: string;
+if (values.artifact) {
+  try {
+    version = artifactVersion(values.artifact, values.version);
+  } catch (err) {
+    version = fail((err as Error).message);
+  }
+} else {
+  version = values.version ?? buildVersion();
   if (version.endsWith('-dirty')) {
     if (!values['allow-dirty'])
       fail('there are uncommitted changes; commit them, or pass --allow-dirty');
@@ -49,13 +57,7 @@ const artifact = values.artifact ?? tarball;
 /** The key the release would leave on tablets. */
 function bundledKey(): KeyObject {
   try {
-    // Relative path and cwd: GNU tar reads `E:` as a remote host.
-    const pem = execFileSync(
-      'tar',
-      ['-xzOf', basename(artifact), 'rootfs/opt/panelkeeper/update-key.pem'],
-      { cwd: dirname(resolve(artifact)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    );
-    return createPublicKey(pem);
+    return createPublicKey(fileInTarball(artifact, 'rootfs/opt/panelkeeper/update-key.pem') ?? '');
   } catch {
     return fail(`${artifact} has no readable rootfs/opt/panelkeeper/update-key.pem`);
   }
