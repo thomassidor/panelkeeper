@@ -113,7 +113,11 @@ describe('hosting the app', () => {
   const qr = async () => {
     const res = await env.api('/api/v1/enrollment-tokens', {
       method: 'POST',
-      json: { label: 'kitchen', platform: 'android', wifi: { ssid: 'Example-Panels', password: 'secret' } },
+      json: {
+        label: 'kitchen',
+        platform: 'android',
+        wifi: { ssid: 'Example-Panels', password: 'secret' },
+      },
     });
     const body = (await res.json()) as {
       androidQr: { payload: Record<string, unknown>; warnings: string[] };
