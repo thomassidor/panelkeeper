@@ -63,7 +63,7 @@ Every text pair meets 4.5:1 in both themes (the closest is `--ok` on white, 4.6:
 
 ## 5. The Homey app
 
-Homey draws its own tiles, Flow editor and forms, so the app keeps them as they are. The brand shows through `brandColor`, the app icon (`mark-mono.svg`), the driver icon (`panel-icon-mono.svg`), the images and the settings page's result line, which has the admin page's status dot. The store images are wall tablets on the brand teal with the mint glow, like the social preview; the driver images are the tablet on white. Both show the demo's made-up dashboards (no Homey name or logo: Athom doesn't allow them in images) and are drawn in `homey-app/artwork/images.html` (Decision 8).
+Homey draws its own tiles, Flow editor and forms, so the app keeps them as they are. The brand shows through `brandColor`, the app icon (`mark-mono.svg`), the driver icon (`panel-icon-mono.svg`), the images, the settings page's result line, which has the admin page's status dot, and the Panels widget: Homey's widget type and colours, with the admin page's status dot and battery, and screen pictures in the night frame of the live screen. Its previews are the same parts as plain shapes, as Athom wants: a lit and an unlit screen with a dot and a bar under each. The store images are wall tablets on the brand teal with the mint glow, like the social preview; the driver images are the tablet on white. Both show the demo's made-up dashboards (no Homey name or logo: Athom doesn't allow them in images) and are drawn in `homey-app/artwork/images.html` (Decision 8).
 
 ## 6. On the panel
 

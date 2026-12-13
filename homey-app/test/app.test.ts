@@ -7,6 +7,7 @@ import api from '../api.ts';
 import PanelkeeperApp from '../app.ts';
 import PanelDevice from '../drivers/panel/device.ts';
 import PanelDriver from '../drivers/panel/driver.ts';
+import widget from '../widgets/panels/api.ts';
 import fake, { FakeHomey, type FakeImage } from './fake-homey.ts';
 
 let env: TestEnv;
@@ -53,7 +54,12 @@ const paired = async (a: FakeAgent): Promise<Panel> => {
   }[];
   const entry = listed.find((e) => e.data.id === a.deviceId)!;
   const d = withHomey(new PanelDevice()) as Panel;
-  Object.assign(d, { driver, data: entry.data, capabilities: [...entry.capabilities] });
+  Object.assign(d, {
+    driver,
+    name: entry.name,
+    data: entry.data,
+    capabilities: [...entry.capabilities],
+  });
   homey.devices.push(d);
   await d.onInit();
   await until(() => d.unavailable === null && d.values.has('onoff'), 3000, 'device ready');
@@ -482,5 +488,60 @@ describe('the settings page', () => {
   ])('refuses %j', async (body, message) => {
     await expect(api.test({ homey, body } as never)).rejects.toThrow(message);
     expect(homey.settings.get('url')).toBe(env.url);
+  });
+});
+
+describe('the Panels widget', () => {
+  const status = (...ids: string[]) =>
+    widget.status({ homey, query: { ids: ids.join(',') } } as never);
+
+  it("shows the chosen panels' status, in the order chosen", async () => {
+    const one = await paired(await started(1));
+    const two = await paired(await started(2));
+    one.name = 'Kitchen';
+    const { panels } = await status(two.getId(), 'gone', one.getId());
+    expect(panels.map((p) => p.name)).toEqual(['sim-2', 'Kitchen']);
+    const { brightness, battery, charging, ...rest } = panels[1]!;
+    expect(rest).toEqual({
+      id: one.getId(),
+      name: 'Kitchen',
+      problem: null,
+      screenOn: true,
+      canShowScreen: true,
+    });
+    expect([typeof brightness, typeof battery, typeof charging]).toEqual([
+      'number',
+      'number',
+      'boolean',
+    ]);
+  });
+
+  it('says why a panel is not there', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await a.stop();
+    await until(() => d.unavailable !== null, 3000, 'offline');
+    expect((await status(d.getId())).panels[0]).toMatchObject({ problem: 'The panel is offline' });
+  });
+
+  it('gets a picture of the screen', async () => {
+    const d = await paired(await started());
+    const { picture } = await widget.screen({ homey, params: { id: d.getId() } } as never);
+    expect(picture).toMatch(/^data:image\/jpeg;base64,\/9j\//);
+    await expect(widget.screen({ homey, params: { id: 'gone' } } as never)).rejects.toThrow(
+      /removed/,
+    );
+  });
+
+  it('is told when a panel changes', async () => {
+    const a = await started();
+    await paired(a);
+    homey.realtime.length = 0;
+    env.c.bus.publish({
+      type: 'device.state',
+      deviceId: a.deviceId!,
+      data: { patch: { screen: { brightness: 12 } } },
+    });
+    await until(() => homey.realtime.some((r) => r.event === 'panels'), 3000, 'realtime');
   });
 });

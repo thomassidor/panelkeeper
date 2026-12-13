@@ -4,8 +4,16 @@ import { Panels } from './lib/panels.ts';
 
 export default class PanelkeeperApp extends Homey.App {
   readonly panels = new Panels((message) => this.log(message));
+  private tellWidgets: NodeJS.Timeout | null = null;
 
   override onInit(): Promise<void> {
+    // The Panels widget reads the panels again when told; changes come in bursts.
+    this.panels.on('change', () => {
+      this.tellWidgets ??= setTimeout(() => {
+        this.tellWidgets = null;
+        this.homey.api.realtime('panels', null).catch((err: unknown) => this.error(err));
+      }, 500);
+    });
     this.homey.settings.on('set', (key: string) => {
       if (key === 'url' || key === 'token') this.connect();
     });
@@ -15,6 +23,7 @@ export default class PanelkeeperApp extends Homey.App {
 
   override onUninit(): void {
     this.panels.configure(null);
+    if (this.tellWidgets) clearTimeout(this.tellWidgets);
   }
 
   private connect(): void {

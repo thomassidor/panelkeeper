@@ -12,6 +12,20 @@ import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
 
+/** A panel as the Panels widget shows it. */
+export interface PanelSummary {
+  /** Homey's id for the device. */
+  id: string;
+  name: string;
+  /** Why it can't be used now (the message Homey shows), or null. */
+  problem: string | null;
+  screenOn: boolean | null;
+  brightness: number | null;
+  battery: number | null;
+  charging: boolean | null;
+  canShowScreen: boolean;
+}
+
 export default class PanelDevice extends Homey.Device {
   private panelId = '';
   private panels!: Panels;
@@ -150,6 +164,31 @@ export default class PanelDevice extends Homey.Device {
     taken.jpeg = jpeg;
     await taken.image.update();
     return taken.image;
+  }
+
+  // ---------------------------------------------------------------- for the Panels widget
+
+  summary(): PanelSummary {
+    const info = this.panels.get(this.panelId);
+    const { screen, battery } = info?.state ?? {};
+    return {
+      id: this.getId(),
+      name: this.getName(),
+      problem: this.panels.problem(this.panelId),
+      screenOn: screen?.on ?? null,
+      brightness: screen?.brightness ?? null,
+      battery: battery?.level ?? null,
+      charging: battery?.charging ?? null,
+      canShowScreen: info?.capabilities.includes('screen.capture') ?? false,
+    };
+  }
+
+  /** The screen now, small enough for a widget, as a data: URL. */
+  async screenPicture(): Promise<string> {
+    const problem = this.panels.problem(this.panelId);
+    if (problem) throw new Error(problem);
+    const jpeg = await this.client.picture(this.panelId, 'screen', undefined, 640);
+    return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   }
 
   // ---------------------------------------------------------------- keeping up with the panel

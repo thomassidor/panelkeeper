@@ -72,6 +72,13 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 
 Panelkeeper doesn't draw dashboards. A typical setup points the kiosk URL at a Homey dashboard, and any Homey dashboard can show the tablets' camera and state through their Homey devices. There is no code dependency on any dashboard app.
 
+### The Panels widget
+A Homey dashboard widget (`widgets/panels/`, Homey 12.3 or later) shows the panels chosen in Homey's device picker (`devices`, type `app`, several, in the order chosen). Each panel has a row: the status dot (filled and online, or a hollow ring with the message from §1), the name it has in Homey, *Screen on · 70%* or *Screen off*, and the battery (amber under 25 %, red under 15 % unless charging, a bolt while charging).
+
+- Setting **Show each panel's screen** (`show_screen`, off by default): the panels sit two abreast with a picture of the screen in a dark frame, 640 px wide, taken when the widget opens, every minute while it is visible, and when someone taps it. An offline panel's last picture is greyed; without one the pane is unlit.
+- The widget's API: `GET /?ids=<Homey device ids>` gives each panel's status (`PanelSummary` in `drivers/panel/device.ts`); `GET /screen/:id` a picture of its screen as a `data:` URL.
+- The app sends the realtime event `panels` (at most every 500 ms) when anything about a panel changes; the widget then reads the status again, and also every minute in case an event was missed (Decision 14).
+
 ## 5. Tests
 
 - Unit tests for SSE parsing, capability mapping and settings → config patch translation.
@@ -95,3 +102,5 @@ Panelkeeper doesn't draw dashboards. A typical setup points the kiosk URL at a H
 12. **The motion alarm is cleared when the panel or the controller restarts** (December 2026): when the panel's agent connects again (`device.online`, also after a restart too short to count as offline) or the controller asks for a `resync`. Person detection starts afresh then, and the "gone" of whoever was there may have been lost; someone still there is seen again in the first picture. A dropped connection that loses no events leaves the alarm as it is.
 
 13. **The app's look follows `docs/design.md`** (December 2026). `brandColor` stays `#1F4E5F`. The app icon is the one-colour mark and the `panel` driver's icon a different drawing (the tablet with a dashboard on it), as Athom wants them to differ. The driver images are the tablet on white. Athom wants the app images to be a lifestyle photo; until there is one, `assets/images/` holds placeholders in the brand's colours, which the App Store review may refuse. (Since then: the app images are drawn tablets with a dashboard on the brand teal, which Athom's rules allow; `design.md` Decision 8.)
+
+14. **The Panels widget is told that something changed, not what** (December 2026). The realtime event carries nothing, and the widget asks for the status of its own panels, so one event serves every widget whatever panels it shows, and a missed event costs at most a minute. Screen pictures are taken only while a widget with them is visible, once a minute, because each one is work for the tablet.
