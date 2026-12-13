@@ -29,8 +29,11 @@
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
         gap: var(--homey-su-4, 16px) var(--homey-su-3, 12px);
       }
+      /* minmax(0, 1fr), not the implicit auto column: in Safari's engine (the iOS app) a picture
+         would otherwise widen its column to the picture's own width, over the next panel. */
       li {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--homey-su-2, 8px);
         min-width: 0;
       }
@@ -127,20 +130,23 @@
       /* The screen in a dark frame, like the tablet. */
       .screen {
         position: relative;
+        width: 100%;
+        min-width: 0;
         margin: 0;
         aspect-ratio: 16 / 10;
-        padding: 4px;
-        box-sizing: border-box;
         border-radius: var(--homey-border-radius-small, 8px);
         background: var(--night);
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
       }
-      /* Unlit until there is a picture, like the mark of an offline panel. */
+      /* Unlit until there is a picture, and while the screen is off, like the mark of an offline
+         panel. Out of the flow, so the picture's own size never sizes the frame. */
       .screen .pane {
-        display: block;
-        width: 100%;
-        height: 100%;
+        position: absolute;
+        top: 4px;
+        left: 4px;
+        width: calc(100% - 8px);
+        height: calc(100% - 8px);
         object-fit: cover;
         border-radius: 4px;
         background: var(--unlit);
@@ -220,6 +226,8 @@
         };
         const screenOf = (p) => {
           const frame = el('figure', 'screen');
+          // A screen that is off is black: the unlit pane says so, and no picture is taken.
+          if (p.screenOn === false) pictures.delete(p.id);
           if (pictures.has(p.id)) show(frame, pictures.get(p.id));
           else frame.append(el('span', 'pane'));
           frame.addEventListener('click', () => {
@@ -265,18 +273,25 @@
           if (!ids.length) return draw([]);
           try {
             const { panels } = await Homey.api('GET', `/?ids=${encodeURIComponent(ids.join(','))}`);
+            const before = latest;
             latest = panels;
             draw(panels);
+            // A screen that came on, or a panel that came back, gets a picture straight away.
+            for (const p of panels) {
+              const was = before.find((b) => b.id === p.id);
+              if (was && canTake(p) && !canTake(was)) takePicture(p.id);
+            }
           } catch (err) {
             say(err && err.message ? err.message : String(err));
             fitHeight();
           }
         };
 
+        const canTake = (p) => p.canShowScreen && !p.problem && p.screenOn !== false;
         const takePicture = async (id) => {
           const frame = list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`);
           const panel = latest.find((p) => p.id === id);
-          if (!frame || !panel || panel.problem) return;
+          if (!showScreen || !frame || !panel || !canTake(panel)) return;
           frame.classList.add('busy');
           try {
             const { picture } = await Homey.api('GET', `/screen/${encodeURIComponent(id)}`);
@@ -291,7 +306,7 @@
         };
         const takePictures = () => {
           if (!showScreen || document.hidden) return;
-          for (const p of latest) if (p.canShowScreen) takePicture(p.id);
+          for (const p of latest) if (canTake(p)) takePicture(p.id);
         };
 
         // The app says when a panel changed; a minute's wait catches anything missed.
