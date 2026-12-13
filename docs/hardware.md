@@ -29,10 +29,12 @@ please tell us how yours does with a **Hardware report** issue, whether it works
 
 ## Known limits
 
-- **Wi-Fi:** WPA2 Personal only (WPA2/WPA3 mixed mode works). The installer stores the WPA2 key
-  derived from the passphrase, which a WPA3-only network can't use. No enterprise (802.1X) Wi-Fi.
-- **Linux time zone:** set once, from `PK_TIMEZONE` in the installer's `.env`. Changing a Linux
-  tablet's time zone in the controller has no effect yet.
+- **Wi-Fi on Linux tablets:** WPA2 Personal only (WPA2/WPA3 mixed mode works). The installer
+  stores the WPA2 key derived from the passphrase, which a WPA3-only network can't use. No
+  enterprise (802.1X) Wi-Fi. Android tablets get their Wi-Fi from the QR code as WPA, WEP or open.
+- **Linux time zone:** the system clock's zone is set once, from `PK_TIMEZONE` in the installer's
+  `.env`. The time zone in the controller still decides when the brightness schedule changes, but
+  changing it doesn't change the tablet's system clock yet.
 - **Screen off:** where the kernel has no backlight control (some panels, all VMs), "off" is a
   black overlay with the panel still lit.
 - **32-bit UEFI** tablets (many cheap Atom ones) can't boot the Ubuntu installer.
