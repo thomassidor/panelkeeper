@@ -87,26 +87,10 @@ mkdir -p "$payload" "$out"
 # A random admin password nobody sees: only its hash is written.
 admin_hash=$(head -c 32 /dev/urandom | base64 | openssl passwd -6 -stdin)
 
-# Render with Python so every value is JSON-quoted (valid YAML), whatever it contains.
+# Render with Python so every value is quoted as YAML, whatever it contains (render.py).
 export PK_RENDER_ADMIN_HASH=$admin_hash
 for k in "${required[@]}"; do export "PKR_$k=${cfg[$k]}"; done
-python3 - "$here/autoinstall.yaml.tmpl" "$work/user-data" "$payload/bootstrap.json" <<'PY'
-import hashlib, json, os, re, sys
-tmpl, user_data, bootstrap = sys.argv[1:4]
-v = {k[4:]: val for k, val in os.environ.items() if k.startswith("PKR_")}
-# WPA2 PSK = PBKDF2-HMAC-SHA1(passphrase, ssid, 4096, 32 bytes), as wpa_passphrase computes it.
-v["PK_WIFI_PSK_HEX"] = hashlib.pbkdf2_hmac("sha1", v["PK_WIFI_PSK"].encode(), v["PK_WIFI_SSID"].encode(), 4096, 32).hex()
-v["PK_ADMIN_PASSWORD_HASH"] = os.environ["PK_RENDER_ADMIN_HASH"]
-def fill(m):
-    key = m.group(1)
-    if key == "PK_WIFI_PSK":
-        raise SystemExit("template must not contain the plain Wi-Fi passphrase")
-    return json.dumps(v[key])
-text = re.sub(r"\{\{(\w+)\}\}", fill, open(tmpl).read())
-open(user_data, "w").write(text)
-with open(bootstrap, "w") as f:
-    json.dump({"controllerUrl": v["PK_CONTROLLER_URL"].rstrip("/"), "enrollmentToken": v["PK_ENROLLMENT_TOKEN"], "name": v["PK_DEVICE_NAME"]}, f)
-PY
+python3 "$here/render.py" "$here/autoinstall.yaml.tmpl" "$work/user-data" "$payload/bootstrap.json"
 for k in "${required[@]}"; do unset "PKR_$k"; done
 unset PK_RENDER_ADMIN_HASH
 printf '%s\n' "${cfg[PK_ADMIN_USER]}" > "$payload/admin-user"
