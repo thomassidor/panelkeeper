@@ -16,7 +16,12 @@ pnpm check       # typecheck, lint, format check and tests: what CI runs for Typ
 ```
 
 `pnpm demo` prints the admin password and an API token. The person-detection and video tests need
-`ffmpeg` on the PATH.
+`ffmpeg` on the PATH. CI also checks that the JSON Schemas match the protocol's types:
+`pnpm gen:schemas` and commit what changes. On Windows, run `corepack pnpm …` if `pnpm` isn't on
+the PATH.
+
+Using an AI coding agent? [AGENTS.md](AGENTS.md) is written for it: the layout, the commands, and
+the rules that matter most.
 
 The other parts need more:
 
@@ -37,6 +42,8 @@ The other parts need more:
   `docs/02-protocol.md` and the JSON Schemas (`pnpm gen:schemas`), and bumps `PROTOCOL_VERSION`
   if older agents or controllers would no longer understand it.
 - `tools/simulator` runs fake tablets; most controller tests use it.
+- `docs/images/` holds the screenshots in the guides, taken from `pnpm demo`. When a change alters
+  a page they show, take them again ([docs/images/README.md](docs/images/README.md)).
 
 ## Pull requests
 
@@ -55,13 +62,16 @@ The other parts need more:
 
 All components share one version. To release one, a maintainer:
 
-1. Sets the version in every `package.json`, `homey-app/.homeycompose/app.json` (then runs
-   `homey app validate` to regenerate `app.json`), `controller/src/version.ts`,
-   `agent-linux/src/version.ts` and `baseVersion` in `agent-android/app/build.gradle.kts`.
-2. Moves the changes under a new heading in `CHANGELOG.md`.
-3. Tags the merged commit (`git tag v0.3.0 && git push origin v0.3.0`). The release workflow
-   tests the controller image on amd64 and arm64, publishes it, and makes the GitHub Release from
-   the changelog.
+1. Sets the version in every workspace `package.json` that has one (not the root's),
+   `homey-app/.homeycompose/app.json` (then runs `homey app validate` to regenerate `app.json`),
+   `controller/src/version.ts`, `agent-linux/src/version.ts` and `baseVersion` in
+   `agent-android/app/build.gradle.kts`.
+2. Moves the changes under a new heading `## [0.3.0] - <date>` in `CHANGELOG.md`, and adds its
+   `[0.3.0]: …/releases/tag/v0.3.0` link at the bottom.
+3. Tags the merged commit (`git tag v0.3.0 && git push origin v0.3.0`). The release workflow stops
+   unless `controller/src/version.ts` and a `CHANGELOG.md` heading say that version; then it tests
+   the controller image on amd64 and arm64, publishes it, and makes the GitHub Release from the
+   changelog.
 4. Publishes the Homey app with `homey app publish`.
 
 By contributing, you agree that your contribution is licensed under the Apache License 2.0

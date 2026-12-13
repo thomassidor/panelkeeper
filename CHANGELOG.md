@@ -7,8 +7,8 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
-  page and a **Get started** checklist; a panel's page has Live, Settings and Activity tabs, and
-  everything that is saved is on Settings.
+  page and a **Get started** checklist; a panel's page has Overview, Settings and Activity tabs,
+  and everything that is saved is on Settings.
 - A panel's first tab is now an **Overview**: one line that says whether it is all right, banners
   that say what to do, the live screen or a camera in one frame, recent events, the screen's
   brightness schedule, and a health verdict per part. Reboot and the other rare actions are under
@@ -23,6 +23,9 @@ All notable changes are listed here. The format follows
   events and problems, older changes on request, and the panel log to copy or download.
 - `update:tablets` updates Android tablets too: it builds and installs for every platform with a
   tablet online (`--linux` or `--android` keeps to one), and `release:android` takes `--out`.
+- The documentation is checked against the code and brought up to date, with screenshots of the
+  admin page, a troubleshooting table in the getting-started guide, and `AGENTS.md` for coding
+  agents. The Homey app's settings page names the right place to make a token.
 
 ## [0.2.0] - 2026-12-13
 
