@@ -43,6 +43,7 @@ class DisplayControl(private val context: Context) {
         @Suppress("DEPRECATION") // the only wake lock that turns the screen on
         val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
         power.newWakeLock(flags, "panelkeeper:wake").acquire(3_000)
-        Panel.launchKiosk()
+        // In maintenance the technician is in Settings, or about to be.
+        if (!Panel.kiosk.inMaintenance) Panel.launchKiosk()
     }
 }

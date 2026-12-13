@@ -400,6 +400,41 @@ class AgentTest {
     }
 
     @Test
+    fun `a touch wakes the screen without waiting for a slow command`() {
+        val socket = connected()
+        socket.config(1)
+        next("config.applied")
+        socket.cmd("display.setPower", mapOf("on" to false))
+        next("result")
+        val gate = java.util.concurrent.CountDownLatch(1)
+        driver.captureGate = gate
+        socket.cmd("screen.capture", id = "c2")
+        until { driver.capturing }
+        assertTrue(agent!!.touch())
+        until { driver.power == true }
+        gate.countDown()
+        assertEquals("c2", next("result").str("id"))
+    }
+
+    @Test
+    fun `the screen timeout waits while in maintenance`() {
+        val socket = connected()
+        driver.inMaintenance = true
+        val config = SAMPLE_CONFIG.toMutableMap()
+        config["display"] = JsonObject(SAMPLE_CONFIG.obj("display") + ("screenTimeoutS" to JsonPrimitive(1)))
+        socket.config(1, JsonObject(config))
+        next("config.applied")
+        assertEquals(true, driver.power)
+        Thread.sleep(1500)
+        assertEquals(true, driver.power)
+        // It counts from the end of maintenance.
+        driver.inMaintenance = false
+        Thread.sleep(500)
+        assertEquals(true, driver.power)
+        until { driver.power == false }
+    }
+
+    @Test
     fun `downloads an update, answers, then installs it`() {
         val socket = connected()
         val apk = "new app".toByteArray()
@@ -484,6 +519,13 @@ private class FakeDriver : Driver {
 
     @Volatile var captureError: Exception? = null
 
+    /** Holds captures until it opens. */
+    @Volatile var captureGate: java.util.concurrent.CountDownLatch? = null
+
+    @Volatile var capturing = false
+
+    @Volatile override var inMaintenance = false
+
     @Volatile var frames: ((ByteArray, Long) -> Unit)? = null
 
     @Volatile var streamsClosed = 0
@@ -522,6 +564,12 @@ private class FakeDriver : Driver {
     override fun maintenance(minutes: Int) = "2026-12-11T12:00:00Z"
     override fun capture(source: MediaSource, options: CaptureOptions): ByteArray {
         captureError?.let { throw it }
+        capturing = true
+        try {
+            captureGate?.await(5, TimeUnit.SECONDS)
+        } finally {
+            capturing = false
+        }
         return "jpeg".toByteArray()
     }
 

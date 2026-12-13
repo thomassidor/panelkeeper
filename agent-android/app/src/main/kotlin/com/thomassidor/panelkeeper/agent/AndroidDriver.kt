@@ -79,6 +79,8 @@ class AndroidDriver(private val context: Context) : Driver {
 
     override fun maintenance(minutes: Int): String = Panel.onMain { Panel.kiosk.startMaintenance(minutes) }
 
+    override val inMaintenance: Boolean get() = Panel.kiosk.inMaintenance
+
     override fun capture(source: MediaSource, options: CaptureOptions): ByteArray = when (source) {
         MediaSource.SCREEN -> screen.capture(options)
         MediaSource.CAMERA -> camera.snapshot(options)
