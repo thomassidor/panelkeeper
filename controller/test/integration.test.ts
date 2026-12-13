@@ -237,6 +237,34 @@ describe('media', () => {
     await until(() => a1.activeStreams.length === 0, 2000, 'agent stream to stop');
   });
 
+  it('drops a viewer who leaves while the stream is still starting', async () => {
+    const id = a1.deviceId!;
+    const sim = (a1 as unknown as { sim: { openStream: (...args: unknown[]) => Promise<unknown> } })
+      .sim;
+    const open = sim.openStream.bind(sim);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    sim.openStream = async (...args) => {
+      await gate;
+      return open(...args);
+    };
+    try {
+      const ctl = new AbortController();
+      const view = env
+        .api(`/api/v1/devices/${id}/screen.mjpeg?fps=10&maxWidth=160`, { signal: ctl.signal })
+        .catch(() => null);
+      await until(() => env.c.relay.activeStreams().length === 1, 2000, 'stream to start');
+      ctl.abort();
+      await view;
+      await sleep(100); // the controller sees the closed connection
+      release();
+      await until(() => env.c.relay.activeStreams().length === 0, 2000, 'relay stream to stop');
+      await until(() => a1.activeStreams.length === 0, 2000, 'agent stream to stop');
+    } finally {
+      sim.openStream = open;
+    }
+  });
+
   it('streams each camera of a device separately; no cameraId means the first', async () => {
     const id = a3.deviceId!;
     const started: unknown[] = [];

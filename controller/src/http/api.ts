@@ -236,26 +236,45 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const boundary = 'pkframe';
     let ready = false; // frames are dropped until the response headers are out
     let closed = false;
+    // Starting a stream takes a round trip to the tablet; the viewer may leave meanwhile.
+    let gone = false;
+    const onGone = () => (gone = true);
+    res.once('close', onGone);
     const end = () => {
       if (closed) return;
       closed = true;
-      res.end();
+      // Before the headers are out, the failed start answers with its error instead.
+      if (ready) res.end();
     };
-    const unwatch = await c.relay.watch(
-      d.id,
-      source,
-      opts,
-      (jpeg) => {
-        if (!ready || closed || res.writableLength > 1024 * 1024) return; // slow viewer: drop frames
-        res.write(
-          `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`,
-        );
-        res.write(jpeg);
-        res.write('\r\n');
-      },
-      end,
-      actorName(actor),
-    );
+    let unwatch: () => void;
+    try {
+      unwatch = await c.relay.watch(
+        d.id,
+        source,
+        opts,
+        (jpeg) => {
+          if (!ready || closed || res.writableLength > 1024 * 1024) return; // slow viewer: drop frames
+          res.write(
+            `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`,
+          );
+          res.write(jpeg);
+          res.write('\r\n');
+        },
+        end,
+        actorName(actor),
+      );
+    } finally {
+      res.off('close', onGone);
+    }
+    if (gone || res.destroyed) {
+      reply.hijack();
+      unwatch();
+      return;
+    }
+    if (closed) {
+      unwatch();
+      throw new HttpError(502, 'failed', 'the stream ended as it started');
+    }
     reply.hijack();
     res.writeHead(200, {
       'content-type': `multipart/x-mixed-replace; boundary=${boundary}`,
