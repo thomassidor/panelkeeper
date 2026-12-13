@@ -119,6 +119,12 @@ describe('command validation', () => {
       code: 'invalid_params',
     });
   });
+  it('accepts only IANA time zones', () => {
+    const withZone = (timezone: string) => validateConfig({ ...DEFAULT_CONFIG, timezone }).ok;
+    expect(withZone('Europe/Berlin')).toBe(true);
+    expect(withZone('UTC')).toBe(true);
+    expect(withZone('Europe/Berln')).toBe(false);
+  });
   it('accepts only http, https and about:blank as kiosk addresses', () => {
     for (const url of [
       'javascript:alert(1)',

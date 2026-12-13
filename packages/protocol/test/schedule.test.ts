@@ -15,6 +15,8 @@ describe('schedule', () => {
     // 22:30 UTC on 10 Dec = 23:30 in Berlin (CET, UTC+1).
     const now = new Date('2026-12-10T22:30:00Z');
     expect(localMinutes(now, 'Europe/Berlin')).toBe(23 * 60 + 30);
+    // An unknown zone counts as UTC rather than throwing, as on Android.
+    expect(localMinutes(now, 'Europe/Berln')).toBe(localMinutes(now, 'UTC'));
     const config = {
       timezone: 'Europe/Berlin',
       display: {

@@ -159,7 +159,11 @@ export class AgentCore extends EventEmitter {
       await this.applyConfig(this.opts.config.config, this.opts.config.version, false);
     await this.refreshTelemetry();
     this.rescheduleTelemetry();
-    this.every(this.timing.scheduleTickMs, () => void this.scheduleTick());
+    this.every(this.timing.scheduleTickMs, () =>
+      this.scheduleTick().catch((err: unknown) =>
+        this.log(`schedule tick failed: ${errorMessage(err)}`),
+      ),
+    );
     if (!this.credentials) await this.enroll();
     this.connect();
   }
@@ -419,12 +423,14 @@ export class AgentCore extends EventEmitter {
     const msg = parsed.value;
     switch (msg.type) {
       case 'config':
-        this.queue = this.queue.then(() => this.applyConfig(msg.config, msg.configVersion, true));
+        this.enqueue(`config v${msg.configVersion}`, () =>
+          this.applyConfig(msg.config, msg.configVersion, true),
+        );
         break;
       case 'cmd':
         this.emit('command', msg);
         if (UNQUEUED_COMMANDS.test(msg.name)) void this.runCommand(msg);
-        else this.queue = this.queue.then(() => this.runCommand(msg));
+        else this.enqueue(msg.name, () => this.runCommand(msg));
         break;
       case 'stream.keepalive': {
         const stream = this.streams.get(msg.streamId);
@@ -432,6 +438,13 @@ export class AgentCore extends EventEmitter {
         break;
       }
     }
+  }
+
+  /** Runs `fn` after the queued work; a failure is logged and doesn't stop what comes after. */
+  private enqueue(what: string, fn: () => Promise<void>): void {
+    this.queue = this.queue
+      .then(fn)
+      .catch((err: unknown) => this.log(`${what} failed: ${errorMessage(err)}`));
   }
 
   private async applyConfig(config: unknown, version: number, report: boolean): Promise<void> {

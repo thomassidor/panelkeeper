@@ -139,6 +139,13 @@ describe('event bus replay', () => {
 describe('settings', () => {
   it('requires a public URL and refuses plain http unless allowed', () => {
     expect(() => settingsFromEnv({})).toThrow(/PK_PUBLIC_URL/);
+    expect(() =>
+      settingsFromEnv({
+        PK_PUBLIC_URL: 'https://pk.test',
+        PK_ARTIFACT_PUBLIC_KEY: KEY,
+        PK_TIMEZONE: 'Europe/Berln',
+      }),
+    ).toThrow(/PK_TIMEZONE/);
     expect(() => settingsFromEnv({ PK_PUBLIC_URL: 'http://nas:8470' })).toThrow(
       /PK_ALLOW_INSECURE_HTTP/,
     );

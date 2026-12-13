@@ -1,9 +1,19 @@
 import type { DeviceConfig } from './schemas/config.ts';
 
-/** Minutes since local midnight for `now` in `timeZone`. */
+/** Whether `timeZone` is an IANA time zone this runtime knows, e.g. `Europe/Berlin`. */
+export function isTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Minutes since local midnight for `now` in `timeZone`; an unknown zone counts as UTC. */
 export function localMinutes(now: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
+    timeZone: isTimeZone(timeZone) ? timeZone : 'UTC',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

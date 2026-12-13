@@ -140,6 +140,15 @@ describe('three simulated agents against the stub controller', () => {
     await patch;
   });
 
+  it('refuses a config with an unknown time zone and keeps working', async () => {
+    const applied = stub.waitFor((m) => m.type === 'config.applied' && m.ok === false);
+    stub.pushConfig(a1.deviceId!, { timezone: 'Europe/Berln' });
+    const { message } = await applied;
+    expect(message).toMatchObject({ errors: [expect.objectContaining({ path: '/timezone' })] });
+    expect(ok(await stub.command(a1.deviceId!, 'kiosk.reload', {}))).toEqual({});
+    stub.pushConfig(a1.deviceId!, { timezone: 'Europe/Berlin' });
+  });
+
   it('round-trips display and kiosk commands', async () => {
     const id = a1.deviceId!;
     const patch = stub.waitFor(
