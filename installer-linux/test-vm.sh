@@ -140,9 +140,6 @@ ssh-keygen -q -t ed25519 -N '' -C test-vm -f "$work/ssh_key"
 cat >"$work/test.env" <<ENV
 PK_HOSTNAME=panel-test-vm
 PK_DEVICE_NAME="Test VM"
-PK_WIFI_SSID=no-wifi-in-the-vm
-PK_WIFI_PSK=not-a-real-password
-PK_WIFI_COUNTRY=DK
 PK_ADMIN_USER=pkadmin
 PK_ADMIN_SSH_PUBKEY="$(cat "$work/ssh_key.pub")"
 PK_CONTROLLER_URL=http://10.0.2.2:$port
@@ -151,6 +148,10 @@ PK_TIMEZONE=Europe/Berlin
 PK_KEYBOARD=dk
 PK_AGENT_TARBALL=$tarball
 ENV
+# Without --wifi, no Wi-Fi settings at all: the installer and the tablet use the cable only.
+if $wifi; then
+  printf '%s\n' PK_WIFI_SSID=no-wifi-in-the-vm PK_WIFI_PSK=not-a-real-password PK_WIFI_COUNTRY=DK >>"$work/test.env"
+fi
 "$here/build.sh" --insecure --iso "$iso" --env "$work/test.env" --out "$work" >/dev/null
 if $wifi; then
   say "adding a simulated Wi-Fi network to the image"

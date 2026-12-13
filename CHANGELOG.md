@@ -83,6 +83,8 @@ All notable changes are listed here. The format follows
   would send its setup code and credentials unencrypted, unless you pass `--insecure`.
 - Linux: a USB keyboard at the tablet types with the layout chosen at install (`PK_KEYBOARD`), not
   always US.
+- Linux installer: the Wi-Fi settings are optional. Without them, the installer and the tablet use
+  a network cable only.
 
 ## [0.2.0] - 2026-12-13
 

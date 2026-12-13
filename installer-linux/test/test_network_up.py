@@ -34,6 +34,12 @@ class WifiCard(unittest.TestCase):
         wifis = doc["autoinstall"]["network"]["wifis"]
         self.assertEqual(wifis, {"wlp1s0": {"access-points": {"Example-Panels": {"password": "ab12"}}}})
 
+    def test_leaves_a_wired_only_config_alone(self):
+        doc = config()
+        del doc["autoinstall"]["network"]["wifis"]
+        network.use_wifi_card(doc, ["wlp1s0"])
+        self.assertEqual(doc["autoinstall"]["network"], {"ethernets": {"wired": {"match": {"name": "en*"}}}})
+
     def test_drops_wifi_without_a_card(self):
         doc = config()
         network.use_wifi_card(doc, [])
@@ -53,6 +59,12 @@ class Explain(unittest.TestCase):
         ):
             with self.subTest(expected):
                 self.assertIn(expected, network.explain(cards, "Example-Panels", log, route))
+
+    def test_without_wifi_settings_it_is_the_cable(self):
+        reason = network.explain(["wlp1s0"], None, "", False)
+        self.assertIn("No network cable", reason)
+        self.assertIn("PK_WIFI_SSID", reason)
+        self.assertIn("firewall", network.explain([], None, "", True))
 
 
 if __name__ == "__main__":

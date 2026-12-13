@@ -47,7 +47,8 @@ can't start the install (and the wipe) again.
    pnpm --filter @panelkeeper/agent-linux build --fetch-node
    ```
 3. `cp installer-linux/.env.example installer-linux/.env` and fill it in: the four values from
-   step 1, the tablet's Wi-Fi, a host name, and your SSH public key for the admin account. One
+   step 1, the tablet's Wi-Fi (leave it out for a tablet on a network cable only), a host name, and
+   your SSH public key for the admin account. One
    `.env` per tablet (`--env <file>` picks another). `build.sh` checks the values and says which
    one is wrong.
 4. Build the ISO:
@@ -55,8 +56,8 @@ can't start the install (and the wipe) again.
    cd installer-linux
    ./build.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso
    ```
-   This writes `out/panelkeeper-installer.iso`. It contains the Wi-Fi key and the enrollment
-   token, so keep it private and delete it when the tablet is enrolled.
+   This writes `out/panelkeeper-installer.iso`. It contains the enrollment token and the Wi-Fi
+   key, if any, so keep it private and delete it when the tablet is enrolled.
 5. Before the first stick with a new build, run the VM test (below).
 6. Flash `out/panelkeeper-installer.iso` with balenaEtcher or Rufus (DD mode).
 7. Boot the tablet from the stick, from its firmware's boot menu (F12 on Dell tablets, with a USB

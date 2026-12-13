@@ -66,6 +66,17 @@ class Settings(unittest.TestCase):
             with self.subTest(layout=layout):
                 self.assertIn("PK_KEYBOARD", self.build(PK_KEYBOARD=f'"{layout}"'))
 
+    def test_wifi_is_optional(self):
+        no_wifi = {"PK_WIFI_SSID": None, "PK_WIFI_PSK": None, "PK_WIFI_COUNTRY": None}
+        self.assertIn("no agent tarball", self.build(**no_wifi))
+
+    def test_but_all_of_it_or_none(self):
+        for missing in ["PK_WIFI_PSK", "PK_WIFI_COUNTRY"]:
+            with self.subTest(missing=missing):
+                self.assertIn(missing, self.build(**{missing: None}))
+        error = self.build(PK_WIFI_SSID=None)
+        self.assertIn("PK_WIFI_SSID", error)
+
     def test_refuses_a_plain_http_controller_address(self):
         error = self.build(PK_CONTROLLER_URL="http://panelkeeper.example.com")
         self.assertIn("PK_CONTROLLER_URL", error)

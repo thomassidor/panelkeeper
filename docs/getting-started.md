@@ -68,8 +68,8 @@ changes both); it is shown only once.
 
 <img src="images/add-panel-linux.png" alt="Add a panel, for a Linux tablet: the form, and below it the steps and the four PK_ values to put in the installer's .env" width="720">
 
-**Linux:** the page shows four `PK_…` values. Put them, with the tablet's Wi-Fi and your SSH key,
-in the installer's `.env`, build a USB installer, run the VM test, boot the tablet from the stick,
+**Linux:** the page shows four `PK_…` values. Put them, with your SSH key and the tablet's Wi-Fi
+(unless it uses a network cable), in the installer's `.env`, build a USB installer, run the VM test, boot the tablet from the stick,
 hold a finger on the screen to confirm that it may erase the disk, and wait until it powers off.
 Turn it on again: it shows up online. [installer-linux/README.md](../installer-linux/README.md) has
 every step.
