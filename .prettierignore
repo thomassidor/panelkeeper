@@ -8,3 +8,5 @@ coverage/
 packages/protocol/schemas/
 # Specs and notes keep their hand-written layout (and the doc-example test reads 02-protocol.md).
 *.md
+# The identity proposal page, kept as published (docs/design.md, Decision 6).
+docs/identity.html
