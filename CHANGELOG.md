@@ -13,6 +13,14 @@ All notable changes are listed here. The format follows
   that say what to do, the live screen or a camera in one frame, recent events, the screen's
   brightness schedule, and a health verdict per part. Reboot and the other rare actions are under
   **More**. `GET /devices/:id` adds `recentEvents` and `lastPersonAt`.
+- Remote touch on the live screen is off until you turn on **Touch**, so a stray click doesn't press
+  anything on the panel.
+- A panel's Settings tab reads as one list: a row per setting with the control on the right, a line
+  on top saying whether the panel has them, *Saved* beside what you just changed, refused fields
+  marked with the reason, the brightness schedule drawn as a day, and remote commands in their own
+  section.
+- A panel's Activity is one timeline by day, with who did what, filters for changes, the panel's own
+  events and problems, older changes on request, and the panel log to copy or download.
 - `update:tablets` updates Android tablets too: it builds and installs for every platform with a
   tablet online (`--linux` or `--android` keeps to one), and `release:android` takes `--out`.
 

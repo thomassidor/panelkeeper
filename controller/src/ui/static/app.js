@@ -492,8 +492,17 @@ function describeEvent(type, data) {
     return {
       text: `Update ${data.version} ${DEPLOY_STATUS[data.status] ?? data.status}${data.error ? `: ${data.error}` : ''}`,
     };
-  if (type === 'device.state')
-    return { text: `Status ${JSON.stringify(data.patch)}`, routine: true };
+  if (type === 'device.state') {
+    // A state patch as "screen.brightness 55, configVersion 3".
+    const pairs = [];
+    const walk = (v, path) => {
+      if (v && typeof v === 'object' && !Array.isArray(v))
+        for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k);
+      else pairs.push(`${path} ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    };
+    walk(data.patch ?? {}, '');
+    return { text: `Status: ${pairs.join(', ')}`, routine: true };
+  }
   const x = data.data ?? {};
   switch (data.event) {
     case 'touch':
@@ -537,6 +546,8 @@ function icon(paths) {
 const ICON_EDIT = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>';
 const ICON_DOWN = '<path d="m6 9 6 6 6-6"/>';
 const ICON_EXPAND = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+const ICON_TOUCH =
+  '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 9.5a1.5 1.5 0 0 1 3 0V11"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 15a1.5 1.5 0 0 1 2.4-1.8L9 16"/>';
 
 /** When something happened, as a list of recent things says it: the time today, else the day. */
 function fmtWhen(iso) {
@@ -601,6 +612,36 @@ function nextChange(display, now) {
       if (value !== current && (!best || ahead < best.ahead)) best = { at, value, ahead };
     }
   return best;
+}
+
+/**
+ * A day's brightness as a bar, each part as bright as the schedule makes it, with `now` marked
+ * (minutes since midnight, or null for no marker), and the hours under it.
+ */
+function scheduleBar(display, now) {
+  const bar = h('div', { class: 'sched-bar', role: 'img' });
+  const parts = scheduleSegments(display);
+  bar.setAttribute(
+    'aria-label',
+    `Brightness through the day: ${parts.map((p) => `${p.value}% from ${fmtMinutes(p.from)}`).join(', ')}`,
+  );
+  for (const p of parts) {
+    const part = h('span', {}, (p.to - p.from) / 1440 > 0.1 ? `${p.value}%` : '');
+    part.style.width = `${((p.to - p.from) / 1440) * 100}%`;
+    part.style.setProperty('--level', `${Math.round(12 + (p.value / 100) * 50)}%`);
+    bar.append(part);
+  }
+  if (now != null) {
+    const marker = h('i', { title: `Now, ${fmtMinutes(now)}` });
+    marker.style.left = `${(now / 1440) * 100}%`;
+    bar.append(marker);
+  }
+  const axis = h(
+    'div',
+    { class: 'sched-axis small muted' },
+    ...['00', '06', '12', '18', '24'].map((t) => h('span', {}, t)),
+  );
+  return [bar, axis];
 }
 
 /** Commands the admin runs to look at a panel: not worth a line among its recent events. */
@@ -866,15 +907,38 @@ async function devicePage(id) {
   const frameNote = h('span', { class: 'frame-note' }, 'Offline: no live picture');
   // Large view: the picture over the whole window, and the whole display where the browser allows.
   let large = false;
-  const closeLarge = h('button', { class: 'close-large', onclick: () => setLarge(false) }, 'Close');
+  const closeLarge = h('button', { onclick: () => setLarge(false) }, 'Close');
+  // Remote touch is off until asked for, every time the page opens, so a stray click on the
+  // picture doesn't press something on the panel (Decision 33).
+  let touchOn = false;
+  const touchButton = () =>
+    h(
+      'button',
+      {
+        class: 'touch-toggle',
+        type: 'button',
+        title: 'Clicks, drags and typing on the picture go to the panel while this is on',
+        onclick: () => setTouch(!touchOn),
+      },
+      icon(ICON_TOUCH),
+      h('span', {}),
+    );
+  const touchBtns = has('input') ? [touchButton(), touchButton()] : [];
+  const largeBar = h('div', { class: 'large-bar' }, touchBtns[1], closeLarge);
   const screenBox = h(
     'div',
     { class: 'screen-box' },
     screen,
     ...cameras.map((c) => c.img),
     frameNote,
-    closeLarge,
+    largeBar,
   );
+  function setTouch(on) {
+    touchOn = on;
+    syncMedia();
+    if (on && shown === 'screen') screen.focus();
+    else screen.blur();
+  }
   const largeBtn = h(
     'button',
     {
@@ -925,10 +989,18 @@ async function devicePage(id) {
       s.btn.setAttribute('aria-pressed', String(s.id === shown));
       s.btn.disabled = !d.online;
     }
-    const touch = has('input') && shown === 'screen';
-    liveLabel.textContent = !d.online ? 'Not live' : touch ? 'Live · touch on' : 'Live';
+    const canTouch = has('input') && shown === 'screen' && d.online;
+    const touch = canTouch && touchOn;
+    for (const b of touchBtns) {
+      b.hidden = !canTouch;
+      b.setAttribute('aria-pressed', String(touchOn));
+      b.lastChild.textContent = touchOn ? 'Touch on' : 'Touch off';
+    }
+    screen.classList.toggle('remote', touch);
+    screen.tabIndex = touch ? 0 : -1;
+    liveLabel.textContent = d.online ? 'Live' : 'Not live';
     liveLabel.classList.toggle('on', d.online);
-    inputHint.hidden = !(touch && d.online);
+    inputHint.hidden = !touch;
     frameNote.hidden = d.online;
     screenBox.classList.toggle('offline', !d.online);
     largeBtn.hidden = !d.online;
@@ -944,8 +1016,6 @@ async function devicePage(id) {
       if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
     });
   if (has('input')) {
-    screen.tabIndex = 0;
-    screen.classList.add('remote');
     screen.draggable = false;
     let chain = Promise.resolve();
     let pendingMove = null;
@@ -985,7 +1055,7 @@ async function devicePage(id) {
     });
     let down = false;
     screen.addEventListener('pointerdown', (ev) => {
-      if (ev.button !== 0) return;
+      if (ev.button !== 0 || !touchOn) return;
       ev.preventDefault();
       screen.focus();
       const p = pointAt(ev);
@@ -1022,6 +1092,7 @@ async function devicePage(id) {
       'PageDown',
     ]);
     screen.addEventListener('keydown', (ev) => {
+      if (!touchOn) return;
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // shortcuts stay in this browser; paste below
       if (named.has(ev.key)) send('input.key', { key: ev.key });
       else if ([...ev.key].length === 1) send('input.key', { text: ev.key });
@@ -1029,6 +1100,7 @@ async function devicePage(id) {
       ev.preventDefault();
     });
     screen.addEventListener('paste', (ev) => {
+      if (!touchOn) return;
       const text = ev.clipboardData?.getData('text') ?? '';
       ev.preventDefault();
       // input.key takes at most 1000 characters at a time.
@@ -1197,32 +1269,11 @@ async function devicePage(id) {
     h('a', { class: 'small more-link', href: '#settings' }, 'Screen settings →'),
   );
 
-  /** Today's brightness as a bar: each part as bright as the schedule makes it, and now marked. */
   function drawSchedule(display, now) {
     if (!display?.schedule?.length) return scheduleBox.replaceChildren();
-    const bar = h('div', { class: 'sched-bar', role: 'img' });
-    const parts = scheduleSegments(display);
-    bar.setAttribute(
-      'aria-label',
-      `Brightness today: ${parts.map((p) => `${p.value}% from ${fmtMinutes(p.from)}`).join(', ')}`,
-    );
-    for (const p of parts) {
-      const part = h('span', {}, (p.to - p.from) / 1440 > 0.1 ? `${p.value}%` : '');
-      part.style.width = `${((p.to - p.from) / 1440) * 100}%`;
-      part.style.setProperty('--level', `${Math.round(12 + (p.value / 100) * 50)}%`);
-      bar.append(part);
-    }
-    const marker = h('i', { title: `Now, ${fmtMinutes(now)}` });
-    marker.style.left = `${(now / 1440) * 100}%`;
-    bar.append(marker);
     scheduleBox.replaceChildren(
       h('div', { class: 'small muted' }, 'Brightness today'),
-      bar,
-      h(
-        'div',
-        { class: 'sched-axis small muted' },
-        ...['00', '06', '12', '18', '24'].map((t) => h('span', {}, t)),
-      ),
+      ...scheduleBar(display, now),
     );
   }
 
@@ -1510,48 +1561,63 @@ async function devicePage(id) {
       ]),
     );
     syncMedia();
+    renderApplyState();
   }
 
   // ------------------------------------------------------------------ settings
-  // A control for every config field. Each saves only its own field (a merge patch), so two
-  // people changing different settings don't undo each other.
-  const settingsBody = h('div', { class: 'settings-grid' });
+  // A control for every config field, in sections by what they are for. Each saves only its own
+  // field (a merge patch), so two people changing different settings don't undo each other.
   const configAt = (path) => path.split('.').reduce((o, k) => o?.[k], d.config);
   const patchFor = (path, value) => path.split('.').reduceRight((v, k) => ({ [k]: v }), value);
-  const savedText = () => (d.online ? 'Saved' : 'Saved. The panel gets it when it’s back online.');
+  let versions = { configVersion: d.configVersion, appliedVersion: d.appliedConfigVersion };
+  let lastSaved = null; // { path, at }: the row that says "Saved" for a moment
+  // The fields the panel refused, by dotted path (`config.applied.errors[].path` is a JSON Pointer).
+  const refused = () =>
+    new Map(
+      (configErrors ?? []).map((e) => [e.path.replace(/^\//, '').replaceAll('/', '.'), e.message]),
+    );
   // Draws the settings again afterwards, also after a refusal, so they show what is saved.
-  const saveConfig = (patch, okText) =>
+  const saveConfig = (patch, path, okText) =>
     action(async () => {
       try {
         await api(`/devices/${enc}/config`, { method: 'PATCH', body: patch });
+        lastSaved = { path, at: Date.now() };
+        setTimeout(() => {
+          if (lastSaved?.path === path)
+            document.querySelector('.set-row.saved')?.classList.remove('saved');
+        }, 2500);
       } finally {
         await loadConfig({ redraw: true }).catch(() => {});
       }
-    }, okText ?? savedText())();
-  const settingRow = (label, control, hint) =>
-    h(
-      'label',
-      { class: 'setting' },
-      h('span', { class: 'small muted' }, label),
-      control,
-      hint && h('span', { class: 'small muted hint' }, hint),
+    }, okText)();
+
+  /** A line of a section: what it sets and a hint on the left, the control on the right. */
+  const row = (path, label, control, hint, { wide } = {}) => {
+    const why = refused().get(path);
+    const saved = lastSaved?.path === path && Date.now() - lastSaved.at < 2500;
+    const id = `set-${path.replaceAll('.', '-')}`;
+    if (!control.id && /^(INPUT|SELECT|TEXTAREA)$/.test(control.tagName)) control.id = id;
+    return h(
+      'div',
+      { class: `set-row ${wide ? 'wide' : ''} ${saved ? 'saved' : ''} ${why ? 'refused' : ''}` },
+      h(
+        'div',
+        { class: 'set-label' },
+        h('label', { for: id }, label, h('span', { class: 'saved-mark small' }, 'Saved')),
+        hint && h('div', { class: 'small muted' }, hint),
+        why && h('div', { class: 'small error' }, `The panel refused this: ${why}`),
+      ),
+      h('div', { class: 'set-control' }, control),
     );
-  const numberSetting = (label, path, { min, max, step = 1, hint } = {}) => {
-    const input = h('input', { type: 'number', min, max, step, value: configAt(path) ?? '' });
-    input.addEventListener('change', () => {
-      if (!input.reportValidity() || input.value === '') return;
-      saveConfig(patchFor(path, Number(input.value)));
-    });
-    return settingRow(label, input, hint);
   };
-  const textSetting = (label, path, { hint, list, type = 'text', placeholder } = {}) => {
+  const textControl = (path, { type = 'text', list, placeholder } = {}) => {
     const input = h('input', { type, value: configAt(path) ?? '', list, placeholder });
     input.addEventListener('change', () => {
-      if (input.reportValidity()) saveConfig(patchFor(path, input.value.trim()));
+      if (input.reportValidity()) saveConfig(patchFor(path, input.value.trim()), path);
     });
-    return settingRow(label, input, hint);
+    return input;
   };
-  const timeInput = (path, label) => {
+  const timeControl = (path, label) => {
     const input = h('input', {
       type: 'time',
       value: configAt(path) ?? '',
@@ -1559,29 +1625,33 @@ async function devicePage(id) {
       'aria-label': label,
     });
     input.addEventListener('change', () => {
-      if (input.reportValidity()) saveConfig(patchFor(path, input.value));
+      if (input.reportValidity()) saveConfig(patchFor(path, input.value), path);
     });
     return input;
   };
-  const checkSetting = (label, path, { hint, confirmOn, disabled } = {}) => {
-    const input = h('input', { type: 'checkbox', checked: configAt(path) === true, disabled });
-    input.addEventListener('change', () => {
-      if (input.checked && confirmOn && !confirm(confirmOn)) {
-        input.checked = false;
-        return;
-      }
-      saveConfig(patchFor(path, input.checked));
-    });
+  /** An on/off switch; `confirmOn` asks before turning it on. */
+  const switchControl = (path, label, { confirmOn, disabled } = {}) => {
+    const on = configAt(path) === true;
     return h(
-      'label',
-      { class: 'setting check' },
-      input,
-      h('span', {}, label),
-      hint && h('span', { class: 'small muted hint' }, hint),
+      'button',
+      {
+        class: 'switch',
+        role: 'switch',
+        type: 'button',
+        id: `set-${path.replaceAll('.', '-')}`,
+        'aria-checked': String(on),
+        'aria-label': label,
+        disabled,
+        onclick: () => {
+          if (!on && confirmOn && !confirm(confirmOn)) return;
+          saveConfig(patchFor(path, !on), path);
+        },
+      },
+      h('span'),
     );
   };
   /** A select over [value, text] options; a saved value that isn't one of them is added. */
-  const selectSetting = (label, path, options, { hint, after, fallback, other } = {}) => {
+  const selectControl = (path, options, { after, fallback, other } = {}) => {
     const current = configAt(path) ?? fallback ?? options[0][0];
     const all = options.some(([v]) => v === current)
       ? options
@@ -1593,106 +1663,107 @@ async function devicePage(id) {
     );
     select.value = JSON.stringify(current);
     select.addEventListener('change', () => {
-      saveConfig(patchFor(path, JSON.parse(select.value)));
+      saveConfig(patchFor(path, JSON.parse(select.value)), path);
       after?.();
     });
-    return settingRow(label, select, hint);
+    return select;
   };
-  const rangeSetting = (label, path, hint) => {
+  const rangeControl = (path, label) => {
     const value = configAt(path) ?? 0;
     const input = h('input', { type: 'range', min: 0, max: 100, value, 'aria-label': label });
-    const shown = h('span', { class: 'small', style: 'min-width: 2.5rem' }, `${value}%`);
+    const shown = h('strong', { class: 'range-value' }, `${value}%`);
     input.addEventListener('input', () => (shown.textContent = `${input.value}%`));
-    input.addEventListener('change', () => saveConfig(patchFor(path, Number(input.value))));
-    return h(
-      'div',
-      { class: 'setting' },
-      h('span', { class: 'small muted' }, label),
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, input), shown),
-      hint && h('span', { class: 'small muted hint' }, hint),
-    );
+    input.addEventListener('change', () => saveConfig(patchFor(path, Number(input.value)), path));
+    return h('div', { class: 'range-row' }, input, shown);
   };
-  const section = (heading, ...rows) =>
-    h('fieldset', { class: 'settings' }, h('legend', {}, heading), ...rows.filter(Boolean));
+  /** A section of the Settings tab; its rows that don't apply are false and left out. */
+  const section = (key, heading, intro, ...rows) =>
+    h(
+      'section',
+      { class: 'card set-section', id: `settings-${key}`, 'data-heading': heading },
+      h('h2', {}, heading),
+      intro && h('p', { class: 'small muted set-intro' }, intro),
+      ...rows.filter(Boolean),
+    );
 
-  // display.schedule: a list saved whole, because a merge patch replaces arrays.
+  // display.schedule: a list saved whole, because a merge patch replaces arrays. The bar under it
+  // shows the day it makes.
   const scheduleEditor = () => {
     const rows = (configAt('display.schedule') ?? []).map((e) => ({ ...e }));
-    const list = h('div', { class: 'stack' });
-    const save = () => saveConfig({ display: { schedule: rows } });
-    const draw = () =>
-      list.replaceChildren(
-        ...rows.map((e, i) => {
-          const from = h('input', {
-            type: 'time',
-            value: e.from,
-            required: true,
-            'aria-label': 'From',
-          });
-          const to = h('input', { type: 'time', value: e.to, required: true, 'aria-label': 'To' });
-          const level = h('input', {
-            type: 'number',
-            min: 0,
-            max: 100,
-            value: e.brightness,
-            'aria-label': 'Brightness in percent',
-          });
-          const changed = () => {
-            if (![from, to, level].every((x) => x.reportValidity())) return;
-            rows[i] = { from: from.value, to: to.value, brightness: Number(level.value) };
-            save();
-          };
-          for (const x of [from, to, level]) x.addEventListener('change', changed);
-          const remove = h(
-            'button',
-            {
-              class: 'small',
-              onclick: () => {
-                rows.splice(i, 1);
-                save();
-              },
-            },
-            'Remove',
-          );
-          return h(
-            'div',
-            { class: 'sched' },
-            h('span', {}, from, 'to', to),
-            h('span', {}, level, '%', remove),
-          );
-        }),
+    const save = () => saveConfig({ display: { schedule: rows } }, 'display.schedule');
+    const lines = rows.map((e, i) => {
+      const from = h('input', {
+        type: 'time',
+        value: e.from,
+        required: true,
+        'aria-label': 'From',
+      });
+      const to = h('input', { type: 'time', value: e.to, required: true, 'aria-label': 'To' });
+      const level = h('input', {
+        type: 'number',
+        min: 0,
+        max: 100,
+        value: e.brightness,
+        'aria-label': 'Brightness in percent',
+      });
+      const changed = () => {
+        if (![from, to, level].every((x) => x.reportValidity())) return;
+        rows[i] = { from: from.value, to: to.value, brightness: Number(level.value) };
+        save();
+      };
+      for (const x of [from, to, level]) x.addEventListener('change', changed);
+      return h(
+        'div',
+        { class: 'sched' },
+        h('span', {}, 'From', from, 'to', to),
+        h('span', {}, 'at', level, '%'),
         h(
-          'div',
-          {},
-          h(
-            'button',
-            {
-              class: 'small',
-              onclick: () => {
-                rows.push({ from: '23:00', to: '06:30', brightness: 5 });
-                save();
-              },
+          'button',
+          {
+            class: 'small',
+            type: 'button',
+            onclick: () => {
+              rows.splice(i, 1);
+              save();
             },
-            'Add a time',
-          ),
+          },
+          'Remove',
         ),
       );
-    draw();
+    });
+    const display = configAt('display');
     return h(
       'div',
-      { class: 'setting' },
-      h('span', { class: 'small muted' }, 'Brightness by time of day'),
-      list,
+      { class: 'sched-editor' },
+      ...lines,
       h(
-        'span',
-        { class: 'small muted hint' },
-        'Local time; a time may cross midnight. At other times the brightness above applies.',
+        'div',
+        {},
+        h(
+          'button',
+          {
+            class: 'small',
+            type: 'button',
+            onclick: () => {
+              rows.push(
+                rows.length
+                  ? { from: '18:00', to: '23:00', brightness: 40 }
+                  : { from: '23:00', to: '06:30', brightness: 5 },
+              );
+              save();
+            },
+          },
+          rows.length ? 'Add a time' : 'Add a night',
+        ),
       ),
+      display?.schedule?.length
+        ? h('div', { class: 'sched-preview' }, ...scheduleBar(display, null))
+        : null,
     );
   };
 
   // android.hiddenPackages: one package per line, saved whole.
-  const packagesSetting = () => {
+  const packagesControl = () => {
     const area = h('textarea', { rows: 3, spellcheck: 'false' });
     area.value = (configAt('android.hiddenPackages') ?? []).join('\n');
     area.addEventListener('change', () => {
@@ -1700,58 +1771,54 @@ async function devicePage(id) {
         .split(/[\s,]+/)
         .map((p) => p.trim())
         .filter(Boolean);
-      saveConfig({ android: { hiddenPackages: list } });
+      saveConfig({ android: { hiddenPackages: list } }, 'android.hiddenPackages');
     });
-    return settingRow(
-      'Hidden apps',
-      area,
-      'Apps to hide on the tablet, by package name (such as com.samsung.android.bixby.agent), one per line.',
-    );
+    return area;
   };
 
   // android.maintenancePin is stored as a hash (05-agent-android.md Decision 6). It is made here,
   // in the browser, in hash-pin's format, so the PIN itself never leaves the page.
-  const pinSetting = () => {
+  const pinControl = () => {
     const set = configAt('android.maintenancePin') != null;
     return h(
       'div',
-      { class: 'setting' },
-      h('span', { class: 'small muted' }, 'Maintenance PIN'),
+      { class: 'row' },
+      h('span', { class: set ? 'ok' : 'muted' }, set ? 'Set' : 'Not set'),
       h(
-        'div',
-        { class: 'row' },
-        h('span', {}, set ? 'Set' : 'Not set'),
+        'button',
+        {
+          class: 'small',
+          type: 'button',
+          onclick: async () => {
+            const pin = prompt('New maintenance PIN (at least 6 digits)');
+            if (pin === null) return;
+            if (!/^\d{6,}$/.test(pin)) return toast('Use at least 6 digits.', true);
+            saveConfig(
+              { android: { maintenancePin: await hashPin(pin) } },
+              'android.maintenancePin',
+              'PIN saved',
+            );
+          },
+        },
+        set ? 'Change' : 'Set',
+      ),
+      set &&
         h(
           'button',
           {
             class: 'small',
-            onclick: async () => {
-              const pin = prompt('New maintenance PIN (at least 6 digits)');
-              if (pin === null) return;
-              if (!/^\d{6,}$/.test(pin)) return toast('Use at least 6 digits.', true);
-              saveConfig({ android: { maintenancePin: await hashPin(pin) } }, 'PIN saved');
+            type: 'button',
+            onclick: () => {
+              if (confirm('Remove the PIN? Nobody can leave kiosk mode at the tablet then.'))
+                saveConfig(
+                  { android: { maintenancePin: null } },
+                  'android.maintenancePin',
+                  'PIN removed',
+                );
             },
           },
-          set ? 'Change' : 'Set',
+          'Remove',
         ),
-        set &&
-          h(
-            'button',
-            {
-              class: 'small',
-              onclick: () => {
-                if (confirm('Remove the PIN? Nobody can leave kiosk mode at the tablet then.'))
-                  saveConfig({ android: { maintenancePin: null } }, 'PIN removed');
-              },
-            },
-            'Remove',
-          ),
-      ),
-      h(
-        'span',
-        { class: 'small muted hint' },
-        'With a PIN, someone at the tablet can leave kiosk mode for 5 minutes: tap the top-left corner 7 times, then enter it.',
-      ),
     );
   };
 
@@ -1774,19 +1841,54 @@ async function devicePage(id) {
   const intervals = [10, 30, 60, 300, 900, 1800, 3600].map((s) => [s, fmtDuration(s)]);
   const timeouts = [0, 30, 60, 120, 300, 600, 900, 1800, 3600].map((s) => [
     s,
-    s === 0 ? 'Never' : fmtDuration(s),
+    s === 0 ? 'Never' : `After ${fmtDuration(s)}`,
+  ]);
+  const chargeLimits = [100, 90, 85, 80, 75, 70, 60, 50].map((p) => [
+    p,
+    p === 100 ? 'Charge to 100%' : `Stop at ${p}%`,
   ]);
   const rotationSection = d.platform === 'android' ? 'android' : 'linux';
   const rotations = d.platform === 'android' ? [['auto', 'Automatic'], ...ROTATIONS] : ROTATIONS;
 
+  // Whether the panel has what is saved here, in one line above the sections.
+  const applyState = h('div', { class: 'apply-state' });
+  function renderApplyState() {
+    const { configVersion: want, appliedVersion: has } = versions;
+    let tone;
+    let text;
+    if (configErrors) {
+      tone = 'error';
+      text = `${d.name} refused settings v${has}. The fields it refused are marked below; it keeps the last settings it accepted.`;
+    } else if (!d.online) {
+      tone = 'warn';
+      text =
+        want === has
+          ? `${d.name} is offline. It has the settings shown here.`
+          : `Saved here. ${d.name} is offline and gets them when it’s back.`;
+    } else if (want !== has) {
+      tone = 'pending';
+      text = `Saved. Waiting for ${d.name} to apply them…`;
+    } else {
+      tone = 'ok';
+      text = `${d.name} is using these settings. Changes save as you make them and reach it within seconds.`;
+    }
+    applyState.className = `apply-state ${tone}`;
+    applyState.textContent = text;
+  }
+
+  // The list of sections, to jump to one; on a phone it is a row above them.
+  const sectionNav = h('nav', { class: 'set-nav', 'aria-label': 'Settings sections' });
+  const sectionsBox = h('div', { class: 'set-sections' });
+
   // Advanced: rarely changed fields and the whole config as JSON.
   const configArea = h('textarea', { rows: 18, spellcheck: 'false' });
   const configMsg = h('p', { class: 'small muted' });
+  const advancedRows = h('div', {});
   const advanced = h(
     'details',
-    { class: 'card advanced' },
-    h('summary', {}, 'Advanced'),
-    h('div', { class: 'settings-grid', 'data-advanced': '' }),
+    { class: 'card set-section advanced', id: 'settings-advanced', 'data-heading': 'Advanced' },
+    h('summary', {}, h('h2', {}, 'Advanced')),
+    advancedRows,
     h(
       'div',
       { class: 'stack json' },
@@ -1822,163 +1924,296 @@ async function devicePage(id) {
       configMsg,
     ),
   );
-  const advancedGrid = advanced.querySelector('[data-advanced]');
+
+  const removeCard = h(
+    'section',
+    { class: 'card set-section danger-zone', id: 'settings-remove', 'data-heading': 'Remove' },
+    h(
+      'div',
+      { class: 'set-row' },
+      h(
+        'div',
+        { class: 'set-label' },
+        h('h2', {}, 'Remove panel'),
+        h(
+          'div',
+          { class: 'small muted' },
+          'Disconnects it and forgets it here. The tablet itself isn’t wiped; to use it again, add it again.',
+        ),
+      ),
+      h(
+        'div',
+        { class: 'set-control' },
+        h(
+          'button',
+          {
+            class: 'danger',
+            onclick: action(async () => {
+              if (
+                !confirm(
+                  `Remove ${d.name}? It is disconnected and forgotten here. To use it again, add it again.`,
+                )
+              )
+                return;
+              await api(`/devices/${enc}`, { method: 'DELETE' });
+              navigate('/');
+            }),
+          },
+          'Remove panel…',
+        ),
+      ),
+    ),
+  );
 
   function renderSettings(redraw = false) {
+    renderApplyState();
     // A refresh from elsewhere waits while someone is using the settings.
-    const busy =
-      settingsBody.contains(document.activeElement) ||
-      advancedGrid.contains(document.activeElement);
+    const busy = sectionsBox.contains(document.activeElement);
     if (!redraw && busy) return;
-    const linuxExec = configAt('linux.execAllowed') === true;
     const watching = configAt('detection.cameraId') != null;
-    // Sections that don't apply are false; replaceChildren would show them as text.
+    const linuxExec = configAt('linux.execAllowed') === true;
     const sections = [
-      zoneList,
       section(
+        'page',
         'Page',
-        textSetting('Start page', 'kiosk.url', {
-          type: 'url',
-          placeholder: 'https://…',
-          hint: 'What the panel shows: a Homey dashboard, Home Assistant or any web page.',
-        }),
-        selectSetting('Zoom', 'kiosk.zoom', zooms, {
-          other: (z) => `${Math.round(z * 100)}%`,
-          hint: 'Makes the page larger or smaller.',
-        }),
-        selectSetting('Retry a page that failed to load', 'kiosk.reloadOnErrorS', retries, {
-          other: (s) => `After ${fmtDuration(s)}`,
-        }),
+        null,
+        row(
+          'kiosk.url',
+          'Start page',
+          textControl('kiosk.url', { type: 'url', placeholder: 'https://…' }),
+          'What the panel shows: a Homey dashboard, Home Assistant or any web page.',
+          { wide: true },
+        ),
+        row(
+          'kiosk.zoom',
+          'Zoom',
+          selectControl('kiosk.zoom', zooms, { other: (z) => `${Math.round(z * 100)}%` }),
+          'Makes the page larger or smaller.',
+        ),
+        row(
+          'kiosk.reloadOnErrorS',
+          'Retry a page that failed to load',
+          selectControl('kiosk.reloadOnErrorS', retries, {
+            other: (s) => `After ${fmtDuration(s)}`,
+          }),
+        ),
       ),
       section(
+        'screen',
         'Screen',
-        rangeSetting('Brightness', 'display.brightness'),
-        selectSetting('Rotation', `${rotationSection}.rotation`, rotations, {
-          hint: d.platform === 'android' ? 'Automatic follows how the tablet is held.' : null,
-        }),
-        selectSetting(
-          'Turn the screen off after no touch for',
-          'display.screenTimeoutS',
-          timeouts,
-          {
-            other: fmtDuration,
-          },
+        null,
+        row(
+          `${rotationSection}.rotation`,
+          'Rotation',
+          selectControl(`${rotationSection}.rotation`, rotations),
+          d.platform === 'android' ? 'Automatic follows how the tablet is held.' : null,
         ),
-        selectSetting(
-          'When the screen is off',
+        row(
+          'display.screenTimeoutS',
+          'Turn the screen off',
+          selectControl('display.screenTimeoutS', timeouts, {
+            other: (s) => `After ${fmtDuration(s)}`,
+          }),
+          'After this long without a touch.',
+        ),
+        row(
           'display.offMode',
-          [
+          'When the screen is off',
+          selectControl('display.offMode', [
             ['black', 'Black screen'],
             ['off', 'Backlight off'],
-          ],
-          {
-            hint: 'A black screen always wakes on a touch. Backlight off saves more power, but some tablets don’t wake on a touch then.',
-          },
+          ]),
+          'A black screen always wakes on a touch. Backlight off saves more power, but some tablets don’t wake on a touch then.',
         ),
-        checkSetting('A touch turns the screen on', 'display.wakeOnTouch'),
-        scheduleEditor(),
+        row(
+          'display.wakeOnTouch',
+          'A touch turns the screen on',
+          switchControl('display.wakeOnTouch', 'A touch turns the screen on'),
+        ),
+      ),
+      section(
+        'brightness',
+        'Brightness',
+        null,
+        row(
+          'display.brightness',
+          'Brightness',
+          rangeControl('display.brightness', 'Brightness'),
+          'At times the schedule doesn’t cover.',
+        ),
+        row(
+          'display.schedule',
+          'Brightness by time of day',
+          scheduleEditor(),
+          `In ${configAt('timezone') ?? 'UTC'} time; a time may cross midnight.`,
+          { wide: true },
+        ),
       ),
       has('camera') &&
         section(
-          'Camera and people',
+          'people',
+          'People and camera',
+          null,
+          row(
+            'detection.cameraId',
+            'Person detection',
+            selectControl('detection.cameraId', [
+              [null, 'Off'],
+              ...cameras.map((c) => [c.id, `With the ${c.name}`]),
+            ]),
+            'Homey gets a motion sensor for this panel.',
+          ),
+          row(
+            'detection.wakeScreen',
+            'Turn the screen on when someone comes',
+            switchControl('detection.wakeScreen', 'Turn the screen on when someone comes', {
+              disabled: !watching,
+            }),
+            watching ? null : 'Needs person detection.',
+          ),
           ...cameras.map((c) =>
-            selectSetting(
-              cameras.length > 1 ? `${capitalize(c.name)} rotation` : 'Camera rotation',
+            row(
               `cameras.${c.id}.rotation`,
-              ROTATIONS,
-              {
+              cameras.length > 1 ? `${capitalize(c.name)} rotation` : 'Camera rotation',
+              selectControl(`cameras.${c.id}.rotation`, ROTATIONS, {
                 // A stream keeps the rotation it started with: start the picture again.
                 after: () => {
                   c.img.removeAttribute('src');
                   setTimeout(syncMedia, 500);
                 },
-              },
+              }),
             ),
           ),
-          selectSetting(
-            'Person detection',
-            'detection.cameraId',
-            [[null, 'Off'], ...cameras.map((c) => [c.id, `With the ${c.name}`])],
-            { hint: 'Homey gets a motion sensor for this panel.' },
-          ),
-          checkSetting('Turn the screen on when someone comes', 'detection.wakeScreen', {
-            disabled: !watching,
-          }),
         ),
       section(
+        'time',
         'Time and updates',
-        textSetting('Time zone', 'timezone', {
-          list: 'tz-list',
-          hint: 'For the brightness schedule and the update window.',
-        }),
-        h(
-          'div',
-          { class: 'setting' },
-          h('span', { class: 'small muted' }, 'Install system updates between'),
+        null,
+        row(
+          'timezone',
+          'Time zone',
+          textControl('timezone', { list: 'tz-list' }),
+          'For the brightness schedule and the update window.',
+        ),
+        row(
+          'updates.osWindow',
+          'Install system updates between',
           h(
             'div',
-            { class: 'row' },
-            timeInput('updates.osWindow.from', 'From'),
+            { class: 'time-range' },
+            timeControl('updates.osWindow.from', 'From'),
             'and',
-            timeInput('updates.osWindow.to', 'To'),
+            timeControl('updates.osWindow.to', 'To'),
           ),
-          h('span', { class: 'small muted hint' }, 'The tablet may restart in this window.'),
+          'The tablet may restart in this window.',
         ),
       ),
       d.platform === 'android' &&
         section(
-          'Android',
-          checkSetting('Show the status bar', 'android.statusBar', {
-            hint: 'The bar at the top with the time and notifications.',
-          }),
-          packagesSetting(),
-          pinSetting(),
+          'tablet',
+          'Android tablet',
+          null,
+          row(
+            'android.statusBar',
+            'Show the status bar',
+            switchControl('android.statusBar', 'Show the status bar'),
+            'The bar at the top with the time and notifications.',
+          ),
+          row(
+            'android.maintenancePin',
+            'Maintenance PIN',
+            pinControl(),
+            'With a PIN, someone at the tablet can leave kiosk mode for 5 minutes: tap the top-left corner 7 times, then enter it.',
+          ),
+          row(
+            'android.hiddenPackages',
+            'Hidden apps',
+            packagesControl(),
+            'Apps to hide on the tablet, by package name (such as com.samsung.android.bixby.agent), one per line.',
+            { wide: true },
+          ),
         ),
       d.platform === 'linux' &&
         section(
-          'Linux',
-          numberSetting('Charge limit (%)', 'linux.chargeLimit', {
-            min: 50,
-            max: 100,
-            hint: 'Stops charging at this level, which is kinder to a battery that is always plugged in. Not all tablets support it.',
-          }),
-          checkSetting('Allow remote commands (system.exec)', 'linux.execAllowed', {
-            hint: 'Lets the admin run any command on the tablet through the API.',
-            confirmOn: `Allow remote commands on ${d.name}? The admin can then run any command on it.`,
-          }),
-          checkSetting('Run them as root', 'linux.execAsRoot', {
-            disabled: !linuxExec,
-            confirmOn: `Run remote commands on ${d.name} as root?`,
-          }),
+          'tablet',
+          'Linux tablet',
+          null,
+          row(
+            'linux.chargeLimit',
+            'Battery charging',
+            selectControl('linux.chargeLimit', chargeLimits, { other: (p) => `Stop at ${p}%` }),
+            'Stopping short of full is kinder to a battery that is always plugged in. Not all tablets support it.',
+          ),
         ),
-    ];
-    settingsBody.replaceChildren(...sections.filter(Boolean));
-    advancedGrid.replaceChildren(
-      ...[
+      d.platform === 'linux' &&
         section(
-          'Page',
-          textSetting('User-agent suffix', 'kiosk.userAgentSuffix', {
-            hint: 'Added to the browser’s user agent, so pages can tell a panel apart.',
-          }),
-        ),
-        section(
-          'Status',
-          selectSetting('Send status every', 'telemetryIntervalS', intervals, {
-            other: fmtDuration,
-            hint: 'How often the panel reports its battery, Wi-Fi and the like.',
-          }),
-        ),
-        has('camera') &&
-          section(
-            'Camera',
-            selectSetting('Encode live video on', 'video.encoder', where, {
-              hint: 'Automatic uses the tablet when it can.',
-            }),
-            selectSetting('Run person detection on', 'detection.where', where, {
-              hint: 'Automatic uses the tablet when it can.',
+          'commands',
+          'Remote commands',
+          'Lets the admin run any command on this tablet through the API (system.exec). Leave it off unless you need it.',
+          row(
+            'linux.execAllowed',
+            'Allow remote commands',
+            switchControl('linux.execAllowed', 'Allow remote commands', {
+              confirmOn: `Allow remote commands on ${d.name}? The admin can then run any command on it.`,
             }),
           ),
+          row(
+            'linux.execAsRoot',
+            'Run them as root',
+            switchControl('linux.execAsRoot', 'Run them as root', {
+              disabled: !linuxExec,
+              confirmOn: `Run remote commands on ${d.name} as root?`,
+            }),
+            linuxExec ? null : 'Needs remote commands.',
+          ),
+        ),
+    ].filter(Boolean);
+    sectionsBox.replaceChildren(zoneList, ...sections, advanced, removeCard);
+    advancedRows.replaceChildren(
+      ...[
+        row(
+          'kiosk.userAgentSuffix',
+          'User-agent suffix',
+          textControl('kiosk.userAgentSuffix'),
+          'Added to the browser’s user agent, so pages can tell a panel apart.',
+        ),
+        row(
+          'telemetryIntervalS',
+          'Send status every',
+          selectControl('telemetryIntervalS', intervals, { other: fmtDuration }),
+          'How often the panel reports its battery, Wi-Fi and the like.',
+        ),
+        has('camera') &&
+          row(
+            'video.encoder',
+            'Encode live video on',
+            selectControl('video.encoder', where),
+            'Automatic uses the tablet when it can.',
+          ),
+        has('camera') &&
+          row(
+            'detection.where',
+            'Run person detection on',
+            selectControl('detection.where', where),
+            'Automatic uses the tablet when it can.',
+          ),
       ].filter(Boolean),
+    );
+    sectionNav.replaceChildren(
+      ...[...sectionsBox.querySelectorAll('.set-section')].map((el) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `link ${el.querySelector('.refused') ? 'has-error' : ''}`,
+            onclick: () => {
+              if (el.tagName === 'DETAILS') el.open = true;
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            },
+          },
+          el.dataset.heading,
+        ),
+      ),
     );
   }
 
@@ -1986,93 +2221,244 @@ async function devicePage(id) {
     const c = await api(`/devices/${enc}/config`);
     d.config = c.config;
     configErrors = c.applyErrors ?? null;
+    versions = { configVersion: c.configVersion, appliedVersion: c.appliedVersion };
     renderSettings(redraw);
     if (redraw || document.activeElement !== configArea)
       configArea.value = JSON.stringify(c.config, null, 2);
-    configMsg.className = c.applyErrors ? 'small error' : 'small muted';
-    configMsg.textContent = c.applyErrors
-      ? `The panel refused v${c.appliedVersion}: ${c.applyErrors.map((e) => `${e.path} ${e.message}`).join('; ')}`
-      : `Settings version ${c.configVersion}; the panel has v${c.appliedVersion ?? '—'}.`;
+    configMsg.textContent = `Settings version ${c.configVersion}; the panel has v${c.appliedVersion ?? '—'}.`;
     renderState();
   };
 
-  const removeCard = h(
+  const settingsPane = h(
     'div',
-    { class: 'card stack' },
-    h('h2', {}, 'Remove panel'),
-    h(
-      'p',
-      { class: 'small muted' },
-      'Disconnects it and forgets it here. The tablet itself isn’t wiped; to use it again, add it again.',
-    ),
-    h(
-      'div',
-      {},
-      h(
-        'button',
-        {
-          class: 'danger',
-          onclick: action(async () => {
-            if (
-              !confirm(
-                `Remove ${d.name}? It is disconnected and forgotten here. To use it again, add it again.`,
-              )
-            )
-              return;
-            await api(`/devices/${enc}`, { method: 'DELETE' });
-            navigate('/');
-          }),
-        },
-        'Remove panel',
-      ),
-    ),
+    { class: 'settings-layout' },
+    sectionNav,
+    h('div', { class: 'set-main' }, applyState, sectionsBox),
   );
 
   // ------------------------------------------------------------------ activity
-  const eventsList = h('tbody', { class: 'hide-routine' });
-  const eventsEmpty = h(
-    'p',
-    { class: 'small muted' },
-    'What the panel does appears here while this page is open.',
-  );
-  const showRoutine = h('input', { type: 'checkbox' });
-  showRoutine.addEventListener('change', () =>
-    eventsList.classList.toggle('hide-routine', !showRoutine.checked),
-  );
-  const addEvent = (when, { text, routine }) => {
-    if (!routine) eventsEmpty.hidden = true;
-    eventsList.prepend(
-      h(
-        'tr',
-        { 'data-routine': routine ? '' : null },
-        h('td', { class: 'muted nowrap', title: fmtTime(when) }, fmtWhen(when)),
-        h('td', { class: 'wrap' }, text),
-      ),
-    );
-    while (eventsList.children.length > 100) eventsList.lastChild.remove();
+  // One timeline: what the panel did (its events) and what was done to it (the audit), newest
+  // first and by day. Routine entries (status reports, touches, watching) wait behind a switch.
+  let panelEvents = []; // { ts, text, tone, routine }
+  let changes = []; // audit entries in the same shape, plus who
+  let auditLimit = 50;
+  let auditMore = false;
+  let filter = 'all';
+  let showRoutine = false;
+  const pushEvent = (type, data) => {
+    const { text, routine } = describeEvent(type, data);
+    const ts = data.ts ?? new Date().toISOString();
+    panelEvents = [
+      {
+        ts,
+        text,
+        routine: !!routine,
+        tone: type === 'device.state' ? 'muted' : eventTone(type, data),
+      },
+      ...panelEvents,
+    ].slice(0, 300);
   };
   // What happened before the page opened, as far as the controller remembers.
-  for (const e of [...recentEvents].reverse()) addEvent(e.ts, describeEvent(e.type, e));
-  const logsPre = h('pre', { hidden: true });
-  const auditBody = h('tbody');
-  const loadAudit = async () => {
-    const { entries } = await api(`/audit?deviceId=${enc}&limit=50`);
-    auditBody.replaceChildren(
-      ...rowsOr(
-        entries.map((e) =>
-          h(
-            'tr',
-            {},
-            h('td', { class: 'muted nowrap' }, fmtShort(e.ts)),
-            h('td', { class: 'nowrap' }, actorLabel(e.actor)),
-            h('td', { class: 'wrap' }, describeAudit(e)),
-          ),
-        ),
-        3,
-        'Nothing yet.',
-      ),
-    );
+  for (const e of [...recentEvents].reverse()) pushEvent(e.type, e);
+
+  const FILTERS = [
+    ['all', 'All'],
+    ['changes', 'Changes'],
+    ['panel', 'Panel'],
+    ['problems', 'Problems'],
+  ];
+  const filterBtns = FILTERS.map(([key, text]) =>
+    h(
+      'button',
+      {
+        class: 'seg',
+        type: 'button',
+        onclick: () => {
+          filter = key;
+          renderTimeline();
+        },
+      },
+      text,
+    ),
+  );
+  const routineSwitch = h(
+    'button',
+    {
+      class: 'switch',
+      role: 'switch',
+      type: 'button',
+      'aria-checked': 'false',
+      'aria-labelledby': 'routine-label',
+      onclick: () => {
+        showRoutine = !showRoutine;
+        renderTimeline();
+      },
+    },
+    h('span'),
+  );
+  const timeline = h('div', { class: 'timeline' });
+  const olderBtn = h(
+    'button',
+    {
+      class: 'small',
+      type: 'button',
+      onclick: action(async () => {
+        auditLimit = Math.min(1000, auditLimit * 4);
+        await loadAudit();
+      }),
+    },
+    'Show older changes',
+  );
+  const dayName = (iso) => {
+    const day = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (day.toDateString() === today.toDateString()) return 'Today';
+    if (day.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return day.toLocaleDateString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: day.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    });
   };
+  function renderTimeline() {
+    for (const [i, b] of filterBtns.entries())
+      b.setAttribute('aria-pressed', String(FILTERS[i][0] === filter));
+    routineSwitch.setAttribute('aria-checked', String(showRoutine));
+    const pool =
+      filter === 'changes'
+        ? changes
+        : filter === 'panel'
+          ? panelEvents
+          : [...panelEvents, ...changes];
+    const shown = pool
+      .filter((e) => showRoutine || !e.routine)
+      .filter((e) => filter !== 'problems' || e.tone === 'error' || e.tone === 'warn')
+      .sort((a, b) => b.ts.localeCompare(a.ts));
+    const days = [];
+    for (const e of shown) {
+      const name = dayName(e.ts);
+      if (days.at(-1)?.name !== name) days.push({ name, entries: [] });
+      days.at(-1).entries.push(e);
+    }
+    timeline.replaceChildren(
+      ...(days.length
+        ? days.map((day) =>
+            h(
+              'section',
+              { class: 'day' },
+              h('h3', {}, day.name),
+              h(
+                'ol',
+                {},
+                ...day.entries.map((e) =>
+                  h(
+                    'li',
+                    {},
+                    h(
+                      'time',
+                      { class: 'muted', datetime: e.ts, title: fmtTime(e.ts) },
+                      new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    ),
+                    h('span', { class: `mark ${e.tone}` }),
+                    h('span', { class: 'what' }, e.text),
+                    h('span', { class: 'who small muted' }, e.who ?? ''),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : [
+            h(
+              'p',
+              { class: 'muted empty' },
+              filter === 'problems' ? 'No problems.' : 'Nothing yet.',
+            ),
+          ]),
+    );
+    olderBtn.hidden = !auditMore || filter === 'panel' || filter === 'problems';
+  }
+  const loadAudit = async () => {
+    const { entries } = await api(`/audit?deviceId=${enc}&limit=${auditLimit}`);
+    auditMore = entries.length >= auditLimit && auditLimit < 1000;
+    changes = entries.map((e) => ({
+      ts: e.ts,
+      text: describeAudit(e),
+      who: actorLabel(e.actor),
+      routine: LOOKING.has(e.action),
+      tone: e.result && typeof e.result === 'object' && e.result.ok === false ? 'error' : 'accent',
+    }));
+    renderTimeline();
+  };
+
+  // The panel's own log, fetched on request; warnings and errors stand out.
+  let logLines = [];
+  const logView = h('pre', { class: 'log', hidden: true });
+  const logCount = h('select', { 'aria-label': 'Lines' });
+  for (const n of [200, 500, 1000]) logCount.append(h('option', { value: n }, `Last ${n} lines`));
+  const logLevel = (line) =>
+    /\b(error|err|fatal|panic)\b/i.test(line)
+      ? 'error'
+      : /\bwarn(ing)?\b/i.test(line)
+        ? 'warn'
+        : '';
+  const logTools = h(
+    'div',
+    { class: 'row', hidden: true },
+    h(
+      'button',
+      {
+        class: 'small',
+        type: 'button',
+        onclick: action(() => navigator.clipboard.writeText(logLines.join('\n')), 'Copied'),
+      },
+      'Copy',
+    ),
+    h(
+      'button',
+      {
+        class: 'small',
+        type: 'button',
+        onclick: () => {
+          const a = h('a', {
+            href: URL.createObjectURL(new Blob([logLines.join('\n')], { type: 'text/plain' })),
+            download: `${d.name.replace(/[^\w.-]+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(':', '')}.log`,
+          });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        },
+      },
+      'Download',
+    ),
+  );
+  const fetchLog = action(async () => {
+    const r = await cmd('logs.tail', { lines: Number(logCount.value) });
+    logLines = r.lines;
+    logView.replaceChildren(
+      ...logLines.map((line) => h('span', { class: logLevel(line) }, `${line}\n`)),
+    );
+    logView.hidden = false;
+    logTools.hidden = false;
+    logView.scrollTop = logView.scrollHeight;
+  });
+  const logCard = h(
+    'section',
+    { class: 'card stack' },
+    h(
+      'div',
+      { class: 'card-head' },
+      h('h2', {}, 'Panel log'),
+      h('div', { class: 'row' }, logCount, h('button', { onclick: fetchLog }, 'Fetch')),
+    ),
+    h(
+      'p',
+      { class: 'small muted' },
+      'The Panelkeeper app’s own log on the tablet, for when something doesn’t work as it should.',
+    ),
+    logView,
+    logTools,
+  );
 
   panes.overview = h(
     'div',
@@ -2087,7 +2473,7 @@ async function devicePage(id) {
           'div',
           { class: 'picture-bar' },
           sourceSwitch,
-          h('div', { class: 'row' }, liveLabel, largeBtn),
+          h('div', { class: 'row' }, touchBtns[0], liveLabel, largeBtn),
         ),
         screenBox,
         showing,
@@ -2108,56 +2494,28 @@ async function devicePage(id) {
     ),
     h('div', { class: 'overview-side' }, screenCard, healthCard),
   );
-  panes.settings = h(
-    'div',
-    { class: 'stack' },
-    h(
-      'p',
-      { class: 'small muted' },
-      'Changes are saved as you make them and reach the panel within seconds.',
-    ),
-    settingsBody,
-    advanced,
-    removeCard,
-  );
+  panes.settings = settingsPane;
   panes.activity = h(
     'div',
     { class: 'stack' },
     h(
-      'div',
-      { class: 'card stack' },
+      'section',
+      { class: 'card' },
       h(
         'div',
-        { class: 'row' },
-        h('h2', { class: 'grow', style: 'margin:0' }, 'Events'),
-        h('label', { class: 'check small' }, showRoutine, ' Show status reports'),
-      ),
-      eventsEmpty,
-      h('div', { class: 'table-wrap' }, h('table', { class: 'events' }, eventsList)),
-    ),
-    h('div', { class: 'card' }, h('h2', {}, 'History'), table(['When', 'Who', 'What'], auditBody)),
-    h(
-      'div',
-      { class: 'card stack' },
-      h(
-        'div',
-        { class: 'row' },
-        h('h2', { class: 'grow', style: 'margin:0' }, 'Panel log'),
+        { class: 'activity-bar' },
+        h('div', { class: 'segmented', role: 'group', 'aria-label': 'Show' }, ...filterBtns),
         h(
-          'button',
-          {
-            onclick: action(async () => {
-              const r = await cmd('logs.tail', { lines: 200 });
-              logsPre.textContent = r.lines.join('\n');
-              logsPre.hidden = false;
-              logsPre.scrollTop = logsPre.scrollHeight;
-            }),
-          },
-          'Fetch last 200 lines',
+          'div',
+          { class: 'row' },
+          h('span', { id: 'routine-label', class: 'small muted' }, 'Routine entries'),
+          routineSwitch,
         ),
       ),
-      logsPre,
+      timeline,
+      h('div', { class: 'timeline-foot' }, olderBtn),
     ),
+    logCard,
   );
 
   main.replaceChildren(
@@ -2191,7 +2549,8 @@ async function devicePage(id) {
   const off = onEvent((type, data) => {
     if (type === 'resync') return refresh();
     if (data.deviceId !== id) return;
-    addEvent(data.ts ?? new Date().toISOString(), describeEvent(type, data));
+    pushEvent(type, data);
+    if (tab === 'activity') renderTimeline();
     if (type !== 'device.state') {
       recentEvents = [{ type, ...data }, ...recentEvents].slice(0, 30);
       renderRecent();
