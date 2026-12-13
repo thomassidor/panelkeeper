@@ -61,8 +61,8 @@ For each tablet:
 4. In the controller: **Panels → Add a panel**, type **Android tablet**, with the Wi-Fi name and
    password.
 5. Tap the tablet's first (welcome) screen six times, and scan the code.
-6. In the controller, open the tablet and start maintenance, which lets you leave the kiosk for a
-   few minutes. On a Samsung tablet, turn on **Protect battery** in Settings: the app can't.
+6. In the controller, open the panel and press **Maintenance mode** on its Live tab, which lets you
+   leave the kiosk for a few minutes. On a Samsung tablet, turn on **Protect battery** in Settings: the app can't.
 
 Unlike the debug app, this one blocks USB debugging and factory reset from Settings. To get rid of
 it, factory reset from the recovery menu.
