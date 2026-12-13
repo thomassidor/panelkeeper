@@ -50,6 +50,7 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 | 4003 | Auth failed / device revoked | Stop reconnecting, show "Device not registered" screen, retry every 15 min |
 | 4009 | Replaced by a newer connection for the same device | Do not reconnect from this connection |
 | 4010 | Protocol version unsupported | Don't reconnect; show "Update required"; retry hourly |
+| 1013 | Try again later: the controller is busy checking other devices (`03-controller.md` Decision 30) | Reconnect with backoff, like any other code |
 
 ## 2. Message envelope
 

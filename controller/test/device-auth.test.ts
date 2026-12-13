@@ -46,10 +46,13 @@ describe('device authentication', () => {
   });
 
   it('runs only a bounded number of argon2 checks for a flood of wrong secrets', async () => {
-    const results = await Promise.all(
+    const results = await Promise.allSettled(
       Array.from({ length: 100 }, (_, i) => hub.authenticate(bearer(`junk-${i}`))),
     );
-    expect(results.every((r) => r === null)).toBe(true);
+    const busy = results.filter((r) => r.status === 'rejected');
+    expect(busy.length).toBeGreaterThan(0);
+    for (const r of busy) expect(r.reason).toMatchObject({ status: 503, code: 'busy' });
+    expect(results.every((r) => r.status === 'rejected' || r.value === null)).toBe(true);
     expect(vi.mocked(crypto.verifySecret).mock.calls.length).toBeLessThanOrEqual(40);
   });
 });

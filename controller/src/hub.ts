@@ -34,6 +34,8 @@ const KNOWN_SECRET_TTL_MS = 60 * 60_000;
 /** Argon2 checks of device secrets that may run at once, and wait for a turn, before more are refused. */
 const SECRET_CHECKS_RUNNING = 4;
 const SECRET_CHECKS_WAITING = 32;
+/** The standard WebSocket close code for "try again later": agents reconnect with backoff. */
+const TRY_AGAIN_LATER = 1013;
 
 export interface Logger {
   info(obj: object | string, msg?: string): void;
@@ -120,18 +122,23 @@ export class AgentHub extends EventEmitter {
     // Verify before upgrading so no message can arrive before the handlers are attached.
     void this.authenticate(req.headers.authorization)
       .catch((err: unknown) => {
+        if (err instanceof HttpError && err.code === 'busy') return 'busy' as const;
         this.log.warn({ err: String(err) }, 'agent auth error');
         return null;
       })
       .then((device) => {
         this.wss.handleUpgrade(req, socket, head, (ws) => {
-          if (device) this.accept(ws, device.id);
+          if (device === 'busy') ws.close(TRY_AGAIN_LATER, 'busy');
+          else if (device) this.accept(ws, device.id);
           else ws.close(CloseCode.AuthFailed, 'auth failed');
         });
       });
   }
 
-  /** The device a `Bearer <deviceId>:<secret>` header belongs to. */
+  /**
+   * The device a `Bearer <deviceId>:<secret>` header belongs to. Throws a 503 `busy` HttpError
+   * when too many secrets are waiting to be checked, so the device tries again soon.
+   */
   async authenticate(authorization: string | undefined): Promise<DeviceRow | null> {
     const m = /^Bearer ([^:\s]+):(\S+)$/.exec(authorization ?? '');
     if (!m) return null;
@@ -153,10 +160,11 @@ export class AgentHub extends EventEmitter {
     return device;
   }
 
-  /** `verifySecret`, a few at a time; false at once when too many are waiting. */
+  /** `verifySecret`, a few at a time; throws `busy` at once when too many are waiting. */
   private async checkSecret(secret: string, phc: string): Promise<boolean> {
     if (this.secretChecks >= SECRET_CHECKS_RUNNING) {
-      if (this.secretCheckQueue.length >= SECRET_CHECKS_WAITING) return false;
+      if (this.secretCheckQueue.length >= SECRET_CHECKS_WAITING)
+        throw new HttpError(503, 'busy', 'too many devices are signing in; try again soon');
       await new Promise<void>((r) => this.secretCheckQueue.push(r));
     } else {
       this.secretChecks++;
