@@ -54,6 +54,21 @@ describe('admin UI files (docs/design.md)', () => {
     expect(html).toContain('<img src="/ui/mark.svg" alt="">Panelkeeper');
   });
 
+  // A plain 1fr track and a fieldset both grow to their widest content (a long select option, a
+  // token), which pushed whole pages past a phone's screen.
+  it('keeps the layout able to shrink to a phone screen', () => {
+    const css = readFileSync(new URL('app.css', STATIC), 'utf8');
+    const tracks = [...css.matchAll(/grid-template-columns:([^;]+);/g)].map((m) => m[1]!.trim());
+    // A bare 1fr is minmax(auto, 1fr); inside minmax() the minimum is spelled out.
+    for (const track of tracks)
+      expect(track.replace(/minmax\([^)]*\)/g, ''), track).not.toMatch(/\b1fr\b/);
+    const fieldsets = [...css.matchAll(/(^|\n)([^{}\n]*fieldset[^{}]*)\{([^}]*)\}/g)].filter((m) =>
+      /display:/.test(m[3]!),
+    );
+    expect(fieldsets.length).toBeGreaterThan(0);
+    for (const m of fieldsets) expect(m[3], m[2]).toContain('min-inline-size: 0');
+  });
+
   it('shows the welcome page in the panels’ night colours', async () => {
     const html = await (await fetch(`${env.url}/welcome`)).text();
     expect(html).toContain('<body class="plain night">');

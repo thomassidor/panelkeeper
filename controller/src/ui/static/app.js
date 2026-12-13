@@ -41,7 +41,11 @@ async function api(path, { method = 'GET', body, file } = {}) {
 }
 
 function toast(text, isError = false) {
-  const t = h('div', { class: `toast ${isError ? 'error' : ''}` }, text);
+  const t = h(
+    'div',
+    { class: `toast ${isError ? 'error' : ''}`, role: isError ? 'alert' : 'status' },
+    text,
+  );
   document.body.append(t);
   setTimeout(() => t.remove(), isError ? 6000 : 2500);
 }
@@ -63,6 +67,9 @@ function action(fn, okText) {
 }
 
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
+/** Date and time without seconds, for table columns. */
+const fmtShort = (iso) =>
+  iso ? new Date(iso).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—';
 const ago = (iso) => {
   if (!iso) return 'never';
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
@@ -72,6 +79,19 @@ const ago = (iso) => {
   return `${Math.round(s / 86400)} d ago`;
 };
 const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
+const platformName = (p) => (p === 'android' ? 'Android' : p === 'linux' ? 'Linux' : p);
+
+/** A table with headings that scrolls inside its card on a narrow screen. */
+function table(headings, body) {
+  return h(
+    'div',
+    { class: 'table-wrap' },
+    h('table', {}, h('thead', {}, h('tr', {}, ...headings.map((t) => h('th', {}, t)))), body),
+  );
+}
+/** The rows of a table body, or one row saying it is empty. */
+const rowsOr = (rows, columns, text) =>
+  rows.length ? rows : [h('tr', {}, h('td', { colspan: String(columns), class: 'empty' }, text))];
 
 /** A battery meter: the level as a bar, warn below 25 %, danger below 15 %, and ⚡ while charging. */
 function battery(b) {
@@ -178,7 +198,7 @@ async function devicesPage() {
               title: d.online ? 'Online' : 'Offline',
             }),
             h('strong', {}, d.name),
-            h('span', { class: 'chip' }, d.platform === 'android' ? 'Android' : 'Linux'),
+            h('span', { class: 'chip' }, platformName(d.platform)),
           ),
           h(
             'div',
@@ -220,6 +240,10 @@ async function devicesPage() {
 }
 
 // --------------------------------------------------------------------------- device detail
+
+/** A labelled line in the Controls card: the label in one column, the control in the next. */
+const control = (label, el) =>
+  h('div', { class: 'control' }, h('span', { class: 'small muted' }, label), el);
 
 /** A camera's name, numbered if another has the same. Linux calls one "Name: Nam", cut short. */
 function cameraName(cameras, i) {
@@ -337,7 +361,7 @@ async function devicePage(id) {
   const inputHint = h(
     'div',
     { class: 'small muted', hidden: !has('input') },
-    'Click or drag on the screen to touch it. While the screen has focus, typing and pasting go to the tablet.',
+    'Click, tap or drag on the screen to touch the panel. While the screen has focus, typing and pasting go to the panel too.',
   );
   if (has('input')) {
     screen.tabIndex = 0;
@@ -435,10 +459,14 @@ async function devicePage(id) {
   }
 
   // Controls
-  const urlInput = h('input', { class: 'grow', type: 'url', placeholder: 'https://…' });
+  const urlInput = h('input', {
+    type: 'url',
+    placeholder: 'https://…',
+    'aria-label': 'Page address',
+  });
   const persistUrl = h('input', { type: 'checkbox', checked: true });
-  const brightness = h('input', { type: 'range', min: 0, max: 100, class: 'grow' });
-  const brightnessLabel = h('span', { class: 'small' });
+  const brightness = h('input', { type: 'range', min: 0, max: 100, 'aria-label': 'Brightness' });
+  const brightnessLabel = h('span', { class: 'small', style: 'min-width: 2.5rem' });
   brightness.addEventListener(
     'input',
     () => (brightnessLabel.textContent = `${brightness.value}%`),
@@ -504,7 +532,7 @@ async function devicePage(id) {
       }, 'Camera rotation saved and pushed'),
     );
     const label = `${c.name[0].toUpperCase()}${c.name.slice(1)} rotation`;
-    return h('div', { class: 'row' }, h('span', { class: 'small muted' }, label), select);
+    return control(label, select);
   });
   const controls = h(
     'div',
@@ -512,9 +540,9 @@ async function devicePage(id) {
     h('h2', {}, 'Controls'),
     h(
       'div',
-      { class: 'row' },
+      { class: 'url-row' },
       urlInput,
-      h('label', { class: 'small row' }, persistUrl, 'make default'),
+      h('label', { class: 'small' }, persistUrl, 'Make default'),
       h(
         'button',
         {
@@ -527,14 +555,11 @@ async function devicePage(id) {
         'Load',
       ),
     ),
-    h(
-      'div',
-      { class: 'row' },
-      h('span', { class: 'small muted' }, 'Brightness'),
-      brightness,
-      brightnessLabel,
+    control(
+      'Brightness',
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, brightness), brightnessLabel),
     ),
-    h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Rotation'), rotation),
+    control('Rotation', rotation),
     ...cameraRotations,
     h(
       'div',
@@ -581,7 +606,7 @@ async function devicePage(id) {
   function renderState() {
     const s = d.state ?? {};
     dot.className = `dot ${d.online ? 'on' : ''}`;
-    statusLine.textContent = `${d.online ? 'Online' : `Offline · last seen ${ago(d.lastSeenAt)}`} · ${d.platform} · ${d.model ?? 'unknown model'} · agent ${d.agentVersion ?? '?'} · ${d.id}`;
+    statusLine.textContent = `${d.online ? 'Online' : `Offline · last seen ${ago(d.lastSeenAt)}`} · ${platformName(d.platform)} · ${d.model ?? 'unknown model'} · agent ${d.agentVersion ?? '?'} · ${d.id}`;
     if (document.activeElement !== brightness && s.screen?.brightness != null) {
       brightness.value = s.screen.brightness;
       brightnessLabel.textContent = `${s.screen.brightness}%`;
@@ -703,9 +728,20 @@ async function devicePage(id) {
     const draw = () =>
       list.replaceChildren(
         ...rows.map((e, i) => {
-          const from = h('input', { type: 'time', value: e.from, required: true });
-          const to = h('input', { type: 'time', value: e.to, required: true });
-          const level = h('input', { type: 'number', min: 0, max: 100, value: e.brightness });
+          const from = h('input', {
+            type: 'time',
+            value: e.from,
+            required: true,
+            'aria-label': 'From',
+          });
+          const to = h('input', { type: 'time', value: e.to, required: true, 'aria-label': 'To' });
+          const level = h('input', {
+            type: 'number',
+            min: 0,
+            max: 100,
+            value: e.brightness,
+            'aria-label': 'Brightness in percent',
+          });
           const changed = () => {
             if (![from, to, level].every((x) => x.reportValidity())) return;
             rows[i] = { from: from.value, to: to.value, brightness: Number(level.value) };
@@ -723,7 +759,12 @@ async function devicePage(id) {
             },
             'Remove',
           );
-          return h('div', { class: 'row' }, from, 'to', to, level, '%', remove);
+          return h(
+            'div',
+            { class: 'sched' },
+            h('span', {}, from, 'to', to),
+            h('span', {}, level, '%', remove),
+          );
         }),
         h(
           'button',
@@ -886,11 +927,11 @@ async function devicePage(id) {
             hint: 'Percent, if the hardware supports it.',
           }),
           checkSetting('Allow remote commands (system.exec)', 'linux.execAllowed', {
-            confirmOn: 'Allow anyone with admin or API access to run commands on this tablet?',
+            confirmOn: `Allow remote commands on ${d.name}? The admin can then run any command on it.`,
           }),
           checkSetting('Run them as root', 'linux.execAsRoot', {
             disabled: !linuxExec,
-            confirmOn: 'Run remote commands as root on this tablet?',
+            confirmOn: `Run remote commands on ${d.name} as root?`,
           }),
         ),
     ];
@@ -948,7 +989,13 @@ async function devicePage(id) {
 
   // Events, logs, audit
   const eventsList = h('tbody');
+  const eventsEmpty = h(
+    'p',
+    { class: 'small muted' },
+    'Events from the panel appear here while this page is open.',
+  );
   const addEvent = (when, what) => {
+    eventsEmpty.hidden = true;
     eventsList.prepend(
       h(
         'tr',
@@ -964,23 +1011,27 @@ async function devicePage(id) {
   const loadAudit = async () => {
     const { entries } = await api(`/audit?deviceId=${enc}&limit=30`);
     auditBody.replaceChildren(
-      ...entries.map((e) =>
-        h(
-          'tr',
-          {},
-          h('td', { class: 'muted' }, fmtTime(e.ts)),
-          h('td', {}, e.actor),
-          h('td', {}, e.action),
+      ...rowsOr(
+        entries.map((e) =>
           h(
-            'td',
-            { class: 'small' },
-            e.result && typeof e.result === 'object' && 'ok' in e.result
-              ? e.result.ok
-                ? 'ok'
-                : (e.result.error?.code ?? 'failed')
-              : '',
+            'tr',
+            {},
+            h('td', { class: 'muted nowrap' }, fmtShort(e.ts)),
+            h('td', {}, e.actor),
+            h('td', { class: 'nowrap' }, e.action),
+            h(
+              'td',
+              { class: 'small' },
+              e.result && typeof e.result === 'object' && 'ok' in e.result
+                ? e.result.ok
+                  ? 'ok'
+                  : (e.result.error?.code ?? 'failed')
+                : '',
+            ),
           ),
         ),
+        4,
+        'Nothing yet.',
       ),
     );
   };
@@ -1016,7 +1067,13 @@ async function devicePage(id) {
         'div',
         { class: 'stack' },
         h('div', { class: 'card' }, h('h2', {}, 'State'), stateBox),
-        h('div', { class: 'card' }, h('h2', {}, 'Recent events'), h('table', {}, eventsList)),
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', {}, 'Recent events'),
+          eventsEmpty,
+          h('div', { class: 'table-wrap' }, h('table', {}, eventsList)),
+        ),
         h(
           'div',
           { class: 'card stack' },
@@ -1039,7 +1096,12 @@ async function devicePage(id) {
           ),
           logsPre,
         ),
-        h('div', { class: 'card' }, h('h2', {}, 'Audit'), h('table', {}, auditBody)),
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', {}, 'Audit'),
+          table(['When', 'Who', 'What', 'Result'], auditBody),
+        ),
         h(
           'div',
           { class: 'card stack' },
@@ -1165,7 +1227,7 @@ async function enrollPage() {
   });
   const wifi = h(
     'fieldset',
-    { class: 'stack', style: 'border:1px solid var(--line);border-radius:6px' },
+    { class: 'wifi' },
     h(
       'legend',
       { class: 'small muted' },
@@ -1182,43 +1244,49 @@ async function enrollPage() {
   const loadTokens = async () => {
     const { tokens: list } = await api('/enrollment-tokens');
     tokens.replaceChildren(
-      ...list.slice(0, 20).map((t) =>
-        h(
-          'tr',
-          {},
-          h('td', {}, t.label),
-          h('td', {}, t.platform),
-          h('td', {}, `${t.useCount}/${t.maxUses}`),
+      ...rowsOr(
+        list.slice(0, 20).map((t) =>
           h(
-            'td',
-            { class: t.active ? 'ok' : 'muted' },
-            t.active
-              ? `active until ${fmtTime(t.expiresAt)}`
-              : t.useCount >= t.maxUses
-                ? 'used'
-                : 'expired',
-          ),
-          h(
-            'td',
+            'tr',
             {},
+            h('td', {}, t.label),
+            h('td', {}, platformName(t.platform)),
+            h('td', {}, `${t.useCount}/${t.maxUses}`),
             h(
-              'button',
-              {
-                class: 'danger small',
-                onclick: action(async () => {
-                  const what = t.active
-                    ? 'Anything not yet enrolled with it can no longer enroll.'
-                    : 'It is no longer usable anyway.';
-                  if (!confirm(`Delete the enrollment token “${t.label}”? ${what}`)) return;
-                  await api(`/enrollment-tokens/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
-                  if (t.id === shownTokenId) result.replaceChildren();
-                  await loadTokens();
-                }),
-              },
-              'Delete',
+              'td',
+              { class: t.active ? 'ok' : 'muted' },
+              t.active
+                ? `active until ${fmtShort(t.expiresAt)}`
+                : t.useCount >= t.maxUses
+                  ? 'used'
+                  : 'expired',
+            ),
+            h(
+              'td',
+              {},
+              h(
+                'button',
+                {
+                  class: 'danger small',
+                  onclick: action(async () => {
+                    const what = t.active
+                      ? 'Anything not yet enrolled with it can no longer enroll.'
+                      : 'It is no longer usable anyway.';
+                    if (!confirm(`Delete the enrollment token “${t.label}”? ${what}`)) return;
+                    await api(`/enrollment-tokens/${encodeURIComponent(t.id)}`, {
+                      method: 'DELETE',
+                    });
+                    if (t.id === shownTokenId) result.replaceChildren();
+                    await loadTokens();
+                  }),
+                },
+                'Delete',
+              ),
             ),
           ),
         ),
+        5,
+        'None yet.',
       ),
     );
   };
@@ -1326,24 +1394,7 @@ async function enrollPage() {
         'div',
         { class: 'card' },
         h('h2', {}, 'Recent enrollment tokens'),
-        h(
-          'table',
-          {},
-          h(
-            'thead',
-            {},
-            h(
-              'tr',
-              {},
-              h('th', {}, 'Name'),
-              h('th', {}, 'Type'),
-              h('th', {}, 'Used'),
-              h('th', {}, 'Status'),
-              h('th', {}),
-            ),
-          ),
-          tokens,
-        ),
+        table(['Name', 'Type', 'Used', 'Status', ''], tokens),
       ),
     ),
   );
@@ -1369,9 +1420,9 @@ async function updatesPage() {
         'tr',
         {},
         h('td', { class: 'wrap' }, a.version),
-        h('td', {}, a.platform),
+        h('td', {}, platformName(a.platform)),
         h('td', { class: 'nowrap' }, `${Math.round(a.size / 1e6)} MB`),
-        h('td', {}, fmtTime(a.uploadedAt)),
+        h('td', { class: 'nowrap' }, fmtShort(a.uploadedAt)),
         h(
           'td',
           { class: 'nowrap' },
@@ -1394,16 +1445,12 @@ async function updatesPage() {
         ),
       ),
     );
-    updates.replaceChildren(
-      ...(rows.length
-        ? rows
-        : [h('tr', {}, h('td', { colspan: '5', class: 'muted' }, 'No updates uploaded yet.'))]),
-    );
+    updates.replaceChildren(...rowsOr(rows, 5, 'No updates uploaded yet.'));
   };
 
   const statusCell = (d) => {
     const text = {
-      pending: 'Waiting for the tablet to come online',
+      pending: 'Waiting for the panel to come online',
       sent: 'Installing…',
       done: 'Installed',
       failed: `Failed: ${d.error ?? 'unknown reason'}`,
@@ -1423,7 +1470,7 @@ async function updatesPage() {
         h('td', {}, devices.find((x) => x.id === d.deviceId)?.name ?? d.deviceId),
         h('td', { class: 'wrap' }, d.version),
         statusCell(d),
-        h('td', {}, fmtTime(d.finishedAt ?? d.createdAt)),
+        h('td', { class: 'nowrap' }, fmtShort(d.finishedAt ?? d.createdAt)),
         h(
           'td',
           {},
@@ -1443,14 +1490,10 @@ async function updatesPage() {
         ),
       ),
     );
-    installs.replaceChildren(
-      ...(rows.length
-        ? rows
-        : [h('tr', {}, h('td', { colspan: '5', class: 'muted' }, 'None yet.'))]),
-    );
+    installs.replaceChildren(...rowsOr(rows, 5, 'None yet.'));
   };
 
-  /** Asks which tablets to install an update on. */
+  /** Asks which panels to install an update on. */
   async function choose(a) {
     await loadInstalls(); // fresh device list
     const boxes = devices
@@ -1481,11 +1524,11 @@ async function updatesPage() {
                 ),
               ),
             )
-          : [h('p', { class: 'muted' }, `There are no ${a.platform} tablets yet.`)]),
+          : [h('p', { class: 'muted' }, `There are no ${platformName(a.platform)} panels yet.`)]),
         h(
           'p',
           { class: 'small muted' },
-          'The screen goes blank for a few seconds. A tablet that can’t connect with the new version within 60 seconds goes back to the old one by itself. Tablets that are offline update when they come back.',
+          'The screen goes blank for a few seconds. A panel that can’t connect with the new version within 60 seconds goes back to the old one by itself. Panels that are offline update when they come back.',
         ),
         h(
           'div',
@@ -1497,7 +1540,7 @@ async function updatesPage() {
               disabled: boxes.length === 0,
               onclick: action(async () => {
                 const deviceIds = boxes.filter((b) => b.box.checked).map((b) => b.d.id);
-                if (!deviceIds.length) throw new Error('Choose at least one tablet.');
+                if (!deviceIds.length) throw new Error('Choose at least one panel.');
                 await api('/deployments', {
                   method: 'POST',
                   body: { artifactId: a.id, deviceIds },
@@ -1565,17 +1608,13 @@ async function updatesPage() {
         'div',
         { class: 'card' },
         h('h2', {}, 'Recent installs'),
-        table(['Tablet', 'Version', 'Status', 'When', ''], installs),
+        table(['Panel', 'Version', 'Status', 'When', ''], installs),
       ),
     ),
   );
   await Promise.all([loadArtifacts(), loadInstalls()]);
   const refresh = debounce(() => loadInstalls().catch(() => {}), 200);
   return onEvent((type) => (type === 'deployment' || type === 'resync') && refresh());
-}
-
-function table(headings, body) {
-  return h('table', {}, h('thead', {}, h('tr', {}, ...headings.map((t) => h('th', {}, t)))), body);
 }
 
 // --------------------------------------------------------------------------- settings
@@ -1585,40 +1624,50 @@ async function settingsPage() {
   const info = await api('/info');
   const tokens = h('tbody');
   const created = h('div');
-  const name = h('input', { placeholder: 'Homey', required: true, maxlength: 64, class: 'grow' });
+  const name = h('input', {
+    placeholder: 'Homey',
+    required: true,
+    maxlength: 64,
+    class: 'grow',
+    'aria-label': 'Token name',
+  });
 
   const load = async () => {
     const { tokens: list } = await api('/api-tokens');
     tokens.replaceChildren(
-      ...list.map((t) =>
-        h(
-          'tr',
-          {},
-          h('td', {}, t.name),
-          h('td', {}, fmtTime(t.createdAt)),
-          h('td', {}, t.revokedAt ? 'revoked' : ago(t.lastUsedAt)),
+      ...rowsOr(
+        list.map((t) =>
           h(
-            'td',
+            'tr',
             {},
-            t.revokedAt
-              ? ''
-              : h(
-                  'button',
-                  {
-                    class: 'danger small',
-                    onclick: action(async () => {
-                      if (
-                        !confirm(`Revoke the token “${t.name}”? Anything using it stops working.`)
-                      )
-                        return;
-                      await api(`/api-tokens/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
-                      await load();
-                    }),
-                  },
-                  'Revoke',
-                ),
+            h('td', {}, t.name),
+            h('td', { class: 'nowrap' }, fmtShort(t.createdAt)),
+            h('td', {}, t.revokedAt ? 'revoked' : ago(t.lastUsedAt)),
+            h(
+              'td',
+              {},
+              t.revokedAt
+                ? ''
+                : h(
+                    'button',
+                    {
+                      class: 'danger small',
+                      onclick: action(async () => {
+                        if (
+                          !confirm(`Revoke the token “${t.name}”? Anything using it stops working.`)
+                        )
+                          return;
+                        await api(`/api-tokens/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
+                        await load();
+                      }),
+                    },
+                    'Revoke',
+                  ),
+            ),
           ),
         ),
+        4,
+        'No tokens yet.',
       ),
     );
   };
@@ -1658,23 +1707,7 @@ async function settingsPage() {
           h('button', { class: 'primary', type: 'submit' }, 'Create token'),
         ),
         created,
-        h(
-          'table',
-          {},
-          h(
-            'thead',
-            {},
-            h(
-              'tr',
-              {},
-              h('th', {}, 'Name'),
-              h('th', {}, 'Created'),
-              h('th', {}, 'Last used'),
-              h('th', {}),
-            ),
-          ),
-          tokens,
-        ),
+        table(['Name', 'Created', 'Last used', ''], tokens),
       ),
       h(
         'div',
@@ -1684,17 +1717,17 @@ async function settingsPage() {
           'dl',
           { class: 'kv small' },
           h('dt', {}, 'Version'),
-          h('dd', {}, info.version),
+          h('dd', { class: 'mono' }, info.version),
           h('dt', {}, 'Protocol'),
           h('dd', {}, String(info.protocol)),
           h('dt', {}, 'Public URL'),
-          h('dd', {}, info.publicUrl),
+          h('dd', { class: 'mono' }, info.publicUrl),
           h('dt', {}, 'Agent WebSocket'),
-          h('dd', {}, info.wsUrl),
+          h('dd', { class: 'mono' }, info.wsUrl),
           h('dt', {}, 'Default time zone'),
           h('dd', {}, info.defaultTimezone),
           h('dt', {}, 'Updates are signed for'),
-          h('dd', { class: 'wrap' }, info.artifactPublicKey),
+          h('dd', { class: 'mono' }, info.artifactPublicKey),
           h('dt', {}, 'Android signature checksum'),
           h(
             'dd',
