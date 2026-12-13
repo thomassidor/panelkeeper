@@ -1,0 +1,25 @@
+[Unit]
+Description=Panelkeeper agent
+Documentation=https://github.com/thomassidor/panelkeeper/blob/main/docs/04-agent-linux.md
+After=network-online.target
+Wants=network-online.target
+# Also starts it right after the update that brings it, when the agent restarts.
+Wants=panelkeeper-power.service
+
+[Service]
+User=panelkeeper
+Group=panelkeeper
+# render: to encode video on the graphics chip
+SupplementaryGroups=video input render
+ExecStart=/opt/panelkeeper/current/node /opt/panelkeeper/current/agent.mjs
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+# The agent only writes its own state, /etc/panelkeeper and sysfs (backlight, battery).
+ProtectSystem=full
+ReadWritePaths=/etc/panelkeeper /var/lib/panelkeeper
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

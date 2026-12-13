@@ -1,0 +1,892 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://panelkeeper.local/schemas/agent-message.schema.json",
+  "title": "AgentMessage",
+  "anyOf": [
+    {
+      "title": "hello",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "deviceId",
+        "agentVersion",
+        "protocol",
+        "platform",
+        "os",
+        "capabilities",
+        "cameras",
+        "display"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "hello",
+          "type": "string"
+        },
+        "deviceId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "agentVersion": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "protocol": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "const": "linux",
+              "type": "string"
+            },
+            {
+              "const": "android",
+              "type": "string"
+            }
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "maxWidth"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "maxWidth": {
+                "minimum": 1,
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "display": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "width",
+                "height"
+              ],
+              "properties": {
+                "width": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "height": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "state",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "state"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "state",
+          "type": "string"
+        },
+        "state": {
+          "title": "DeviceState",
+          "type": "object",
+          "required": [
+            "screen",
+            "kiosk",
+            "battery",
+            "network",
+            "system",
+            "configVersion",
+            "lastInteractionAt"
+          ],
+          "properties": {
+            "screen": {
+              "type": "object",
+              "required": [
+                "on",
+                "brightness"
+              ],
+              "properties": {
+                "on": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "brightness": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "maximum": 100,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kiosk": {
+              "type": "object",
+              "required": [
+                "url",
+                "title",
+                "loaded",
+                "lastError"
+              ],
+              "properties": {
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "loaded": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastError": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "battery": {
+              "type": "object",
+              "required": [
+                "level",
+                "charging",
+                "health",
+                "temperatureC"
+              ],
+              "properties": {
+                "level": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "maximum": 100,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "charging": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "health": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "temperatureC": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "network": {
+              "type": "object",
+              "required": [
+                "ip",
+                "ssid",
+                "rssiDbm"
+              ],
+              "properties": {
+                "ip": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssid": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rssiDbm": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "system": {
+              "type": "object",
+              "required": [
+                "uptimeS",
+                "cpuTempC",
+                "memFreeMb",
+                "storageFreeMb"
+              ],
+              "properties": {
+                "uptimeS": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "cpuTempC": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "memFreeMb": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "storageFreeMb": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "configVersion": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lastInteractionAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "description": "ISO 8601 UTC",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "state.patch",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "state"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "state.patch",
+          "type": "string"
+        },
+        "state": {
+          "title": "DeviceStatePatch",
+          "type": "object",
+          "properties": {
+            "screen": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "brightness": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "maximum": 100,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kiosk": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "loaded": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastError": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "battery": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "maximum": 100,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "charging": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "health": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "temperatureC": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "network": {
+              "type": "object",
+              "properties": {
+                "ip": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ssid": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rssiDbm": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "system": {
+              "type": "object",
+              "properties": {
+                "uptimeS": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "cpuTempC": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "memFreeMb": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "storageFreeMb": {
+                  "anyOf": [
+                    {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "configVersion": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lastInteractionAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "description": "ISO 8601 UTC",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "result",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "id",
+        "type",
+        "ok",
+        "data"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "result",
+          "type": "string"
+        },
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object",
+          "patternProperties": {
+            "^(.*)$": {}
+          }
+        }
+      }
+    },
+    {
+      "title": "result",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "id",
+        "type",
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "result",
+          "type": "string"
+        },
+        "ok": {
+          "const": false,
+          "type": "boolean"
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "anyOf": [
+                {
+                  "const": "not_supported",
+                  "type": "string"
+                },
+                {
+                  "const": "invalid_params",
+                  "type": "string"
+                },
+                {
+                  "const": "busy",
+                  "type": "string"
+                },
+                {
+                  "const": "failed",
+                  "type": "string"
+                },
+                {
+                  "const": "forbidden",
+                  "type": "string"
+                },
+                {
+                  "const": "timeout",
+                  "type": "string"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "event",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "event",
+        "data"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "event",
+          "type": "string"
+        },
+        "event": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "patternProperties": {
+            "^(.*)$": {}
+          }
+        }
+      }
+    },
+    {
+      "title": "config.applied",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "configVersion",
+        "ok",
+        "errors"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "config.applied",
+          "type": "string"
+        },
+        "configVersion": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "message"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

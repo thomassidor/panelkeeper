@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Panelkeeper</string>
+    <string name="channel">Panel agent</string>
+    <!-- docs/design.md §2 and §6. -->
+    <color name="pk_brand">#1F4E5F</color>
+    <color name="pk_night">#0B181D</color>
+    <color name="pk_glow">#7FE7CF</color>
+    <color name="pk_text">#E6EFEE</color>
+    <color name="pk_muted">#8FA3A7</color>
+    <color name="pk_key">#16303A</color>
+    <style name="Panel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pk_night</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>

@@ -1,0 +1,458 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://panelkeeper.local/schemas/controller-message.schema.json",
+  "title": "ControllerMessage",
+  "anyOf": [
+    {
+      "title": "config",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "configVersion",
+        "config"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "config",
+          "type": "string"
+        },
+        "configVersion": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "config": {
+          "title": "DeviceConfig",
+          "type": "object",
+          "required": [
+            "name",
+            "kiosk",
+            "display",
+            "timezone",
+            "updates",
+            "android",
+            "linux",
+            "telemetryIntervalS"
+          ],
+          "properties": {
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "kiosk": {
+              "type": "object",
+              "required": [
+                "url",
+                "reloadOnErrorS",
+                "zoom",
+                "userAgentSuffix"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "reloadOnErrorS": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "zoom": {
+                  "minimum": 0.25,
+                  "maximum": 5,
+                  "type": "number"
+                },
+                "userAgentSuffix": {
+                  "type": "string"
+                }
+              }
+            },
+            "display": {
+              "type": "object",
+              "required": [
+                "brightness",
+                "screenTimeoutS",
+                "schedule",
+                "wakeOnTouch",
+                "offMode"
+              ],
+              "properties": {
+                "brightness": {
+                  "minimum": 0,
+                  "maximum": 100,
+                  "type": "integer"
+                },
+                "screenTimeoutS": {
+                  "minimum": 0,
+                  "description": "0 = never",
+                  "type": "integer"
+                },
+                "schedule": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "from",
+                      "to",
+                      "brightness"
+                    ],
+                    "properties": {
+                      "from": {
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type": "string"
+                      },
+                      "to": {
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "type": "string"
+                      },
+                      "brightness": {
+                        "minimum": 0,
+                        "maximum": 100,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "wakeOnTouch": {
+                  "type": "boolean"
+                },
+                "offMode": {
+                  "anyOf": [
+                    {
+                      "const": "black",
+                      "type": "string"
+                    },
+                    {
+                      "const": "off",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "video": {
+              "type": "object",
+              "required": [
+                "encoder"
+              ],
+              "properties": {
+                "encoder": {
+                  "anyOf": [
+                    {
+                      "const": "auto",
+                      "type": "string"
+                    },
+                    {
+                      "const": "tablet",
+                      "type": "string"
+                    },
+                    {
+                      "const": "controller",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "detection": {
+              "type": "object",
+              "required": [
+                "cameraId",
+                "where",
+                "wakeScreen"
+              ],
+              "properties": {
+                "cameraId": {
+                  "anyOf": [
+                    {
+                      "description": "The camera to watch; null = none",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "where": {
+                  "anyOf": [
+                    {
+                      "const": "auto",
+                      "type": "string"
+                    },
+                    {
+                      "const": "tablet",
+                      "type": "string"
+                    },
+                    {
+                      "const": "controller",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "wakeScreen": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "cameras": {
+              "description": "Settings per camera id; a camera that is missing is not turned",
+              "type": "object",
+              "patternProperties": {
+                "^(.*)$": {
+                  "type": "object",
+                  "required": [
+                    "rotation"
+                  ],
+                  "properties": {
+                    "rotation": {
+                      "anyOf": [
+                        {
+                          "const": "normal",
+                          "type": "string"
+                        },
+                        {
+                          "const": "90",
+                          "type": "string"
+                        },
+                        {
+                          "const": "180",
+                          "type": "string"
+                        },
+                        {
+                          "const": "270",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "timezone": {
+              "minLength": 1,
+              "description": "IANA zone, e.g. Europe/Berlin",
+              "type": "string"
+            },
+            "updates": {
+              "type": "object",
+              "required": [
+                "osWindow"
+              ],
+              "properties": {
+                "osWindow": {
+                  "type": "object",
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "properties": {
+                    "from": {
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "type": "string"
+                    },
+                    "to": {
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "android": {
+              "type": "object",
+              "required": [
+                "hiddenPackages",
+                "statusBar",
+                "maintenancePin"
+              ],
+              "properties": {
+                "hiddenPackages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "statusBar": {
+                  "type": "boolean"
+                },
+                "maintenancePin": {
+                  "anyOf": [
+                    {
+                      "description": "Hash of the PIN, never plaintext",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rotation": {
+                  "description": "`auto` (also when missing) follows the tablet's own auto-rotate setting",
+                  "anyOf": [
+                    {
+                      "const": "auto",
+                      "type": "string"
+                    },
+                    {
+                      "const": "normal",
+                      "type": "string"
+                    },
+                    {
+                      "const": "90",
+                      "type": "string"
+                    },
+                    {
+                      "const": "180",
+                      "type": "string"
+                    },
+                    {
+                      "const": "270",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "linux": {
+              "type": "object",
+              "required": [
+                "execAllowed",
+                "execAsRoot",
+                "rotation",
+                "chargeLimit"
+              ],
+              "properties": {
+                "execAllowed": {
+                  "type": "boolean"
+                },
+                "execAsRoot": {
+                  "type": "boolean"
+                },
+                "rotation": {
+                  "anyOf": [
+                    {
+                      "const": "normal",
+                      "type": "string"
+                    },
+                    {
+                      "const": "90",
+                      "type": "string"
+                    },
+                    {
+                      "const": "180",
+                      "type": "string"
+                    },
+                    {
+                      "const": "270",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "chargeLimit": {
+                  "minimum": 50,
+                  "maximum": 100,
+                  "type": "integer"
+                }
+              }
+            },
+            "telemetryIntervalS": {
+              "minimum": 10,
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "cmd",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "id",
+        "type",
+        "name",
+        "params",
+        "timeoutMs"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "cmd",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "type": "object",
+          "patternProperties": {
+            "^(.*)$": {}
+          }
+        },
+        "timeoutMs": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    },
+    {
+      "title": "stream.keepalive",
+      "type": "object",
+      "required": [
+        "v",
+        "ts",
+        "type",
+        "streamId"
+      ],
+      "properties": {
+        "v": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "description": "ISO 8601 UTC",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "stream.keepalive",
+          "type": "string"
+        },
+        "streamId": {
+          "pattern": "^[0-9A-Za-z_-]{1,16}$",
+          "type": "string"
+        }
+      }
+    }
+  ]
+}

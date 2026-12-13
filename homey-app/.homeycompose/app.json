@@ -1,0 +1,27 @@
+{
+  "id": "com.thomassidor.panelkeeper",
+  "version": "0.2.0",
+  "compatibility": ">=12.9.0",
+  "sdk": 3,
+  "runtime": "nodejs",
+  "esm": true,
+  "platforms": ["local"],
+  "name": { "en": "Panelkeeper" },
+  "description": { "en": "Control your wall tablets" },
+  "category": ["appliances"],
+  "permissions": [],
+  "brandColor": "#1F4E5F",
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": { "name": "thomassidor" },
+  "homepage": "https://github.com/thomassidor/panelkeeper",
+  "source": "https://github.com/thomassidor/panelkeeper",
+  "support": "https://github.com/thomassidor/panelkeeper/issues",
+  "bugs": { "url": "https://github.com/thomassidor/panelkeeper/issues" },
+  "api": {
+    "test": { "method": "POST", "path": "/test" }
+  }
+}

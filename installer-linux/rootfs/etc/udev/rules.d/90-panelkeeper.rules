@@ -1,0 +1,3 @@
+# Let the agent (group video) set the backlight and the battery charge limit.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/sh -c 'chgrp video /sys%p/brightness /sys%p/bl_power; chmod g+w /sys%p/brightness /sys%p/bl_power'"
+ACTION=="add", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="/bin/sh -c '[ -e /sys%p/charge_control_end_threshold ] && chgrp video /sys%p/charge_control_end_threshold && chmod g+w /sys%p/charge_control_end_threshold || true'"

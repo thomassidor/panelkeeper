@@ -1,0 +1,325 @@
+// Authentication and connection edge cases: agent close codes, admin sessions, CSRF, token scopes.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { CloseCode, PROTOCOL_VERSION } from '@panelkeeper/protocol';
+import { hashSecret } from '../src/crypto.ts';
+import { Auth } from '../src/http/auth.ts';
+import type { Settings } from '../src/settings.ts';
+import type { Store } from '../src/store.ts';
+import { ADMIN_PASSWORD, startEnv, type TestEnv } from './helpers.ts';
+
+let env: TestEnv;
+let creds: { deviceId: string; deviceSecret: string; wsUrl: string };
+
+beforeAll(async () => {
+  env = await startEnv();
+  const token = await env.enrollToken('linux');
+  const res = await fetch(`${env.url}/agent/enroll`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      enrollmentToken: token,
+      platform: 'linux',
+      hardware: { manufacturer: null, model: 'Test', serial: null },
+      agentVersion: '0.0.0',
+      name: 'raw',
+    }),
+  });
+  expect(res.status).toBe(201);
+  creds = (await res.json()) as typeof creds;
+});
+afterAll(async () => {
+  await env.close();
+});
+
+const hello = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    v: PROTOCOL_VERSION,
+    type: 'hello',
+    ts: new Date().toISOString(),
+    deviceId: creds.deviceId,
+    agentVersion: '0.0.0',
+    protocol: PROTOCOL_VERSION,
+    platform: 'linux',
+    capabilities: ['display.brightness'],
+    display: { width: 800, height: 1280 },
+    cameras: [],
+    os: 'Test 1',
+    ...over,
+  });
+
+/** Opens a socket, optionally sends one message, and resolves with the close code. */
+function connect(auth: string | null, first?: string): Promise<{ code: number; ws: WebSocket }> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(creds.wsUrl, auth ? { headers: { authorization: auth } } : {});
+    ws.on('open', () => first && ws.send(first));
+    ws.on('close', (code) => resolve({ code, ws }));
+    ws.on('error', reject);
+  });
+}
+
+describe('agent websocket', () => {
+  it('rejects a wrong secret, an unknown device and a missing header with 4003', async () => {
+    expect((await connect(`Bearer ${creds.deviceId}:wrong`, hello())).code).toBe(
+      CloseCode.AuthFailed,
+    );
+    expect((await connect(`Bearer dev_nope:${creds.deviceSecret}`, hello())).code).toBe(
+      CloseCode.AuthFailed,
+    );
+    expect((await connect(null, hello())).code).toBe(CloseCode.AuthFailed);
+  });
+
+  const auth = () => `Bearer ${creds.deviceId}:${creds.deviceSecret}`;
+
+  it('closes with 4001 for a non-hello first message, a bad hello or no hello at all', async () => {
+    expect(
+      (await connect(auth(), JSON.stringify({ v: 1, type: 'state', ts: new Date().toISOString() })))
+        .code,
+    ).toBe(CloseCode.InvalidHello);
+    expect((await connect(auth(), hello({ deviceId: 'dev_other' }))).code).toBe(
+      CloseCode.InvalidHello,
+    );
+    expect((await connect(auth())).code).toBe(CloseCode.InvalidHello); // hello timeout (500 ms in tests)
+  });
+
+  it('closes with 4010 for an unsupported protocol version', async () => {
+    expect((await connect(auth(), hello({ protocol: 999 }))).code).toBe(
+      CloseCode.ProtocolUnsupported,
+    );
+    expect((await connect(auth(), hello({ v: 2, protocol: 2 }))).code).toBe(
+      CloseCode.ProtocolUnsupported,
+    );
+  });
+
+  it('replaces an older connection with 4009 and sends config to the new one', async () => {
+    const first = new WebSocket(creds.wsUrl, { headers: { authorization: auth() } });
+    const firstClosed = new Promise<number>((r) => first.on('close', (code) => r(code)));
+    await new Promise((r) => first.on('message', r).on('open', () => first.send(hello())));
+
+    const second = new WebSocket(creds.wsUrl, { headers: { authorization: auth() } });
+    const config = new Promise<{ type: string; configVersion: number }>((r) =>
+      second.on('message', (d) =>
+        r(JSON.parse((d as Buffer).toString()) as { type: string; configVersion: number }),
+      ),
+    );
+    second.on('open', () => second.send(hello()));
+    expect(await firstClosed).toBe(CloseCode.Replaced);
+    expect(await config).toMatchObject({ type: 'config', configVersion: 1 });
+    expect(env.c.hub.isOnline(creds.deviceId)).toBe(true);
+    second.close();
+  });
+});
+
+describe('enrollment', () => {
+  const enroll = (token: string, platform = 'linux') =>
+    fetch(`${env.url}/agent/enroll`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        enrollmentToken: token,
+        platform,
+        hardware: { manufacturer: null, model: null, serial: null },
+        agentVersion: '0',
+      }),
+    });
+
+  it('refuses unknown tokens, the wrong platform, used tokens and malformed bodies', async () => {
+    expect((await enroll('pk_enr_nope')).status).toBe(401);
+    const android = await env.enrollToken('android');
+    expect((await enroll(android, 'linux')).status).toBe(401);
+    const once = await env.enrollToken('linux');
+    expect((await enroll(once)).status).toBe(201);
+    expect((await enroll(once)).status).toBe(410);
+    const bad = await fetch(`${env.url}/agent/enroll`, {
+      method: 'POST',
+      body: '{}',
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ error: { code: 'invalid_request' } });
+  });
+
+  it('deletes a token: gone from the list, unusable, and audited', async () => {
+    type Listed = { id: string; label: string; useCount: number; maxUses: number };
+    const list = async () =>
+      ((await (await env.api('/api/v1/enrollment-tokens')).json()) as { tokens: Listed[] }).tokens;
+    const created = (await (
+      await env.api('/api/v1/enrollment-tokens', {
+        method: 'POST',
+        json: { label: 'Leaked', platform: 'linux', maxUses: 3 },
+      })
+    ).json()) as { id: string; token: string };
+    expect(created.id).toMatch(/^[0-9a-f]{64}$/);
+    expect(created.id).not.toContain(created.token.slice(7));
+    expect((await list()).find((t) => t.label === 'Leaked')?.id).toBe(created.id);
+
+    const del = await env.api(`/api/v1/enrollment-tokens/${created.id}`, { method: 'DELETE' });
+    expect(del.status).toBe(204);
+    expect((await list()).some((t) => t.id === created.id)).toBe(false);
+    expect((await enroll(created.token)).status).toBe(401);
+    expect(
+      (await env.api(`/api/v1/enrollment-tokens/${created.id}`, { method: 'DELETE' })).status,
+    ).toBe(404);
+    expect(env.c.store.listAudit()).toContainEqual(
+      expect.objectContaining({
+        action: 'enrollment-token.delete',
+        params: expect.objectContaining({ label: 'Leaked' }) as unknown,
+      }),
+    );
+  });
+
+  it('returns Linux installer values and an Android QR without storing the Wi-Fi password', async () => {
+    const linux = (await (
+      await env.api('/api/v1/enrollment-tokens', {
+        method: 'POST',
+        json: { label: 'Kitchen', platform: 'linux' },
+      })
+    ).json()) as { linux: Record<string, string> };
+    expect(linux.linux).toMatchObject({ PK_CONTROLLER_URL: env.url, PK_DEVICE_NAME: 'Kitchen' });
+
+    const android = (await (
+      await env.api('/api/v1/enrollment-tokens', {
+        method: 'POST',
+        json: {
+          label: 'Hall',
+          platform: 'android',
+          wifi: { ssid: 'Example-IoT', password: 'hunter2hunter2' },
+        },
+      })
+    ).json()) as {
+      androidQr: { payload: Record<string, unknown>; png: string; warnings: string[] };
+    };
+    expect(android.androidQr.payload['android.app.extra.PROVISIONING_WIFI_SSID']).toBe(
+      'Example-IoT',
+    );
+    expect(Buffer.from(android.androidQr.png, 'base64').subarray(1, 4).toString()).toBe('PNG');
+    expect(android.androidQr.warnings.join(' ')).toMatch(/No Android app/);
+    const dump = JSON.stringify(env.c.store.db.prepare('SELECT * FROM enrollment_tokens').all());
+    const audit = JSON.stringify(env.c.store.listAudit());
+    expect(dump + audit).not.toContain('hunter2');
+  });
+});
+
+describe('API auth', () => {
+  it('requires credentials and rejects bad tokens', async () => {
+    expect((await env.api('/api/v1/devices', { token: null })).status).toBe(401);
+    expect((await env.api('/api/v1/devices', { token: 'pk_api_nope' })).status).toBe(401);
+  });
+
+  it('keeps API token management for the admin session', async () => {
+    const res = await env.api('/api/v1/api-tokens', { method: 'POST', json: { name: 'x' } });
+    expect(res.status).toBe(403);
+  });
+
+  it('logs the admin in with a SameSite cookie and enforces same-origin on changes', async () => {
+    const bad = await fetch(`${env.url}/login`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'password=wrong',
+    });
+    expect(bad.headers.get('set-cookie')).toBeNull();
+
+    const login = await fetch(`${env.url}/login`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ password: ADMIN_PASSWORD }).toString(),
+    });
+    expect(login.status).toBe(303);
+    const cookie = login.headers.get('set-cookie')!;
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/SameSite=Strict/);
+    const session = cookie.split(';')[0]!;
+
+    expect(
+      (await env.api('/api/v1/devices', { token: null, headers: { cookie: session } })).status,
+    ).toBe(200);
+    const crossSite = await env.api('/api/v1/api-tokens', {
+      token: null,
+      method: 'POST',
+      json: { name: 'evil' },
+      headers: { cookie: session, origin: 'https://evil.example' },
+    });
+    expect(crossSite.status).toBe(403);
+    const created = await env.api('/api/v1/api-tokens', {
+      token: null,
+      method: 'POST',
+      json: { name: 'homey' },
+      headers: { cookie: session, origin: env.url },
+    });
+    expect(created.status).toBe(200);
+    const { token, id } = (await created.json()) as { token: string; id: string };
+    expect((await env.api('/api/v1/devices', { token })).status).toBe(200);
+
+    const revoked = await env.api(`/api/v1/api-tokens/${id}`, {
+      token: null,
+      method: 'DELETE',
+      headers: { cookie: session, origin: env.url },
+    });
+    expect(revoked.status).toBe(204);
+    expect((await env.api('/api/v1/devices', { token })).status).toBe(401);
+  });
+});
+
+describe('admin login', () => {
+  const auth = async (loginDelayMs: number) =>
+    new Auth({} as Store, { adminPasswordHash: await hashSecret('the right one') } as Settings, {
+      loginDelayMs,
+    });
+
+  it('checks one password at a time, waiting longer after each wrong one', async () => {
+    const a = await auth(50);
+    const started = Date.now();
+    const wrong = await Promise.all([a.login('guess 1'), a.login('guess 2'), a.login('guess 3')]);
+    expect(wrong).toEqual([{ failed: 'wrong' }, { failed: 'wrong' }, { failed: 'wrong' }]);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(50 + 100 + 200);
+
+    expect(await a.login('the right one')).toHaveProperty('session');
+    const after = Date.now();
+    expect(await a.login('guess 4')).toEqual({ failed: 'wrong' });
+    expect(Date.now() - after).toBeLessThan(350); // back to the first delay
+  });
+
+  it('refuses logins beyond the queue outright', async () => {
+    const a = await auth(1);
+    const results = await Promise.all(Array.from({ length: 10 }, () => a.login('guess')));
+    expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(2);
+    expect(await a.login('the right one')).toHaveProperty('session');
+  });
+
+  it('tells the browser when logins are busy', async () => {
+    const res = await fetch(`${env.url}/login?failed=busy`);
+    expect(await res.text()).toContain('Too many login attempts');
+  });
+});
+
+describe('remote commands', () => {
+  it('can be turned on and sent only by the admin, not with an API token', async () => {
+    const config = `/api/v1/devices/${creds.deviceId}/config`;
+    const commands = `/api/v1/devices/${creds.deviceId}/commands`;
+    const exec = { name: 'system.exec', params: { argv: ['id'] } };
+
+    for (const key of ['execAllowed', 'execAsRoot']) {
+      const res = await env.api(config, { method: 'PATCH', json: { linux: { [key]: true } } });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: 'forbidden' } });
+    }
+    expect((await env.api(commands, { method: 'POST', json: exec })).status).toBe(403);
+
+    const admin = await env.admin();
+    const on = { linux: { execAllowed: true, execAsRoot: true } };
+    expect((await env.api(config, { method: 'PATCH', json: on, ...admin })).status).toBe(200);
+    expect((await env.api(commands, { method: 'POST', json: exec, ...admin })).status).not.toBe(
+      403,
+    );
+
+    // A token may change other settings while they are on, and turn them off.
+    const other = { linux: { chargeLimit: 90 } };
+    expect((await env.api(config, { method: 'PATCH', json: other })).status).toBe(200);
+    const off = { linux: { execAllowed: false, execAsRoot: false } };
+    expect((await env.api(config, { method: 'PATCH', json: off })).status).toBe(200);
+    const audit = env.c.store.listAudit().filter((e) => e.action === 'config.patch');
+    expect(audit.map((e) => e.actor)).toEqual(['api:tests', 'api:tests', 'admin']); // newest first;
+  });
+});

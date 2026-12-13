@@ -1,0 +1,143 @@
+/** A tablet as `GET /api/v1/devices` describes it: what this app uses of it. */
+export interface PanelInfo {
+  id: string;
+  name: string;
+  platform: string;
+  online: boolean;
+  capabilities: string[];
+  cameras: { id: string; label: string }[];
+  /** Whether its cameras can be watched live. Older controllers don't say. */
+  video?: boolean;
+  state: PanelState | null;
+}
+
+/** Unknown values are null (docs/02-protocol.md §3). */
+export interface PanelState {
+  screen?: { on?: boolean | null; brightness?: number | null };
+  kiosk?: {
+    url?: string | null;
+    title?: string | null;
+    loaded?: boolean | null;
+    lastError?: string | null;
+  };
+  battery?: { level?: number | null; charging?: boolean | null; temperatureC?: number | null };
+}
+
+export interface PanelConfig {
+  kiosk: { url: string };
+  display: {
+    brightness: number;
+    schedule: { from: string; to: string; brightness: number }[];
+    offMode: string;
+  };
+  /** Older controllers have none. */
+  video?: { encoder: string };
+  /** Nor this. */
+  detection?: { cameraId: string | null; where: string; wakeScreen: boolean };
+}
+
+export interface Connection {
+  url: string;
+  token: string;
+}
+
+/** Tidies up what was typed on the settings page; throws with what is wrong with it. */
+export function parseConnection(url: unknown, token: unknown): Connection {
+  const address = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
+  const secret = typeof token === 'string' ? token.trim() : '';
+  if (!address) throw new Error('Fill in the address of the controller.');
+  if (!/^https?:\/\/[^/]/.test(address))
+    throw new Error('The address has to start with https:// (or http://).');
+  if (!secret) throw new Error('Fill in the API token.');
+  return { url: address, token: secret };
+}
+
+/** The controller's REST API (docs/03-controller.md §3). Errors are fit to show in Homey. */
+export class ControllerClient {
+  readonly connection: Connection;
+
+  constructor(connection: Connection) {
+    this.connection = connection;
+  }
+
+  async panels(): Promise<PanelInfo[]> {
+    return (await this.json<{ devices: PanelInfo[] }>('GET', '/devices')).devices;
+  }
+
+  async config(id: string): Promise<PanelConfig> {
+    return (await this.json<{ config: PanelConfig }>('GET', `/devices/${id}/config`)).config;
+  }
+
+  async patchConfig(id: string, patch: object): Promise<void> {
+    await this.json('PATCH', `/devices/${id}/config`, patch);
+  }
+
+  async command(id: string, name: string, params: object = {}): Promise<void> {
+    const r = await this.json<{ ok: boolean; error?: { message: string } }>(
+      'POST',
+      `/devices/${id}/commands`,
+      { name, params },
+    );
+    if (!r.ok) throw new Error(r.error?.message ?? 'The panel could not do that.');
+  }
+
+  /** A JPEG of the screen or from a camera, taken now. */
+  async picture(id: string, source: 'screen' | 'camera', cameraId?: string): Promise<Buffer> {
+    const query = new URLSearchParams({ maxWidth: '1280', ...(cameraId ? { cameraId } : {}) });
+    const res = await this.request('GET', `/devices/${id}/${source}.jpg?${query.toString()}`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  /** The address of live video from a camera, good for a while. */
+  async video(id: string, cameraId: string): Promise<string> {
+    return (await this.json<{ url: string }>('POST', `/devices/${id}/video`, { cameraId })).url;
+  }
+
+  /** The event stream. `signal` ends it. */
+  events(lastEventId: string | null, signal: AbortSignal): Promise<Response> {
+    return this.request('GET', '/events', undefined, signal, {
+      accept: 'text/event-stream',
+      ...(lastEventId ? { 'last-event-id': lastEventId } : {}),
+    });
+  }
+
+  private async json<T>(method: string, path: string, body?: object): Promise<T> {
+    return (await (await this.request(method, path, body)).json()) as T;
+  }
+
+  private async request(
+    method: string,
+    path: string,
+    body?: object,
+    signal: AbortSignal = AbortSignal.timeout(20_000),
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.connection.url}/api/v1${path}`, {
+        method,
+        signal,
+        headers: {
+          authorization: `Bearer ${this.connection.token}`,
+          ...(body ? { 'content-type': 'application/json' } : {}),
+          ...headers,
+        },
+        body: body && JSON.stringify(body),
+      });
+    } catch (err) {
+      const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(`Can't reach the Panelkeeper controller (${reason}).`, { cause: err });
+    }
+    if (res.ok) return res;
+    if (res.status === 401) throw new Error('The controller refused the API token.');
+    const error = (await res.json().catch(() => null)) as { error?: ApiError } | null;
+    if (error?.error?.code === 'device_offline') throw new Error('The panel is offline.');
+    throw new Error(error?.error?.message ?? `The controller answered with error ${res.status}.`);
+  }
+}
+
+interface ApiError {
+  code?: string;
+  message?: string;
+}

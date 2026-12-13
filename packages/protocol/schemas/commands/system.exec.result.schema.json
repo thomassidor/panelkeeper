@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "exitCode",
+    "stdout",
+    "stderr"
+  ],
+  "properties": {
+    "exitCode": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stdout": {
+      "maxLength": 65536,
+      "type": "string"
+    },
+    "stderr": {
+      "maxLength": 65536,
+      "type": "string"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/system.exec.result.schema.json"
+}

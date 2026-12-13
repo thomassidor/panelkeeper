@@ -1,0 +1,8 @@
+[Unit]
+Description=Panelkeeper: notices an update the agent downloaded
+
+[Path]
+PathExists=/var/lib/panelkeeper/update-request.json
+
+[Install]
+WantedBy=multi-user.target

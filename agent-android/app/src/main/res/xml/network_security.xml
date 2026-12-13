@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Plain HTTP is allowed for the pages the kiosk shows, such as a Homey on the local network.
+    The agent itself only talks to the controller over HTTPS in release builds (AgentOptions.allowPlainHttp).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/); while at 0.x, a minor version may break things.
+
+## [0.2.0] - 2026-12-13
+
+The first public release.
+
+### What's in it
+
+- **Controller** (Docker image `ghcr.io/thomassidor/panelkeeper`, amd64 and arm64): an admin page
+  for every tablet's state, config, live screen and cameras, with remote touch and keys; a REST
+  API with Server-Sent Events for Homey and scripts; live video over RTSP; person detection for
+  tablets that can't do it themselves; signed updates for Linux and Android tablets; an audit log.
+- **Linux tablets:** a USB installer that turns an x86-64 tablet into a kiosk (Ubuntu Server
+  24.04, Google Chrome under sway) and enrolls it, with updates that undo themselves if they fail.
+- **Android tablets:** a device-owner kiosk app, set up from a QR code, for Android 11 and newer.
+- **Homey app:** tablets as Homey devices (screen, brightness, page, camera, motion), with Flow
+  cards.
+
+### Changed from the private versions before it
+
+- **Every installation signs updates with its own key.** `pnpm signing-key` makes it, and the
+  controller needs its public half in `PK_ARTIFACT_PUBLIC_KEY`; there is no built-in key any more.
+  Linux tablets get the key from the agent tarball they are installed with.
+- `deploy:nas` is now `deploy:controller`. It and `update:tablets` read the image and controller
+  address from flags or a gitignored `deploy/local.env`.
+- New devices get the time zone `UTC` unless `PK_TIMEZONE` says otherwise.
+- Logins take turns and slow down after wrong passwords.
+- Only the admin can turn on remote commands (`linux.execAllowed`, `linux.execAsRoot`) or send
+  `system.exec`; API tokens get 403.
+- The controller trusts `X-Forwarded-For` only with `PK_TRUST_PROXY=true`.
+- `hash-password` asks for the password at a hidden prompt only.
+- The Android version code is the last commit's time in minutes, so new clones build newer apps.
+- The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
+- The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
+
+[0.2.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.2.0

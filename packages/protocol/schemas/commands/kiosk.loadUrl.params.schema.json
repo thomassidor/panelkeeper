@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "url"
+  ],
+  "properties": {
+    "url": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "persist": {
+      "type": "boolean"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/kiosk.loadUrl.params.schema.json"
+}

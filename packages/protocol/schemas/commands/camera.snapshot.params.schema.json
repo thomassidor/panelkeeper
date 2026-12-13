@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "cameraId": {
+      "type": "string"
+    },
+    "maxWidth": {
+      "minimum": 16,
+      "maximum": 7680,
+      "type": "integer"
+    },
+    "quality": {
+      "minimum": 1,
+      "maximum": 100,
+      "type": "integer"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/camera.snapshot.params.schema.json"
+}

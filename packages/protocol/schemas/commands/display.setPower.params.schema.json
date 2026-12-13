@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "on"
+  ],
+  "properties": {
+    "on": {
+      "type": "boolean"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/display.setPower.params.schema.json"
+}

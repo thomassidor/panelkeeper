@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "mediaId"
+  ],
+  "properties": {
+    "mediaId": {
+      "pattern": "^[0-9A-Za-z_-]{1,16}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/screen.capture.result.schema.json"
+}

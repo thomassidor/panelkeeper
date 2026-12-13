@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "version",
+    "url",
+    "sha256",
+    "signature"
+  ],
+  "properties": {
+    "version": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "url": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "signature": {
+      "minLength": 1,
+      "description": "Base64 Ed25519 signature",
+      "type": "string"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/agent.update.params.schema.json"
+}

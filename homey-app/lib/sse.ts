@@ -1,0 +1,41 @@
+export interface SseEvent {
+  id: string | null;
+  event: string;
+  data: string;
+}
+
+/** Parses a Server-Sent Events stream, in whatever chunks it arrives. */
+export class SseParser {
+  private readonly decoder = new TextDecoder();
+  private rest = '';
+  private id: string | null = null;
+  private event = '';
+  private data: string[] = [];
+
+  push(chunk: Uint8Array): SseEvent[] {
+    const events: SseEvent[] = [];
+    const lines = (this.rest + this.decoder.decode(chunk, { stream: true })).split('\n');
+    this.rest = lines.pop()!;
+    for (const raw of lines) {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      if (line === '') {
+        if (this.data.length)
+          events.push({
+            id: this.id,
+            event: this.event || 'message',
+            data: this.data.join('\n'),
+          });
+        this.id = null;
+        this.event = '';
+        this.data = [];
+        continue;
+      }
+      const m = /^([^:]*)(?:: ?(.*))?$/.exec(line);
+      const value = m?.[2] ?? '';
+      if (m?.[1] === 'id') this.id = value;
+      else if (m?.[1] === 'event') this.event = value;
+      else if (m?.[1] === 'data') this.data.push(value);
+    }
+    return events;
+  }
+}

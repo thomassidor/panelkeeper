@@ -1,0 +1,59 @@
+import Homey from 'homey';
+import type PanelkeeperApp from '../../app.ts';
+import { capabilitiesFor } from '../../lib/mapping.ts';
+import type PanelDevice from './device.ts';
+
+type Args<T = object> = T & { device: PanelDevice };
+
+export default class PanelDriver extends Homey.Driver {
+  override onInit(): Promise<void> {
+    const { flow } = this.homey;
+
+    flow
+      .getDeviceTriggerCard('battery_below')
+      .registerRunListener(
+        ({ percent }: { percent: number }, state: { previous: number; level: number }) =>
+          state.previous >= percent && state.level < percent,
+      );
+
+    flow.getConditionCard('is_online').registerRunListener(({ device }: Args) => device.isOnline());
+    flow
+      .getConditionCard('url_contains')
+      .registerRunListener(({ device, text }: Args<{ text: string }>) => device.showsUrl(text));
+    flow
+      .getConditionCard('detection_on')
+      .registerRunListener(({ device }: Args) => device.detecting());
+
+    const action = <T>(id: string, run: (args: Args<T>) => Promise<unknown>) =>
+      flow.getActionCard(id).registerRunListener(run);
+    action<{ url: string; persist?: boolean }>('show_url', ({ device, url, persist }) =>
+      device.command('kiosk.loadUrl', { url: url.trim(), persist: persist === true }),
+    );
+    action('reload_page', ({ device }) => device.command('kiosk.reload'));
+    action<{ brightness: number; persist?: boolean }>(
+      'set_brightness',
+      ({ device, brightness, persist }) =>
+        device.command('display.setBrightness', { value: brightness, persist: persist === true }),
+    );
+    action<{ seconds: number }>('wake_screen', ({ device, seconds }) => device.wake(seconds));
+    action('take_screenshot', async ({ device }) => ({
+      screenshot: await device.takePicture('screen'),
+    }));
+    action('take_snapshot', async ({ device }) => ({
+      snapshot: await device.takePicture('camera'),
+    }));
+    action<{ camera: string }>('watch_for_people', ({ device, camera }) => device.watchFor(camera));
+    action('reboot', ({ device }) => device.command('device.reboot'));
+    return Promise.resolve();
+  }
+
+  override async onPairListDevices() {
+    const { client } = (this.homey.app as unknown as PanelkeeperApp).panels;
+    if (!client) throw new Error('First set up Panelkeeper in the app’s settings.');
+    return (await client.panels()).map((panel) => ({
+      name: panel.name,
+      data: { id: panel.id },
+      capabilities: capabilitiesFor(panel),
+    }));
+  }
+}

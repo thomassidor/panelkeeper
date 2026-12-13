@@ -1,0 +1,39 @@
+{
+  "name": "panelkeeper",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b && tsc -p homey-app/test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "sim": "node --conditions=panelkeeper-source tools/simulator/src/cli.ts",
+    "stub": "node --conditions=panelkeeper-source tools/simulator/src/stub-cli.ts",
+    "gen:schemas": "node --conditions=panelkeeper-source packages/protocol/scripts/gen-schemas.ts",
+    "demo": "pnpm --filter @panelkeeper/controller demo",
+    "signing-key": "node --conditions=panelkeeper-source agent-linux/scripts/signing-key.ts",
+    "android-key": "node agent-android/scripts/android-key.ts",
+    "release:android": "node --conditions=panelkeeper-source agent-android/scripts/release.ts",
+    "release:linux": "node --conditions=panelkeeper-source agent-linux/scripts/release.ts",
+    "deploy:controller": "node controller/scripts/deploy-controller.ts",
+    "update:tablets": "node --conditions=panelkeeper-source controller/scripts/update-tablets.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

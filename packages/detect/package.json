@@ -1,0 +1,17 @@
+{
+  "name": "@panelkeeper/detect",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Person detection in camera pictures, shared by the controller and the Linux agent",
+  "exports": {
+    ".": {
+      "panelkeeper-source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.31.1"
+  }
+}

@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - name: ffmpeg, for the live video tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pnpm test
+      - name: JSON Schemas are up to date
+        run: pnpm gen:schemas && git diff --exit-code -- packages/protocol/schemas
+
+  linux-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Shell scripts
+        run: shellcheck --severity=warning installer-linux/*.sh installer-linux/test/*.sh installer-linux/rootfs/opt/panelkeeper/bin/* controller/scripts/*.sh
+      - name: Wipe confirmation (confirm-wipe.py)
+        run: python3 -m unittest discover -s installer-linux/test -v
+      - name: Bundle the agent and run it
+        run: |
+          # A throwaway signing key: every installation has its own, and none is in the repo.
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/signing.key"
+          PK_SIGNING_KEY=$RUNNER_TEMP/signing.key pnpm --filter @panelkeeper/agent-linux build --node "$(command -v node)"
+          tar -tzf agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz
+          tar -xzOf agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz rootfs/opt/panelkeeper/update-key.pem |
+            cmp - <(openssl pkey -in "$RUNNER_TEMP/signing.key" -pubout)
+          root=$(mktemp -d)
+          PK_ROOT=$root PK_LOCAL_UI_PORT=18471 node agent-linux/dist/stage/agent.mjs &
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:18471/status && break; sleep 0.5; done
+          curl -fsS http://127.0.0.1:18471/status | grep '"status":"Not set up"'
+          kill %1
+      - name: Render an installer config (method B)
+        run: |
+          cat > "$RUNNER_TEMP/ci.env" <<'ENV'
+          PK_HOSTNAME=panel-ci
+          PK_DEVICE_NAME="CI panel"
+          PK_WIFI_SSID="Some IoT"
+          PK_WIFI_PSK='pa$$w#rd `x` "q"'
+          PK_WIFI_COUNTRY=DK
+          PK_ADMIN_USER=pkadmin
+          PK_ADMIN_SSH_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC ci@example"
+          PK_CONTROLLER_URL=https://panelkeeper.example.com
+          PK_ENROLLMENT_TOKEN=pk_enr_ci
+          PK_TIMEZONE=Etc/UTC
+          PK_KEYBOARD=dk
+          PK_AGENT_TARBALL=../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz
+          ENV
+          installer-linux/build.sh --cidata --env "$RUNNER_TEMP/ci.env" --out "$RUNNER_TEMP/out"
+          python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1]))["autoinstall"]; print(d["identity"]["hostname"], list(d["network"]["wifis"]["wlan0"]["access-points"]))' "$RUNNER_TEMP/out/cidata/user-data"
+          ! grep -rqF 'pa$$w' "$RUNNER_TEMP/out/cidata"
+
+  android-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Test, check style and build
+        working-directory: agent-android
+        run: ./gradlew :core:test ktlintCheck :app:assembleDebug --console=plain
+
+  homey-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Ready for the App Store
+        working-directory: homey-app
+        # The Homey CLI, only for this check; the app itself has no runtime dependencies.
+        run: npx --yes homey@4 app validate --level publish
+      - name: app.json matches .homeycompose
+        run: git diff --exit-code -- homey-app/app.json
+
+  # Only a test: release.yml publishes the image, from tags.
+  controller-image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: panelkeeper/controller
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build -t "$IMAGE:ci" .
+      - name: Smoke test
+        run: controller/scripts/smoke-test-image.sh "$IMAGE:ci"

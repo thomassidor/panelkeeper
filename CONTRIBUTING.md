@@ -1,0 +1,70 @@
+# Contributing
+
+Thanks for helping. Bug reports, hardware reports ("it works on my tablet", or what didn't) and
+pull requests are all welcome. For a bigger change, open an issue first, so we can agree on the
+approach before you spend time on it.
+
+## Setting up
+
+You need Node.js 24 and git. pnpm comes through Corepack:
+
+```sh
+corepack enable
+pnpm install
+pnpm demo        # a controller with simulated tablets, at http://127.0.0.1:8470
+pnpm check       # typecheck, lint, format check and tests: what CI runs for TypeScript
+```
+
+`pnpm demo` prints the admin password and an API token. The person-detection and video tests need
+`ffmpeg` on the PATH.
+
+The other parts need more:
+
+| Part | Needs | Check |
+|---|---|---|
+| Linux installer | Linux or WSL2 with `python3`, `python3-yaml`, `xorriso`; for the VM test also QEMU with KVM and OVMF | `python3 -m unittest discover -s installer-linux/test`, then `installer-linux/test-vm.sh` |
+| Android app | JDK 17+, the Android SDK (`agent-android/README.md`) | `cd agent-android && ./gradlew :core:test ktlintCheck :app:assembleDebug` |
+| Homey app | the Homey CLI (`npm i -g homey`) | `cd homey-app && homey app validate --level publish` |
+| Controller image | Docker | `docker build -t panelkeeper .`, then `controller/scripts/smoke-test-image.sh panelkeeper` |
+
+## How the project is organised
+
+- `docs/` holds the design: architecture, protocol, and one document per part. Each ends with
+  **Decisions**: what was chosen where the design left a choice, and why. When a change makes a
+  document wrong, fix the document in the same pull request. Add a new decision at the end of its
+  list; don't renumber, since code comments refer to them by number.
+- `packages/protocol` is the wire protocol between controller and tablets. A change to it updates
+  `docs/02-protocol.md` and the JSON Schemas (`pnpm gen:schemas`), and bumps `PROTOCOL_VERSION`
+  if older agents or controllers would no longer understand it.
+- `tools/simulator` runs fake tablets; most controller tests use it.
+
+## Pull requests
+
+- Write or update the tests first, then the code.
+- One concern per commit, in [Conventional Commits](https://www.conventionalcommits.org/) style:
+  `feat(controller): …`, `fix(agent-linux): …`, `docs: …`.
+- Keep dependencies few. Say in the pull request why a new one is needed.
+- Never commit secrets: Wi-Fi passwords, enrollment tokens, API tokens and signing keys belong
+  in the gitignored `.env` and `secrets/` files. Commit a `*.example` file instead.
+- Devices only connect out to the controller; don't add network ports on them (localhost is
+  fine). Remote commands (`system.exec`) stay off unless a device's config turns them on.
+- An installer change must pass `installer-linux/test-vm.sh` before anyone puts it on a USB
+  stick. Say in the pull request which hardware you tried a change on, if any; CI has none.
+
+## Releases
+
+All components share one version. To release one, a maintainer:
+
+1. Sets the version in every `package.json`, `homey-app/.homeycompose/app.json` (then runs
+   `homey app validate` to regenerate `app.json`), `controller/src/version.ts`,
+   `agent-linux/src/version.ts` and `baseVersion` in `agent-android/app/build.gradle.kts`.
+2. Moves the changes under a new heading in `CHANGELOG.md`.
+3. Tags the merged commit (`git tag v0.3.0 && git push origin v0.3.0`). The release workflow
+   tests the controller image on amd64 and arm64, publishes it, and makes the GitHub Release from
+   the changelog.
+4. Publishes the Homey app with `homey app publish`.
+
+By contributing, you agree that your contribution is licensed under the Apache License 2.0
+(`LICENSE`), like the rest of the project.
+
+Security problems: see [SECURITY.md](SECURITY.md); please don't open a public issue for them.

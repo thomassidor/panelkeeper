@@ -1,0 +1,17 @@
+#!/bin/sh
+# Started by panelkeeper-kiosk.service as user `kiosk` on tty1: sway with Chrome full-screen.
+# Rotation and zoom come from the device config via kiosk.env, written by the agent.
+PK_ROTATION=normal
+PK_ZOOM=1
+[ -r /var/lib/panelkeeper/kiosk.env ] && . /var/lib/panelkeeper/kiosk.env
+export PK_ROTATION PK_ZOOM
+
+# No GPU render node (a VM): use wlroots' software renderer.
+if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+  export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
+fi
+
+# A fresh config each start, so a rotation change applies when the agent restarts the kiosk.
+config="${XDG_RUNTIME_DIR:-/tmp}/panelkeeper-sway.conf"
+/opt/panelkeeper/bin/kiosk-config >"$config" || exit 1
+exec sway --config "$config"

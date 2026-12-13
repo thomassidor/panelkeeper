@@ -1,0 +1,21 @@
+{
+  "name": "@panelkeeper/agent-core",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "The protocol half of a Panelkeeper agent, shared by the Linux agent and the simulator",
+  "exports": {
+    ".": {
+      "panelkeeper-source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "dependencies": {
+    "@panelkeeper/protocol": "workspace:*",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

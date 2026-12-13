@@ -1,0 +1,27 @@
+# Panelkeeper controller. See deploy/README.md.
+# Copy controller.env.example to controller.env next to this file, fill it in, then:
+#   docker compose up -d
+services:
+  panelkeeper:
+    # 0.2 follows the 0.2.x releases. A new minor version may need changes (CHANGELOG.md).
+    image: ghcr.io/thomassidor/panelkeeper:0.2
+    # Or build it from a checkout of the repo:
+    # build: { context: .., dockerfile: Dockerfile }
+    container_name: panelkeeper
+    restart: unless-stopped
+    env_file: controller.env
+    environment:
+      PK_DATA_DIR: /data
+      PK_PORT: '8470'
+      # Live video for Homey (RTSP). Use the same number here and under ports, or leave both out
+      # to turn live video off.
+      PK_RTSP_PORT: '8554'
+    ports:
+      # Only your reverse proxy talks to this port. If the proxy runs on another machine, publish
+      # it on this machine's LAN address instead, and firewall it to the proxy.
+      - '127.0.0.1:8470:8470'
+      # Live video: Homey connects to this port directly. Never forward it from the internet.
+      - '8554:8554'
+    volumes:
+      # The database, uploaded updates and daily backups. Must be writable by uid 1000.
+      - ./data:/data

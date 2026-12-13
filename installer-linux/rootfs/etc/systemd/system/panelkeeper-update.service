@@ -1,0 +1,8 @@
+[Unit]
+Description=Panelkeeper: installs a signed update, or goes back if it doesn't work
+Documentation=https://github.com/thomassidor/panelkeeper/blob/main/docs/04-agent-linux.md
+
+[Service]
+Type=oneshot
+ExecStart=/opt/panelkeeper/lib/update.py apply
+TimeoutStartSec=15min

@@ -1,0 +1,130 @@
+# 03 — Controller
+
+Node.js 24 LTS + TypeScript. Suggested libraries: Fastify (HTTP), `ws` (WebSocket), `better-sqlite3` (storage), `@node-rs/argon2` (hashing), `tweetnacl` or Node's `crypto` Ed25519 (signatures), `qrcode` (QR generation). Admin UI: server-rendered HTML + a little vanilla JS or Preact. No build-heavy frontend frameworks.
+
+## 1. Deployment
+
+- Single image `ghcr.io/thomassidor/panelkeeper`, multi-arch (amd64 and arm64).
+- `deploy/docker-compose.yml` for any Docker host (a NAS or small home server):
+  - Volume `/data` → SQLite DB, artifacts, generated installer files.
+  - Env: `PK_PUBLIC_URL` (what devices use), `PK_PORT` (default 8470), `PK_RTSP_PORT` (live video; off if unset), `PK_ADMIN_PASSWORD_HASH`, `PK_ALLOW_INSECURE_HTTP` (default false), `PK_LOG_LEVEL`.
+- Health check: `GET /healthz` → `200 {"ok":true,"version":"…","build":"…"}` (`build` is `null` outside a published image).
+- Backups: back up the `/data` volume with the host's own backups; `deploy/README.md` says how. The controller also keeps daily copies of its database there (Decision 15).
+
+## 2. Data model (SQLite)
+
+```
+devices(id PK, name, platform, model, serial, created_at, last_seen_at, revoked_at,
+        secret_hash, agent_version, protocol, capabilities JSON, hello JSON)
+device_state(device_id PK FK, state JSON, updated_at)
+device_config(device_id PK FK, version INT, config JSON, updated_at, applied_version INT, apply_errors JSON)
+enrollment_tokens(token_hash PK, created_at, expires_at, max_uses, use_count, used_at, used_by_device_id, label, platform)
+api_tokens(id PK, name, token_hash, created_at, last_used_at, revoked_at)
+artifacts(id PK, platform, version, filename, sha256, signature, size, uploaded_at)
+deployments(id PK, artifact_id FK, device_id FK, status, created_at, finished_at, error)
+audit_log(id PK, ts, actor, device_id, action, params JSON, result JSON)
+```
+Config defaults live in code; `device_config.config` stores the full merged object so agents always receive a complete config.
+
+## 3. REST API (`/api/v1`, for Homey app and scripts)
+
+Auth: `Authorization: Bearer pk_api_…`, or the admin UI's session cookie. A few things are for the admin session only (marked below). JSON everywhere except media.
+
+| Method & path | Purpose |
+|---|---|
+| `GET /devices` | List devices with online flag, capabilities, latest state |
+| `GET /devices/:id` | One device incl. config and state |
+| `PATCH /devices/:id` | Rename |
+| `DELETE /devices/:id` | Revoke (closes WS with 4003) |
+| `GET /devices/:id/config` | Desired config + applied version |
+| `PATCH /devices/:id/config` | JSON merge-patch; bumps version; pushes to device if online. Turning on `linux.execAllowed` or `linux.execAsRoot` needs the admin session (Decision 26) |
+| `POST /devices/:id/commands` | `{ name, params }` → waits for `result` (default timeout 10 s) → `200 { ok, data }` / `409 device_offline` / `504 timeout`. `system.exec` needs the admin session (403 `forbidden` with a token) |
+| `GET /devices/:id/screen.jpg` | Fresh screenshot (runs `screen.capture`). Query: `maxWidth`, `quality` |
+| `GET /devices/:id/camera.jpg` | Fresh camera snapshot. Query: `cameraId` (default: the first camera), `maxWidth` |
+| `GET /devices/:id/screen.mjpeg` | Live MJPEG (`multipart/x-mixed-replace`). Starts stream on first viewer, stops 5 s after last viewer leaves. Query: `fps`, `maxWidth` |
+| `GET /devices/:id/camera.mjpeg` | Same for a camera. Query: also `cameraId` (default: the first camera) |
+| `POST /devices/:id/video` | Live video from a camera, for Homey. Body: `{ cameraId? }` (default: the first camera). Returns `{ url }`, an RTSP address. 404 `video_off` without `PK_RTSP_PORT` (Decision 23) |
+| `GET /events` | Server-Sent Events: `device.online`, `device.offline`, `device.state` (patch), `device.event`, `device.config.applied`, `deployment`. Supports `Last-Event-ID` replay from a 500-event ring buffer |
+| `POST /enrollment-tokens` | `{ label, platform, ttlHours?, maxUses? }` → `{ id, token, expiresAt, androidQr?: { png (base64), payload } }` |
+| `GET /enrollment-tokens` | List, each with its `id` (no plaintext tokens) |
+| `DELETE /enrollment-tokens/:id` | Deletes the token, so nothing more can enroll with it; devices already enrolled are unaffected. 204, or 404 if unknown. Audited |
+| `POST /artifacts` | Uploads a signed update: the body is a `.pkupdate` file, sent as `application/octet-stream` (Decision 19). Controller computes sha256 and verifies signature against configured public key |
+| `GET /artifacts` | List |
+| `DELETE /artifacts/:id` | Deletes the file; 409 while a device waits for it |
+| `POST /deployments` | `{ artifactId, deviceIds: [] \| "all-<platform>" }` → sends `agent.update` to online devices, queues the rest until they reconnect |
+| `GET /deployments` | Status per device |
+| `DELETE /deployments/:id` | Cancels one that is still waiting for its device |
+| `GET /audit?deviceId=&limit=` | Audit log |
+| `POST /api-tokens`, `GET /api-tokens`, `DELETE /api-tokens/:id` | Token management (admin session only) |
+
+Media relay rules:
+- Multiple viewers of the same device's screen, or of the same camera, share one agent stream (fan-out in the controller).
+- The controller sends `stream.keepalive` to the agent every 5 s while viewers exist.
+- Snapshot endpoints cache the last JPEG for 2 s to absorb bursts (Homey may poll).
+
+## 4. Agent endpoints
+
+- `POST /agent/enroll` — see protocol §1.1.
+- `GET /agent/ws` — WebSocket.
+- `GET /agent/artifacts/:id/:filename` — authenticated with device credentials.
+- `GET /agent/android/provision.apk` — the current Android agent APK for QR provisioning (unauthenticated, but only the latest signed release; it's useless without an enrollment token).
+
+## 5. Admin UI (`/`)
+
+Password login. Pages:
+1. **Devices** — cards with name, online dot, battery, brightness, URL, agent version, a live-refreshing screenshot thumbnail (every 10 s while visible).
+2. **Device detail** — live screen (MJPEG), which keeps its shape before the first frame, has a large view (the whole window, full screen where the browser allows, at up to 1920 px), and on a device with `input` takes clicks, drags, typing and pasting as remote touch and keys (`02-protocol.md` Decision 17); live cameras (a button for each), controls (URL field, brightness slider, rotation, a rotation for each camera, screen on/off, reload, reboot), settings (a control for every config field, each saving only its own field; the maintenance PIN is hashed in the browser), config editor (JSON with schema validation), recent events, `logs.tail`, audit entries.
+3. **Enroll** — create token; for Android show the QR code full-screen; for Linux offer `autoinstall.yaml` download and the `PK_*` values to put in the installer `.env`.
+4. **Updates** — upload artifact, deploy to devices, see deployment status.
+5. **Settings** — API tokens, public URL, signing public key.
+
+## 6. Scheduling
+
+The controller does **not** run brightness schedules; agents apply `display.schedule` locally so it keeps working when the controller is down. The controller only stores and distributes it.
+
+## 7. Tests
+
+- Unit tests for config merge, token lifecycle, signature verification.
+- Integration tests boot the controller against an in-memory SQLite and connect 3 simulator agents: enroll → connect → config push → command round-trip → MJPEG fan-out → offline detection → OTA deployment queued while offline and delivered on reconnect.
+
+### Decisions
+
+1. **Enrollment tokens can be multi-use** (M0). `maxUses` defaults to 1, so production tokens stay single-use. A multi-use token lets `pnpm sim --count 3 --enroll <token>` enrol several simulated devices with one token, as the roadmap's M0 command implies. `used_at` / `used_by_device_id` record the most recent use; the audit log records every one.
+2. **Error bodies** for every non-2xx response, REST and agent endpoints alike, are `{ "error": { "code", "message" } }` (see `02-protocol.md` §1.1).
+3. **Node built-ins instead of native modules** (M1): `node:sqlite` replaces `better-sqlite3` and `crypto.argon2` replaces `@node-rs/argon2`. Both are in Node 24, so the image needs no native builds. Argon2id parameters: m=19456 KiB, t=2, p=1 (OWASP's minimum), stored as a PHC string.
+4. **The controller runs its TypeScript sources directly** (Node type stripping, `--conditions=panelkeeper-source`), in Docker too. There is no build step to forget; `tsc -b` only type-checks.
+5. **Agent authentication happens before the WebSocket upgrade completes**, so no message can arrive before the handlers are attached. Failures still upgrade and then close with 4003 (rather than answering HTTP 401), so agents see the close code from `02-protocol.md`'s table. A first message that fails the schema closes with 4010 if its `v` or `protocol` is unsupported and 4001 otherwise.
+6. **Admin sessions are in memory** (30 days, `HttpOnly`, `SameSite=Strict`, `Secure` on https). A restart logs the admin out. Cookie-authenticated requests that change anything must carry an `Origin` of the controller itself. API-token management needs the admin session; API tokens can't mint more API tokens. A failed login waits 750 ms.
+7. **Commands are serialised per device**, except `*.stream.start/stop`, which interleave (`02-protocol.md` §5). Unknown device → 404; bad params or a missing capability → 400 (`invalid_params` / `not_supported`); offline → 409 `device_offline`; no result → 504 `timeout`. Failures the agent reports return `200 { ok: false, error }`.
+8. **`persist: true`** on `display.setBrightness` and `kiosk.loadUrl` also patches the stored config (and bumps its version) once the command succeeds.
+9. **Config PATCH is an RFC 7396 merge patch** onto the stored full config. `null` resets a field to its default; the result must validate or nothing changes (400 `invalid_config`).
+10. **Snapshots** (`screen.jpg`, `camera.jpg`) are cached for 2 s per device, source, camera and size, and concurrent requests share one capture. They are not written to the audit log, because Homey polls them.
+11. **MJPEG**: all viewers of one device's screen, or of one camera, share one agent stream with the options of the first viewer. Keepalive every 5 s; the stream stops 5 s after the last viewer leaves. A viewer with more than 1 MB unsent is skipped for that frame.
+12. **SSE ids** are `<epoch>-<seq>`, where the epoch changes on every restart. A `Last-Event-ID` from another epoch, or older than the 500-event buffer, gets an `event: resync` and the client should refetch. A comment heartbeat every 25 s keeps proxies from closing the stream.
+13. **Android provisioning QR**: the Wi-Fi password is only put in the QR in the response, never stored or audited. The admin extras bundle carries `controllerUrl`, `enrollmentToken` and `name`. The signature checksum is read from the newest uploaded Android app, which `/agent/android/provision.apk` serves. Until one is uploaded that is a 404, and the UI warns that the code won't work. An app signed with another key than the last one is refused.
+14. **New devices start with** `kiosk.url = <PK_PUBLIC_URL>/welcome` (a "panel ready" page) and `timezone = PK_TIMEZONE` (default UTC).
+15. **Backups**: the controller writes a consistent `VACUUM INTO` copy to `/data/backups/` at start-up and daily, and keeps 7, because a file copy of a live WAL database can be torn.
+16. **Releases publish a public image**, `ghcr.io/thomassidor/panelkeeper`, from version tags: a GitHub Actions release workflow builds it for amd64 and arm64. CI builds and smoke-tests the image on every push but doesn't publish it. For those who deploy their own builds, `pnpm deploy:controller` builds an image from any checkout and pushes it to a registry of your own, set in a gitignored `deploy/local.env` (`PK_DEPLOY_IMAGE`, `PK_CONTROLLER_URL`). The controller's host pulls the image itself, so the machine that builds it needs no login there. `/healthz` reports the `build`, which is how the command knows that the controller runs it.
+17. ~~**Deviation:** the §7 integration test doesn't cover "OTA deployment queued while offline" yet.~~ Covered since OTA was built (`controller/test/updates.test.ts`).
+18. **Enrollment tokens can be deleted** (added after M1), so a token that leaked can be cancelled before it expires. It is deleted outright, not marked revoked: the audit log keeps the record (`enrollment-token.delete`, with label and use count). Its `id` in the API is the SHA-256 hash it is stored under. The token is 256 random bits, so the hash reveals nothing, and no schema change was needed.
+19. **An update is uploaded as one file**, `panelkeeper-<platform>-<version>.pkupdate`: one line of JSON (`{ panelkeeper: 1, platform, version, size, sha256, signature }`) and then the artifact. There is no separate signature to lose, and streaming the body to disk needs no multipart parser. `pnpm release:linux` writes it. Only the artifact is kept, in `<data>/artifacts`.
+20. **Every installation has its own update key, and `PK_ARTIFACT_PUBLIC_KEY` is required.** `pnpm signing-key` makes the key pair: the private half stays in `secrets/signing.key` on the machine that builds releases, and the command prints the public half for the controller's settings. The controller doesn't start without a usable key, so an installation can't end up trusting someone else's. (Until the public release the public key was committed and was the default; anyone building from the repository would have had tablets trusting its author's key.)
+21. **A deployment is** `pending` (the device is offline), `sent` (installing), `done`, `failed` or `cancelled`. A `hello` with the new version makes it `done`; `agent.updateFailed`, an error, or 15 minutes without either make it `failed`. A newer deployment to the same device replaces one that is still `pending`; one that is `sent` has to end first (409).
+22. **Any signed version can be deployed, including an older one**, so a bad release can be undone by deploying the one before it.
+23. **Live video is RTSP, served by the controller itself** on `PK_RTSP_PORT` (8554 in the compose file; unset turns it off). The H.264 comes from the tablet, or ffmpeg in the image makes it of the camera's JPEGs at 10 fps; the controller passes it on as RTP packets over TCP. This replaces the go2rtc sidecar of the first plan: one container and no second set of credentials, for a few hundred lines of code. Homey only asks for an address, so the server behind it can still be swapped.
+    - A camera runs only while someone watches; all viewers of a camera share it. At most 4 cameras are encoded here at once, two threads each.
+    - The address contains a random ticket, valid for an hour to start watching, in place of a login. RTSP isn't encrypted, so anyone who can listen in on the LAN could see the video. The port must never be opened to the internet.
+    - **`video.encoder` in a device's config says where to encode** (Homey's device settings have it too). With `auto`, a tablet that reports `camera.h264` does it, at 15 fps and about 2 Mbit/s. The controller then only cuts the stream into packets, without ffmpeg. If the tablet can't start, or sends no video for 8 s while starting, the controller encodes after all; `tablet` rules that out. A change counts from the next time someone starts watching.
+
+24. **Person detection runs on the controller for tablets that can't do it** (December 2026). A device whose config names a camera in `detection`, with `where` "controller", or "auto" and no `camera.detect`, gets one shared JPEG stream of that camera (2 fps, 640 wide); the controller looks at it with the same code the Linux agent uses (`packages/detect`), and publishes `person` events as if the tablet had sent them. With `wakeScreen` it sends `display.setPower` when someone comes and, if it woke the screen, when they have gone. It starts and stops as devices connect and their config changes, and tries again 10 s after a stream ends by itself.
+    - **The model is YOLOX-nano** (Megvii, Apache-2.0, 3.7 MB, committed in `packages/detect/model`), run by ONNX Runtime (`onnxruntime-node`, MIT) on one thread: about 20 ms a picture in the controller image on a desktop. It finds people among COCO's 80 kinds of things; nothing else is used. ffmpeg makes each picture the model's input, so no image library is needed. YOLOv8 was not used: it is AGPL.
+    - **ONNX Runtime's Linux build sends usage data to Microsoft** (`mobile.events.data.microsoft.com`) unless `ORT_DISABLE_TELEMETRY` is set when it loads. `packages/detect` sets it before loading the library, and the image sets it too. In the image without it, the library starts its telemetry (its log says so); with it, it doesn't.
+    - **The image keeps only ONNX Runtime's binaries for its own architecture**, Linux x64 or arm64 (about 46 MB); the package carries every platform's (300 MB).
+    - Someone counts as gone after 10 s without a sighting (`goneAfterMs`), so a person the model misses in a picture or two, or who turns away for a moment, doesn't make Homey's motion sensor flicker. It was a minute at first, which kept the alarm on too long after people had left.
+
+Recorded while preparing the public release (December 2026):
+
+25. **Logins take turns.** The controller checks one admin password at a time; each wrong one holds the next login back for longer (1 s, doubling up to 30 s) until the right one is given, and more than 8 waiting logins are refused at once ("too many login attempts"). Wrong logins are audited. It needs no client addresses, so it works the same with or without a reverse proxy, and parallel guesses can't use argon2 to run the controller out of memory.
+26. **Only the admin can turn on remote commands or send `system.exec`.** `system.exec` can run anything on a tablet, so an API token (Homey's, or a script's) gets 403 `forbidden` for a config patch that turns `linux.execAllowed` or `linux.execAsRoot` on, and for the command itself. A token may still turn them off, and change other settings while they are on.
+27. **`PK_TRUST_PROXY=true` takes client addresses from `X-Forwarded-For`**, for the audit log. It is off by default, because without a proxy that sets the header anyone could write their own address there. Turn it on only behind a reverse proxy.
+28. **The admin UI follows `docs/design.md`** (December 2026): the teal header with the mark, the panel cards, the colours, and *panel* in place of *device* in its text (the API keeps `device`). Its fonts are served from `/ui/fonts/` and its mark and favicon from `/ui/mark.svg` and `/ui/mark-night.svg`; `/ui/` serves only the files `UI_FILES` lists. The login page sits on the brand teal, and `/welcome`, which a tablet shows, in the panels' night colours with large type.

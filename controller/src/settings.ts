@@ -1,0 +1,92 @@
+import { parsePublicKey } from '@panelkeeper/protocol';
+
+/** Controller settings, from `PK_*` environment variables (docs/03-controller.md §1). */
+export interface Settings {
+  /** Base URL devices and Homey use, e.g. https://panelkeeper.example.com */
+  publicUrl: string;
+  port: number;
+  host: string;
+  /** Where live video is served (RTSP); null turns it off. */
+  rtspPort: number | null;
+  /** argon2id PHC string for the admin password. Empty = admin UI login disabled. */
+  adminPasswordHash: string;
+  /** Allow plain-HTTP public URLs (development only). */
+  allowInsecureHttp: boolean;
+  /** Take the client address from X-Forwarded-For: only behind a reverse proxy that sets it. */
+  trustProxy: boolean;
+  logLevel: string;
+  /** Directory for the SQLite DB and other state. `:memory:` keeps everything in memory (tests). */
+  dataDir: string;
+  /** Timezone put in new devices' config. */
+  defaultTimezone: string;
+  /** Ed25519 public key updates must be signed for, `ed25519:<base64>`. */
+  artifactPublicKey: string;
+  /** Protocol timings; tests shorten these. */
+  timing: {
+    pingIntervalMs: number;
+    offlineAfterMs: number;
+    helloTimeoutMs: number;
+    streamKeepaliveIntervalMs: number;
+    streamIdleStopMs: number;
+    /** How long a tablet that encodes video itself may send none. */
+    videoStallMs: number;
+    snapshotCacheMs: number;
+    /** How long a device has to install an update and come back. */
+    updateTimeoutMs: number;
+  };
+}
+
+export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings {
+  const s: Settings = {
+    publicUrl: (env.PK_PUBLIC_URL ?? '').replace(/\/+$/, ''),
+    port: Number(env.PK_PORT ?? 8470),
+    host: env.PK_HOST ?? '0.0.0.0',
+    rtspPort: env.PK_RTSP_PORT ? Number(env.PK_RTSP_PORT) : null,
+    adminPasswordHash: env.PK_ADMIN_PASSWORD_HASH ?? '',
+    allowInsecureHttp: env.PK_ALLOW_INSECURE_HTTP === 'true',
+    trustProxy: env.PK_TRUST_PROXY === 'true',
+    logLevel: env.PK_LOG_LEVEL ?? 'info',
+    dataDir: env.PK_DATA_DIR ?? '/data',
+    defaultTimezone: env.PK_TIMEZONE ?? 'UTC',
+    artifactPublicKey: env.PK_ARTIFACT_PUBLIC_KEY ?? '',
+    timing: {
+      pingIntervalMs: 20_000,
+      offlineAfterMs: 45_000,
+      helloTimeoutMs: 5_000,
+      streamKeepaliveIntervalMs: 5_000,
+      streamIdleStopMs: 5_000,
+      videoStallMs: 8_000,
+      snapshotCacheMs: 2_000,
+      updateTimeoutMs: 15 * 60_000,
+    },
+  };
+  validateSettings(s);
+  return s;
+}
+
+export function validateSettings(s: Settings): void {
+  if (!s.publicUrl)
+    throw new Error('PK_PUBLIC_URL is required, e.g. https://panelkeeper.example.com');
+  const url = new URL(s.publicUrl);
+  if (url.protocol === 'http:' && !s.allowInsecureHttp) {
+    throw new Error(
+      'PK_PUBLIC_URL is http://; set PK_ALLOW_INSECURE_HTTP=true to allow that (development only)',
+    );
+  }
+  if (!parsePublicKey(s.artifactPublicKey)) {
+    throw new Error(
+      'PK_ARTIFACT_PUBLIC_KEY is required: the public key your updates are signed with, ' +
+        'ed25519:<base64>. `pnpm signing-key` makes the key pair and prints it (docs/updates.md).',
+    );
+  }
+  if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535)
+    throw new Error('PK_PORT is invalid');
+  const { rtspPort } = s;
+  if (rtspPort !== null && (!Number.isInteger(rtspPort) || rtspPort < 1 || rtspPort > 65535))
+    throw new Error('PK_RTSP_PORT is invalid');
+}
+
+/** WebSocket URL devices connect to. */
+export function agentWsUrl(s: Settings): string {
+  return s.publicUrl.replace(/^http/, 'ws') + '/agent/ws';
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@panelkeeper/simulator",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Fake Panelkeeper agents (and a stub controller) for development and integration tests",
+  "exports": {
+    ".": {
+      "panelkeeper-source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "dependencies": {
+    "@panelkeeper/agent-core": "workspace:*",
+    "@panelkeeper/protocol": "workspace:*",
+    "jpeg-js": "^0.4.4",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

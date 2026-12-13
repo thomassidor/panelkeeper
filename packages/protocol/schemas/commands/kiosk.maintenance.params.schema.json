@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "minutes"
+  ],
+  "properties": {
+    "minutes": {
+      "minimum": 1,
+      "maximum": 60,
+      "type": "integer"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/kiosk.maintenance.params.schema.json"
+}

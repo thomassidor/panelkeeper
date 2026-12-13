@@ -1,0 +1,32 @@
+node_modules/
+dist/
+homey-app/.homeybuild/
+build/
+.gradle/
+*.iso
+.env
+secrets/
+*.jks
+keystore.properties
+local.properties
+data/
+coverage/
+*.tsbuildinfo
+.sim-state*.json
+
+# Deployment env files (examples are committed)
+deploy/*.env
+
+# Linux installer output (contains Wi-Fi key and enrollment token)
+installer-linux/out/
+__pycache__/
+
+# Per-tablet installer settings (Wi-Fi key, enrollment token)
+installer-linux/*.env
+!installer-linux/.env.example
+
+# Your own deploy target for deploy:controller and update:tablets
+deploy/local.env
+
+# Local Claude Code settings
+.claude/

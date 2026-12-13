@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["src", "scripts", "test"],
+  "references": [
+    { "path": "../packages/protocol" },
+    { "path": "../packages/agent-core" },
+    { "path": "../packages/detect" },
+    { "path": "../tools/simulator" }
+  ]
+}

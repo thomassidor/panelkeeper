@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "maxWidth": {
+      "minimum": 16,
+      "maximum": 7680,
+      "type": "integer"
+    },
+    "quality": {
+      "minimum": 1,
+      "maximum": 100,
+      "type": "integer"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/screen.capture.params.schema.json"
+}

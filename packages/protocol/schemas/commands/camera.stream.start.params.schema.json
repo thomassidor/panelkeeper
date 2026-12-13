@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "streamId",
+    "fps"
+  ],
+  "properties": {
+    "streamId": {
+      "pattern": "^[0-9A-Za-z_-]{1,16}$",
+      "type": "string"
+    },
+    "cameraId": {
+      "type": "string"
+    },
+    "codec": {
+      "anyOf": [
+        {
+          "const": "jpeg",
+          "type": "string"
+        },
+        {
+          "const": "h264",
+          "type": "string"
+        }
+      ]
+    },
+    "fps": {
+      "minimum": 1,
+      "maximum": 15,
+      "type": "integer"
+    },
+    "maxWidth": {
+      "minimum": 16,
+      "maximum": 7680,
+      "type": "integer"
+    },
+    "quality": {
+      "minimum": 1,
+      "maximum": 100,
+      "type": "integer"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/camera.stream.start.params.schema.json"
+}

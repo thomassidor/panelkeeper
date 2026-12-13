@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+# Made by the Homey CLI from .homeycompose
+homey-app/app.json
+dist/
+agent-android/**/build/
+agent-android/.gradle/
+coverage/
+packages/protocol/schemas/
+# Specs and notes keep their hand-written layout (and the doc-example test reads 02-protocol.md).
+*.md

@@ -1,0 +1,288 @@
+# 04 — Linux agent and USB installer
+
+Tested on: Dell Venue 11 Pro 7130 vPro (x86-64), called the tested tablet below. Should work on any x86-64 tablet or mini-PC with a touchscreen; [hardware.md](hardware.md) lists tested hardware and known limits.
+
+## Part A — USB installer (`installer-linux/`)
+
+### Goal
+You flash a stock **Ubuntu Server 24.04 LTS** ISO to a USB stick, run one script that adds the config, boot the tablet from it, confirm the wipe with one long touch, and walk away. When it's done, the tablet shows the kiosk and appears online in the controller.
+
+### Mechanism
+Ubuntu autoinstall (Subiquity) with a NoCloud datasource:
+- `installer-linux/build.sh` reads `installer-linux/.env` and renders `autoinstall.yaml` from `autoinstall.yaml.tmpl`.
+- Two supported delivery methods (document both, default to A):
+  - **A. Remastered ISO:** `build.sh --iso ubuntu-24.04.x-live-server-amd64.iso` produces `panelkeeper-installer.iso` with `autoinstall.yaml` at the ISO root and the GRUB entry set to `autoinstall` with a short timeout. Use `xorriso`; no root needed. Flash it with balenaEtcher or Rufus.
+  - **B. Second partition:** write the stock ISO, then a small FAT partition labelled `CIDATA` containing `user-data` and `meta-data`. Fallback if remastering fails.
+- `build.sh` refuses to run if any required `.env` value is missing and never echoes secrets.
+
+### `.env` (gitignored; `.env.example` committed)
+```
+PK_HOSTNAME=panel-hallway
+PK_WIFI_SSID=IoT
+PK_WIFI_PSK=…
+PK_WIFI_COUNTRY=US
+PK_ADMIN_USER=pkadmin
+PK_ADMIN_SSH_PUBKEY="ssh-ed25519 AAAA…"
+PK_CONTROLLER_URL=https://panelkeeper.home.example
+PK_ENROLLMENT_TOKEN=pk_enr_…
+PK_DEVICE_NAME=hallway
+PK_TIMEZONE=Etc/UTC
+PK_KEYBOARD=us
+PK_AGENT_TARBALL=../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz   # bundled on the stick
+```
+
+### What autoinstall does
+1. Network: `wifis` in netplan for `PK_WIFI_SSID`; Ethernet via DHCP also enabled (fallback adapter).
+2. Storage: whole-disk, LVM off, ext4. **Wipes the internal disk** — README must say so in bold. Before anything touches a disk, the installer asks for a confirmation (Decision 13).
+3. Identity: `PK_ADMIN_USER` with SSH key only (no password login over SSH); a random console password printed nowhere (recovery = reinstall).
+4. `ssh: install-server: true`, `allow-pw: false`.
+5. Packages: `sway ffmpeg i965-va-driver intel-media-va-driver v4l-utils iw wpasupplicant polkitd unattended-upgrades curl jq` (sway replaced `cage wlr-randr`, Decision 26), plus a Chromium build and Node.js 24 LTS (both discussed below).
+   - Chromium on Ubuntu 24.04 is a snap. Prefer the **bundled Node runtime + Chromium from a non-snap source** (Debian bookworm `chromium` package via pinned repo, or Google Chrome `.deb`): whichever runs reliably as a kiosk with `--remote-debugging-port`. Decision 1 records the choice.
+   - Node.js comes bundled in the agent tarball (Decision 2).
+6. `late-commands`: copy the agent tarball from the install media to `/opt/panelkeeper/releases/<version>`, create `current` symlink, write `/etc/panelkeeper/bootstrap.json` `{controllerUrl, enrollmentToken, name}` (mode 600), enable systemd units.
+7. Power: disable suspend/hibernate (`systemd-logind` HandleLidSwitch etc. → ignore; mask sleep targets). `panelkeeper-power.service` saves power while the tablet runs (Decision 20).
+8. Unattended-upgrades for security updates, reboot window taken from config (`updates.osWindow`, default 03:00–05:00).
+
+### Testing (mandatory before an installer goes on a real tablet)
+`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a controller running locally in Docker, and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end.
+
+## Part B — Kiosk stack
+
+```
+systemd
+ ├── panelkeeper-kiosk.service   → sway (generated config) → chrome --kiosk … --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1
+ │                                  runs as user `kiosk` on tty1, auto-restarts
+ └── panelkeeper-agent.service   → /opt/panelkeeper/current/node /opt/panelkeeper/current/agent.mjs   (user `panelkeeper`, member of video,input,render groups)
+```
+- Chromium flags: `--kiosk --noerrdialogs --disable-session-crashed-bubble --disable-infobars --overscroll-history-navigation=0 --disable-pinch --check-for-update-interval=31536000 --user-data-dir=/var/lib/panelkeeper-kiosk/chrome`. Touch must work; verify `--touch-events=enabled` isn't needed.
+- Initial URL: a local status page served by the agent on `127.0.0.1:8471` ("Connecting to controller…", device name, IP). The agent navigates to the configured URL once config arrives.
+- Screen rotation: from config `linux.rotation` (`normal|90|180|270`, turning the picture clockwise), set in sway's config when the kiosk starts, with the touchscreen turned to match (Decision 24). A tablet's accelerometer is ignored in v1.
+
+## Part C — Agent (`agent-linux/`)
+
+Node.js 24 LTS, TypeScript, shares `packages/protocol`.
+
+### Modules
+| Module | Responsibility | Implementation |
+|---|---|---|
+| `connection` | Enrollment, WS, backoff, message routing | `ws` |
+| `config` | Persist last config to `/var/lib/panelkeeper/config.json`, apply diff, schedule | |
+| `display` | Brightness and power | `/sys/class/backlight/*/brightness` (needs udev rule granting group write); power off = backlight 0 (plus `bl_power` 4 for `offMode: off`) and a black overlay in the page (Decision 6) |
+| `kiosk` | Navigate, reload, clear cache, detect load errors, touch events | Chrome DevTools Protocol over `ws` (a ~100-line client, `cdp.ts`); `Page.navigate`, `Page.reload`, `Network.clearBrowserCache`, `Page.loadEventFired`, `Runtime` binding for touch |
+| `screen` | Capture and stream | CDP `Page.startScreencast` (JPEG) — captures exactly the kiosk, scaled, without disturbing the display (Decision 5) |
+| `camera` | Snapshot and stream | One `ffmpeg -f v4l2 -input_format mjpeg … -c:v copy` per open camera, split on JPEG SOI/EOI markers, and one more per viewer for what it wants: JPEG or H.264 (Decision 21), turned by `cameras.<id>.rotation` (Decision 27); detect devices from `/sys/class/video4linux` (capture nodes only: `index` 0) |
+| `encoder` | Finds a hardware H.264 encoder that works | `ffmpeg` with VAAPI on `/dev/dri/renderD*` |
+| `detection` | Watches a camera for people (`camera.detect`) | `packages/detect`: ONNX Runtime with YOLOX-nano, ffmpeg for the pictures (Decision 23) |
+| `telemetry` | Battery (`/sys/class/power_supply`), temps (`/sys/class/thermal`), Wi-Fi (`iw dev`), uptime, memory, disk | |
+| `update` | OTA per protocol §7: downloads, and asks the updater to install | The updater is `rootfs/opt/panelkeeper/lib/update.py` (Decision 18) |
+| `exec` | `system.exec` | `child_process.execFile` with timeout, no shell, gated by config |
+| `localui` | Status page on 127.0.0.1:8471 | |
+
+### Wake on touch
+When the screen is "off" (backlight 0 / output off), the agent listens on the touchscreen evdev device (`/dev/input/event*`, read by a `cat` process and parsed by the agent, Decision 17) and turns the screen on on any touch. Emits `event touch`.
+
+### Battery protection
+On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLimit` (default 80). Report `battery.health` from sysfs if available.
+
+### Permissions
+- udev rule: backlight writable by group `video`.
+- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a narrowly-scoped sudoers entry — off by default.
+
+### Tests
+- Unit tests with mocked sysfs (temp dir) and mocked CDP.
+- The QEMU test from Part A covers the integrated path (no backlight/camera in VM; agent must degrade gracefully and not report those capabilities).
+
+### Decisions
+
+1. **Google Chrome stable from Google's apt repo**, not the Chromium snap or Debian's Chromium. The
+   snap's confinement fights `cage` (Wayland socket and DRM access from a system service) and
+   `--user-data-dir` outside `~/snap`; Debian's package on Ubuntu needs apt pinning against a
+   foreign release and lags on security fixes. Chrome's .deb runs under `cage` with
+   `--ozone-platform=wayland` and `--remote-debugging-port`, and its repo is in
+   unattended-upgrades, so it stays patched. Its profile lives in the `kiosk` user's home,
+   `/var/lib/panelkeeper-kiosk/chrome` (Chrome ≥136 only allows remote debugging with a
+   non-default profile anyway).
+2. **Node is bundled with the agent.** The tarball holds the official Node 24 linux-x64 binary
+   (SHA-256 checked against nodejs.org's `SHASUMS256.txt` at build time), `agent.mjs` (the agent
+   and its workspace packages bundled by esbuild, so no `node_modules` on the tablet) and
+   `VERSION`. No NodeSource, and an agent update (M5) can update Node with it.
+3. **Wi-Fi: only the WPA PSK is written.** `build.sh` derives the 256-bit PSK from SSID and
+   passphrase (PBKDF2, as `wpa_passphrase` does) and puts that into netplan, so the passphrase
+   itself never reaches the ISO or the tablet. netplan's networkd backend needs the Wi-Fi interface
+   by name, not `match:`, and `netplan apply` fails when a named interface doesn't exist. So an
+   `early-command` rewrites `/autoinstall.yaml` (Subiquity re-reads it after early commands): the
+   Wi-Fi entry gets the detected interface name, or is dropped when there is no Wi-Fi card.
+4. **The installer powers off when done** (`shutdown: poweroff`) instead of rebooting, so a stick
+   left in can't start the install, and the wipe, again. You pull the stick and power it on.
+5. **Screenshots and screen streams use `Page.startScreencast`**, not `Page.captureScreenshot`.
+   Chrome scales a screenshot by briefly resizing the page on the real display, so the tested
+   tablet flickered whenever the admin UI showed its screen. A screencast doesn't touch the display. It
+   sends a frame at once and then only when the page changes, so a stream repeats the last frame
+   every second, and a screenshot is the first frame of a short screencast.
+6. **Screen off = backlight off plus a black overlay.** The agent injects a full-screen black
+   element into the page while the screen is off. It swallows the touch that wakes the screen (so
+   the wake-up tap doesn't press a button on the dashboard) and makes the screen black where there
+   is no backlight control (VMs, some panels). Turning the output off (`swaymsg output … power
+   off`) isn't used in v1: it's untested whether the wake-up touch still arrives with the only
+   output off.
+7. **Sudo.** The admin user logs in with an SSH key only and has no known password, so it gets
+   passwordless sudo (`/etc/sudoers.d/90-panelkeeper-admin`); the SSH key is the credential.
+   The `panelkeeper` user gets no sudo by default: `linux.execAsRoot` uses `sudo -n`, and
+   reports `forbidden` until the owner adds `/etc/sudoers.d/panelkeeper-exec` by hand.
+   Rebooting and restarting the kiosk go through polkit rules for that user only.
+8. **The Dell Venue 11 Pro's charge limit is in its BIOS** (Dell "Primarily AC use"), which doesn't expose
+   `charge_control_end_threshold`. The agent writes the threshold where sysfs has it and
+   otherwise does nothing; `battery.health` reports the wear (full vs design capacity).
+9. **Unattended-upgrades reboots at 03:30**, inside the default `updates.osWindow`. The agent runs
+   unprivileged and can't rewrite apt's config, so a different window from config isn't applied in
+   v1.
+10. **The VM test runs the controller in WSL**, not in Docker: it's the demo controller (in-memory)
+    run by the same Linux Node binary that ships in the tarball. The VM reaches it as
+    `10.0.2.2` through QEMU user-mode networking. Docker Desktop's ports aren't reachable from
+    a VM inside WSL without extra setup.
+11. **Rotation and zoom restart the kiosk browser.** The agent writes them to
+    `/var/lib/panelkeeper/kiosk.env` and restarts `panelkeeper-kiosk.service` (allowed by
+    polkit) when they change; the launcher applies them with sway's `output * transform`
+    (Decision 24) and Chrome's `--force-device-scale-factor`.
+12. **`agent.update` is reported as a capability only where the updater is installed** (Decision 18).
+13. **The installer asks before it erases the disk** (added after M2's VM test, so a stick booted
+    by accident on a PC erases nothing). The first early-command runs `confirm-wipe.py`. It
+    shows the disk it will erase on its own console and waits for a finger on the touchscreen,
+    or any key or mouse button, held for 3 seconds. A long hold, not a tap, so a stray touch
+    or keypress doesn't count. The power button never counts. It reads `/dev/input/event*`
+    directly, so a touch-only tablet can answer, and it picks up a keyboard plugged in while it
+    waits. No confirmation within 10 minutes, or the script failing, powers the machine off
+    before Subiquity touches a disk. The GRUB menu still starts by itself after 5 seconds,
+    because a tablet without a keyboard can't choose a GRUB entry. The VM test confirms by
+    holding Shift through QMP, after seeing the notice on the serial port.
+    The disk is the largest one that is neither the install media nor removable nor attached
+    by USB (`/sys/block/*/removable`, and `/usb` in its place in the device tree, since USB hard
+    disks often say they aren't removable). Once confirmed, it is pinned in `/autoinstall.yaml`
+    (`storage.layout.match.path`), so Subiquity erases the disk that was shown rather than
+    choosing again. Without such a disk it says so and powers off. (Until 0.2.0 Subiquity chose
+    the largest disk itself, which could be an external USB drive.)
+14. **The image leaves out the NVIDIA drivers**, so it fits a 4 GB stick (3.4 GB instead of 4.1).
+    `build.sh` drops `/pool/restricted/*nvidia*` from the ISO. Nothing that gets installed
+    depends on them, and the tested tablet has Intel graphics. It warns if the image grows past
+    3.8 GB again. The VM test boots the image as a USB stick rather than a CD, because that is
+    how tablets boot it.
+15. **The installer gets online itself before it offers to erase anything** (`network-up.py`,
+    the first thing the early-command runs). The first install on the tested tablet erased the disk and
+    then failed, because Subiquity can't get online over Wi-Fi in an unattended install. The live
+    system has no `wpa_supplicant`; Subiquity starts installing it in the background but
+    connects without waiting, gives up after 10 seconds, and then only uses the packages on the
+    stick. The script installs `wpa_supplicant` from the stick, connects, and wraps
+    `netplan apply` so that Subiquity's own attempt waits for a default route. If the Ubuntu
+    package server can't be reached, `confirm-wipe.py` shows why (wrong password, network not
+    found, no address, no internet) and powers off with nothing erased. `test-vm.sh --wifi`
+    tests this with a simulated access point (`mac80211_hwsim`), including the first restart.
+16. **Google Translate is off**, through a Chrome policy
+    (`/etc/opt/chrome/policies/managed/panelkeeper.json`). The `TranslateUI` flag it replaces no
+    longer works, so Chrome offered to translate the kiosk's pages on the tested tablet.
+17. **A `cat` process reads the touchscreen.** Reading its evdev node from Node blocks one of the
+    four file threads until somebody touches the screen, and can't be interrupted. On the tested
+    tablet the agent therefore took 90 seconds to stop, until systemd killed it. Each failed enrollment
+    also left one thread blocked, so after four of them the agent's DNS lookups hung and it
+    stopped retrying until the screen was touched.
+18. **Updates are installed by a small root service, not by the agent.** The agent is unprivileged
+    and can't write `/opt/panelkeeper` or `/etc`. It downloads the update to
+    `/var/lib/panelkeeper` and leaves a request there. `panelkeeper-update.path` sees the request
+    and runs `/opt/panelkeeper/lib/update.py`, which:
+    - copies the package out of the agent's reach and checks its signature against
+      `/opt/panelkeeper/update-key.pem`. The key comes with the installer, not from enrollment,
+      so neither the agent nor the controller can make a tablet run anything unsigned. It isn't
+      in the repository: the build writes it into the tarball's `rootfs/` from the signing key
+      (`pnpm signing-key`), the installer copies it from there, and so does every update.
+      `release:linux` refuses a tarball whose key isn't the one it signs with, and the updater
+      refuses a release without a key, because either would lock the tablet out of updates;
+    - replaces the system files too. The package is the agent tarball plus
+      `installer-linux/rootfs`, so Chrome policies, systemd units and the kiosk scripts update
+      the same way. Files that a release no longer has are removed. New Ubuntu packages are not
+      installed this way;
+    - switches `current`, restarts the agent, and restarts the kiosk if a system file changed;
+    - waits up to 60 seconds for the new agent to be accepted by the controller, and checks that
+      the kiosk stays up. If not, it restores every file and the old version, which then reports
+      why. If the tablet loses power meanwhile, `panelkeeper-update-recover.service` restores it
+      at the next boot, before the agent starts.
+
+    It is Python with only what Ubuntu itself installs (`python3`, `openssl`), so no update to
+    the agent or its Node can break the thing that undoes updates. An update whose own updater
+    doesn't start is refused. The release before the current one is kept on disk; older ones are
+    deleted.
+19. **Versions are `<base>-<commit>`**, e.g. `0.2.0-ba3c5ad` (`agent-linux/src/version.ts` has the
+    base), so every build has its own version without a manual bump. `pnpm release:linux`
+    refuses uncommitted changes.
+20. **Power saving is a short root script, not TLP or `powertop --auto-tune`.**
+    `panelkeeper-power.service` runs `/opt/panelkeeper/lib/power.py` at each boot. Those tools
+    also let the touchscreen and other devices sleep, which can break them; this only touches
+    - the CPU: the `powersave` governor, and the most efficient energy setting;
+    - Wi-Fi power saving;
+    - SATA and PCIe link power saving (not SATA's `min_power`, which can lose data);
+    - the sound hardware, and autosuspend for USB cameras.
+
+    The screen's brightness is never touched. Turbo stays on: without it the CPU takes longer over
+    the same work. If something gets flaky, `/etc/panelkeeper-power.json` turns a part off, or
+    turbo off: `{"wifi": false, "noTurbo": true}`. The parts are `cpu`, `noTurbo`, `wifi`,
+    `sata`, `pcie`, `audio` and `cameras`. Then run
+    `sudo systemctl restart panelkeeper-power`. Updates leave that file alone.
+
+    Stopping the service puts back the values from before, so undoing an update undoes the power
+    saving too. `journalctl -u panelkeeper-power` shows what it changed.
+21. **Video is encoded on the graphics chip, by ffmpeg with VAAPI**, which is what the tested
+    tablet's Haswell graphics have. At start the agent encodes a few pictures as a test, and reports
+    `camera.h264` only if that works; otherwise the controller encodes. If it doesn't, the log
+    says why (`video encoder: no (…)`), and it tries again whenever it connects. It needs the
+    driver package `i965-va-driver` (newer Intel chips: `intel-media-va-driver`). Ubuntu's
+    ffmpeg recommends both, so tablets installed before this probably have them. If not:
+    `sudo apt install i965-va-driver`, as updates don't install packages.
+
+    Only one process can have a camera open, so one ffmpeg reads it, at 1280×720, and each
+    viewer has another to make JPEGs or H.264 of its pictures. Before this, a snapshot failed
+    while somebody watched the camera.
+
+    The agent looks at the hardware, which includes this test, before it opens the connection,
+    not after: the controller hangs up if the hello isn't the first message, or takes over 5
+    seconds.
+
+22. **Cameras are called "Front camera" and "Rear camera"** where that can be told: from the firmware's `physical_location/panel` on the camera's USB device, else from "rear", "back", "front" or "user" in its name. If a tablet has a rear camera and one other camera, the other is the front one. Otherwise the label is the name up to its colon, with spaces for underscores: UVC names repeat themselves, and V4L2 cuts them at 31 characters (`Integrated_Webcam_8M: Rear Inte`). Labels that are the same get a number.
+
+23. **People are looked for on the tablet** (December 2026), with the controller's code (`packages/detect`, see `03-controller.md` Decision 24): two pictures a second, 640 wide, from the shared camera, one thread, about 16 ms a picture on a desktop. The agent reports `camera.detect` when the model loads, and watches the camera that `detection.cameraId` names unless `where` is "controller". It wakes the screen through the core, as a command would, so the state stays right.
+    The release carries ONNX Runtime's Linux x64 files in `node_modules/` (47 MB) and the model in `model/`, next to `agent.mjs`; the tarball grew from 46 to 64 MB. The updater and the installer unpack whatever the tarball holds, so neither changed.
+
+24. **Rotation is set in sway's config at start, and sway turns the touchscreen with it.** The
+    launcher (`/opt/panelkeeper/bin/kiosk`) writes a fresh config with `kiosk-config` each time
+    the kiosk starts: `output * transform` from `PK_ROTATION`, and `input type:touch
+    map_to_output <panel>` (the built-in eDP/LVDS/DSI panel from `/sys/class/drm`, else the first
+    connected screen), which is what makes wlroots turn touches with the picture. Rotation `N`
+    turns the picture `N` degrees clockwise on the panel, the same way Android's
+    `android.rotation` does (`05-agent-android.md`). sway's `output transform` turns clockwise
+    too, so `kiosk-config` passes the value straight through. Raw wlroots transforms, as
+    `wlr-randr` sets them, go the other way (transform 90 is counter-clockwise, as the Wayland
+    spec says): under cage the launcher had to swap 90 and 270, and carrying that swap over to
+    sway turned the VM test's picture the wrong way. Checked on the tested tablet: 180 shows the right way
+    up and taps land under the finger. Not yet checked there: 90/270.
+
+    History: rotation first ran `wlr-randr --transform` inside cage, with the touchscreen turned by
+    a libinput calibration matrix from a udev rule, because cage doesn't tie a touchscreen to its
+    output. On the tested tablet, cage 0.1.5 (Ubuntu 24.04) aborted on every `wlr-randr` change
+    (`wlr_scene_output_layout_add_output: Assertion 'solo->scene_output != so' failed`), so the
+    kiosk crashed every 2 s whenever it was rotated (Decision 26).
+
+25. **Connecting to Chrome's DevTools times out at every step** (5 s for the target list and for
+    the WebSocket handshake). On the tested tablet, after the kiosk restarted to apply a rotation, Chrome
+    took the agent's handshake while still starting and never answered. With no timeout,
+    `CdpClient.connect()` never settled, so the agent never tried again and the screen stayed on
+    the local start page. Now the attempt fails and is retried 2 s later.
+
+26. **The kiosk runs under sway, not cage** (December 2026). cage 0.1.5, the version in Ubuntu
+    24.04, crashes whenever an output setting changes at runtime (Decision 24), and has no way to
+    set a rotation at start. sway reads the rotation and the touchscreen mapping from its config
+    at start, so nothing changes the output while it runs. The generated config keeps it a
+    kiosk: no bar, no borders, no key bindings (so no way out of Chrome), no Xwayland, and the
+    pointer hidden after 1 s. When Chrome exits, `kiosk-session` runs `swaymsg exit` so systemd
+    restarts the whole kiosk, as it did when cage exited with its only client. VT switching
+    (Ctrl+Alt+F2) still works. Tablets installed with cage need `sway` installed once by hand
+    before the update that switches (updates don't install packages); without it the kiosk
+    doesn't start and the update undoes itself (Decision 18).
+27. **A camera's picture is turned in each viewer's ffmpeg**, by a filter ahead of the scaling (`transpose=clock`, `hflip,vflip`, `transpose=cclock`), so `maxWidth` is the width of the turned picture. The camera's own ffmpeg copies its JPEGs untouched, as before. A viewer takes the rotation it starts with: a stream that is running keeps it until it is started again (the device page starts its picture again when the rotation changes). Person detection starts again at once, because it needs people upright. Decision 24's sway transform has nothing to do with it: the cameras don't follow the screen (`02-protocol.md` Decision 16).
+28. **The local pages follow `docs/design.md` §6** (December 2026). The start page (`localui.ts`) has the night colours, the mark (pulsing while it connects, unlit when something is wrong) and the panel's name large. When the page doesn't load, the kiosk sends Chrome to the local `/error` page instead of leaving Chrome's own: it says why in plain words (the same list as the Android app's), when it tries again, and has a *Try now* button, which calls the `pkRetry` DevTools binding so the agent loads the page again. `kiosk.error` still carries Chrome's message, and that page's load doesn't count as the page loading. After a crash Chrome's own page stays.

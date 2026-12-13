@@ -1,0 +1,31 @@
+Panelkeeper
+Copyright 2026 The Panelkeeper authors (https://github.com/thomassidor/panelkeeper)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository also contains work by others, under their own licences:
+
+- packages/detect/model/yolox_nano.onnx: YOLOX-Nano, from YOLOX by Megvii Inc.
+  (https://github.com/Megvii-BaseDetection/YOLOX), Apache License 2.0.
+  Copyright (c) 2021-2022 Megvii Inc. See packages/detect/model/README.md.
+- controller/src/ui/static/fonts/instrument-sans-*.woff2: Instrument Sans,
+  Copyright 2022 The Instrument Sans Project Authors, SIL Open Font License 1.1
+  (controller/src/ui/static/fonts/OFL-instrument-sans.txt).
+- controller/src/ui/static/fonts/jetbrains-mono-*.woff2: JetBrains Mono,
+  Copyright 2020 The JetBrains Mono Project Authors, SIL Open Font License 1.1
+  (controller/src/ui/static/fonts/OFL-jetbrains-mono.txt).
+
+What Panelkeeper builds, ships or installs also contains other software, each
+under its own licence:
+
+- The controller's Docker image: Node.js; the npm packages in pnpm-lock.yaml
+  that the controller uses, among them ONNX Runtime (onnxruntime-node, MIT,
+  Microsoft); and Debian packages, among them FFmpeg built with libx264, which
+  makes those binaries subject to the GNU General Public License, version 2 or
+  later. The sources of the Debian packages are at https://sources.debian.org/.
+- The Linux agent tarball (built by you): the Node.js runtime and the agent's
+  bundled npm packages, including ONNX Runtime and the YOLOX-Nano model above.
+- The Linux installer installs Ubuntu packages, and Google Chrome from Google's
+  apt repository under Google's own terms (https://www.google.com/chrome/terms/).
+- The Android app: AndroidX and CameraX (Apache License 2.0).
+- The Homey app: the Homey Apps SDK and its npm packages.

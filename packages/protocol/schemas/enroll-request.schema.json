@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://panelkeeper.local/schemas/enroll-request.schema.json",
+  "title": "EnrollRequest",
+  "type": "object",
+  "required": [
+    "enrollmentToken",
+    "platform",
+    "hardware",
+    "agentVersion"
+  ],
+  "properties": {
+    "enrollmentToken": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "platform": {
+      "anyOf": [
+        {
+          "const": "linux",
+          "type": "string"
+        },
+        {
+          "const": "android",
+          "type": "string"
+        }
+      ]
+    },
+    "hardware": {
+      "type": "object",
+      "required": [
+        "manufacturer",
+        "model",
+        "serial"
+      ],
+      "properties": {
+        "manufacturer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serial": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "agentVersion": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "name": {
+      "minLength": 1,
+      "type": "string"
+    }
+  }
+}

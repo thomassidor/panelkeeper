@@ -1,0 +1,12 @@
+[Unit]
+Description=Panelkeeper: undoes an update that was interrupted
+ConditionPathExists=/var/lib/panelkeeper-updater/trial.json
+# Not panelkeeper-update.path: that starts earlier in the boot, so it would be a cycle.
+Before=panelkeeper-agent.service panelkeeper-kiosk.service panelkeeper-update.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/panelkeeper/lib/update.py recover
+
+[Install]
+WantedBy=multi-user.target

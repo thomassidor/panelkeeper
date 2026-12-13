@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "value"
+  ],
+  "properties": {
+    "value": {
+      "minimum": 0,
+      "maximum": 100,
+      "type": "integer"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/commands/display.setBrightness.result.schema.json"
+}

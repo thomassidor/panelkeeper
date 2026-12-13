@@ -1,0 +1,124 @@
+import type { PanelConfig, PanelInfo, PanelState } from './controller.ts';
+
+type Camera = PanelInfo['cameras'][number];
+
+/** The Homey capabilities a panel gets, from what it reports. */
+export function capabilitiesFor(panel: PanelInfo): string[] {
+  const can = (c: string) => panel.capabilities.includes(c);
+  const battery = panel.state?.battery;
+  return [
+    ...(can('display.power') ? ['onoff'] : []),
+    ...(can('display.brightness') ? ['dim'] : []),
+    ...(can('kiosk') ? ['panel_url'] : []),
+    ...(battery?.level != null ? ['measure_battery', 'alarm_battery', 'panel_charging'] : []),
+    ...(battery?.temperatureC != null ? ['measure_temperature'] : []),
+    // A motion sensor once it can see people: on the panel, or on the controller for it.
+    ...(panel.cameras.length ? ['alarm_motion'] : []),
+  ];
+}
+
+/** Values for the capabilities; null where the panel doesn't know. */
+export function capabilityValues(
+  state: PanelState | null,
+): Record<string, boolean | number | string | null> {
+  const { screen, kiosk, battery } = state ?? {};
+  const level = battery?.level ?? null;
+  return {
+    onoff: screen?.on ?? null,
+    dim: screen?.brightness == null ? null : screen.brightness / 100,
+    panel_url: kiosk?.url ?? null,
+    measure_battery: level,
+    alarm_battery: level === null ? null : level < 15 && battery?.charging !== true,
+    panel_charging: battery?.charging ?? null,
+    measure_temperature: battery?.temperatureC ?? null,
+  };
+}
+
+export type Settings = Record<string, unknown>;
+
+/**
+ * Which side a camera is on, for the person detection setting: by its name ("Front camera",
+ * "Rear camera"), or else the first is the front one and the second the rear one.
+ */
+function sideOf(cameras: Camera[], camera: Camera): 'front' | 'rear' {
+  if (/^(rear|back)\b/i.test(camera.label)) return 'rear';
+  if (/^front\b/i.test(camera.label)) return 'front';
+  return cameras.indexOf(camera) === 1 ? 'rear' : 'front';
+}
+
+/** The camera the person detection setting means; null for "off". */
+function cameraFor(cameras: Camera[], side: unknown): string | null {
+  if (side !== 'front' && side !== 'rear') return null;
+  const camera = cameras.find((c) => sideOf(cameras, c) === side);
+  if (!camera) throw new Error(`This panel has no ${side} camera.`);
+  return camera.id;
+}
+
+/** Homey's device settings for a config. Without a night, its times stay what they are in Homey. */
+export function settingsFromConfig(config: PanelConfig, cameras: Camera[] = []): Settings {
+  const night = config.display.schedule[0];
+  const watched = cameras.find((c) => c.id === config.detection?.cameraId);
+  return {
+    kiosk_url: config.kiosk.url,
+    brightness: config.display.brightness,
+    off_mode: config.display.offMode,
+    video_encoder: config.video?.encoder ?? 'auto',
+    detection_camera: watched ? sideOf(cameras, watched) : 'off',
+    detection_where: config.detection?.where ?? 'auto',
+    detection_wake: config.detection?.wakeScreen ?? false,
+    night_enabled: night !== undefined,
+    ...(night && {
+      night_from: night.from,
+      night_to: night.to,
+      night_brightness: night.brightness,
+    }),
+  };
+}
+
+/** The config patch for changed device settings. `current` has what the patch must keep. */
+export function configPatch(
+  settings: Settings,
+  changed: string[],
+  current: PanelConfig,
+  cameras: Camera[] = [],
+): object {
+  const kiosk: Record<string, unknown> = {};
+  const display: Record<string, unknown> = {};
+  if (changed.includes('kiosk_url')) kiosk.url = settings.kiosk_url;
+  if (changed.includes('brightness')) display.brightness = settings.brightness;
+  if (changed.includes('off_mode')) display.offMode = settings.off_mode;
+
+  if (changed.some((k) => k.startsWith('night_'))) {
+    // The night is the first window; more of them can only be made on the admin page.
+    const [night, ...others] = current.display.schedule;
+    if (settings.night_enabled) {
+      const window = {
+        from: time(settings.night_from),
+        to: time(settings.night_to),
+        brightness: settings.night_brightness,
+      };
+      display.schedule = [window, ...others];
+    } else if (night && changed.includes('night_enabled')) {
+      display.schedule = others;
+    }
+  }
+  return {
+    ...(Object.keys(kiosk).length ? { kiosk } : {}),
+    ...(Object.keys(display).length ? { display } : {}),
+    ...(changed.includes('video_encoder') ? { video: { encoder: settings.video_encoder } } : {}),
+    ...(changed.some((k) => k.startsWith('detection_'))
+      ? {
+          detection: {
+            cameraId: cameraFor(cameras, settings.detection_camera),
+            where: settings.detection_where,
+            wakeScreen: settings.detection_wake === true,
+          },
+        }
+      : {}),
+  };
+}
+
+function time(value: unknown): string {
+  if (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
+  throw new Error('Write the times like 23:00 or 06:30.');
+}

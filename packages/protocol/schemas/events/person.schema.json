@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "cameraId",
+    "present",
+    "score"
+  ],
+  "properties": {
+    "cameraId": {
+      "type": "string"
+    },
+    "present": {
+      "type": "boolean"
+    },
+    "score": {
+      "minimum": 0,
+      "maximum": 1,
+      "type": "number"
+    }
+  },
+  "$id": "https://panelkeeper.local/schemas/events/person.schema.json"
+}

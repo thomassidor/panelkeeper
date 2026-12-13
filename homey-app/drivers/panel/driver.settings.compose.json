@@ -1,0 +1,120 @@
+[
+  {
+    "id": "kiosk_url",
+    "type": "text",
+    "label": { "en": "Page to show" },
+    "hint": { "en": "The panel shows this page when it starts." },
+    "value": ""
+  },
+  {
+    "id": "brightness",
+    "type": "number",
+    "label": { "en": "Brightness" },
+    "units": { "en": "%" },
+    "min": 0,
+    "max": 100,
+    "value": 70
+  },
+  {
+    "id": "off_mode",
+    "type": "dropdown",
+    "label": { "en": "When the screen is off" },
+    "value": "black",
+    "values": [
+      { "id": "black", "label": { "en": "Show black (a touch wakes it)" } },
+      { "id": "off", "label": { "en": "Turn the display off (a touch may not wake it)" } }
+    ]
+  },
+  {
+    "id": "video_encoder",
+    "type": "dropdown",
+    "label": { "en": "Video encoding" },
+    "hint": {
+      "en": "Where the live video of the cameras is made. Automatic uses the panel if it can, and the controller otherwise."
+    },
+    "value": "auto",
+    "values": [
+      { "id": "auto", "label": { "en": "Automatic" } },
+      { "id": "tablet", "label": { "en": "On the panel" } },
+      { "id": "controller", "label": { "en": "On the controller" } }
+    ]
+  },
+  {
+    "type": "group",
+    "label": { "en": "Person detection" },
+    "children": [
+      {
+        "id": "detection_camera",
+        "type": "dropdown",
+        "label": { "en": "Watch for people with" },
+        "hint": {
+          "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone."
+        },
+        "value": "off",
+        "values": [
+          { "id": "off", "label": { "en": "Off" } },
+          { "id": "front", "label": { "en": "Front camera" } },
+          { "id": "rear", "label": { "en": "Rear camera" } }
+        ]
+      },
+      {
+        "id": "detection_where",
+        "type": "dropdown",
+        "label": { "en": "Detect on" },
+        "hint": {
+          "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise."
+        },
+        "value": "auto",
+        "values": [
+          { "id": "auto", "label": { "en": "Automatic" } },
+          { "id": "tablet", "label": { "en": "The panel" } },
+          { "id": "controller", "label": { "en": "The controller" } }
+        ]
+      },
+      {
+        "id": "detection_wake",
+        "type": "checkbox",
+        "label": { "en": "Turn the screen on for them" },
+        "hint": {
+          "en": "If the screen is off when someone comes, it turns on, and off again once they're gone."
+        },
+        "value": false
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "label": { "en": "Night" },
+    "children": [
+      {
+        "id": "night_enabled",
+        "type": "checkbox",
+        "label": { "en": "Dim at night" },
+        "value": false
+      },
+      {
+        "id": "night_from",
+        "type": "text",
+        "label": { "en": "From" },
+        "hint": { "en": "For example 23:00" },
+        "value": "23:00"
+      },
+      {
+        "id": "night_to",
+        "type": "text",
+        "label": { "en": "To" },
+        "hint": { "en": "For example 06:30" },
+        "value": "06:30"
+      },
+      {
+        "id": "night_brightness",
+        "type": "number",
+        "label": { "en": "Brightness at night" },
+        "units": { "en": "%" },
+        "min": 0,
+        "max": 100,
+        "value": 5
+      }
+    ]
+  }
+]

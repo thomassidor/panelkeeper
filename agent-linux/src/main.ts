@@ -1,0 +1,114 @@
+// The Linux agent: `node agent.js`, run by panelkeeper-agent.service as user `panelkeeper`.
+import { AgentCore, type Credentials } from '@panelkeeper/agent-core';
+import { CloseCode, type DeviceConfig } from '@panelkeeper/protocol';
+import { LinuxDriver } from './driver.ts';
+import { LOCAL_UI_PORT, startLocalUi, type LocalStatus } from './localui.ts';
+import { pathsFromEnv } from './paths.ts';
+import { Persist } from './persist.ts';
+import { primaryIp } from './telemetry.ts';
+import { UpdateClient } from './update.ts';
+import { AGENT_VERSION } from './version.ts';
+
+const log = (line: string) => console.log(line); // journald adds timestamps
+const paths = pathsFromEnv();
+const persist = new Persist(paths);
+
+const status: LocalStatus = {
+  name: 'Panelkeeper',
+  status: 'Starting…',
+  detail: '',
+  ip: null,
+  controllerUrl: '',
+};
+await startLocalUi(
+  () => ({ ...status, ip: primaryIp()?.ip ?? null }),
+  Number(process.env.PK_LOCAL_UI_PORT ?? LOCAL_UI_PORT),
+);
+
+// Credentials from an earlier enrollment, else the installer's bootstrap file.
+let device = await persist.device();
+const bootstrap = device ? null : await persist.bootstrap();
+if (!device && !bootstrap) {
+  status.status = 'Not set up';
+  status.detail = 'No /etc/panelkeeper/bootstrap.json. Reinstall with the Panelkeeper installer.';
+  log('no credentials and no bootstrap.json; waiting');
+  await new Promise(() => undefined); // keep the status page up
+}
+const controllerUrl = (device?.controllerUrl ?? bootstrap!.controllerUrl).replace(/\/+$/, '');
+const name = device?.name ?? bootstrap!.name;
+Object.assign(status, { name, controllerUrl, status: 'Connecting to the controller…' });
+
+const saved = await persist.config();
+const updates: UpdateClient = new UpdateClient({
+  paths,
+  controllerUrl,
+  credentials: () => agent.credentials,
+});
+const driver = new LinuxDriver({
+  paths,
+  agentVersion: AGENT_VERSION,
+  updates,
+  initialUrl: `http://127.0.0.1:${LOCAL_UI_PORT}/`,
+});
+const agent: AgentCore = new AgentCore(driver, {
+  controllerUrl,
+  name,
+  enrollmentToken: bootstrap?.enrollmentToken,
+  credentials: device?.credentials,
+  config: saved ?? undefined,
+  log,
+});
+
+agent.on('enrolled', (creds: Credentials) => {
+  device = { controllerUrl, name, credentials: creds };
+  void persist
+    .saveDevice(controllerUrl, name, creds)
+    .then(() => persist.removeBootstrap())
+    .catch((err: unknown) => log(`saving credentials failed: ${String(err)}`));
+});
+agent.on('config', (cfg: DeviceConfig, version: number) => {
+  void persist
+    .saveConfig(version, cfg)
+    .catch((err: unknown) => log(`saving config failed: ${String(err)}`));
+});
+agent.on('connected', () => {
+  status.status = 'Connected';
+  status.detail = 'Waiting for the page to show…';
+});
+agent.on('accepted', () => {
+  void (async () => {
+    await updates.accepted(AGENT_VERSION);
+    await driver.reportFailedUpdate();
+  })().catch((err: unknown) => log(`update status: ${String(err)}`));
+});
+agent.on('disconnected', (code: number) => {
+  status.status =
+    code === CloseCode.AuthFailed
+      ? 'Device not registered'
+      : code === CloseCode.ProtocolUnsupported
+        ? 'Update required'
+        : 'Connecting to the controller…';
+  status.detail =
+    code === CloseCode.AuthFailed
+      ? 'The controller does not know this device (revoked?). Retrying every 15 minutes.'
+      : '';
+});
+
+const shutdown = () => void agent.stop().finally(() => process.exit(0));
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+// Enrollment can fail while the network comes up; keep trying.
+for (let attempt = 0; ; attempt++) {
+  try {
+    await agent.start();
+    break;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    status.status = 'Enrollment failed';
+    status.detail = msg;
+    log(msg);
+    await agent.stop();
+    await new Promise((r) => setTimeout(r, Math.min(60_000, 5_000 * 2 ** attempt)));
+  }
+}

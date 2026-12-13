@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- testOnly: `adb shell dpm remove-active-admin` can undo device owner without a factory reset.
+     -PtestOnly=false turns it off, for trying updates on an emulator: testOnly apps can't update themselves. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:testOnly="${testOnly}" />
+</manifest>

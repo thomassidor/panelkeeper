@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
+  </head>
+  <body>
+    <header class="homey-header">
+      <h1 class="homey-title">Panelkeeper</h1>
+      <p class="homey-subtitle">How Homey reaches your Panelkeeper controller.</p>
+    </header>
+
+    <form class="homey-form" id="form">
+      <div class="homey-form-group">
+        <label class="homey-form-label" for="url">Controller address</label>
+        <input
+          class="homey-form-input"
+          id="url"
+          type="url"
+          placeholder="https://panelkeeper.example.com"
+        />
+      </div>
+      <div class="homey-form-group">
+        <label class="homey-form-label" for="token">API token</label>
+        <input class="homey-form-input" id="token" type="password" autocomplete="off" />
+        <p class="homey-form-hint">Make one on Panelkeeper's Settings page, under API tokens.</p>
+      </div>
+      <button class="homey-button-primary-full" id="save" type="submit">Test and save</button>
+      <p id="status" role="status"></p>
+    </form>
+
+    <script>
+      function onHomeyReady(Homey) {
+        const url = document.getElementById('url');
+        const token = document.getElementById('token');
+        const save = document.getElementById('save');
+        const status = document.getElementById('status');
+
+        Homey.get('url', (err, value) => {
+          if (!err && value) url.value = value;
+        });
+        Homey.get('token', (err, value) => {
+          if (!err && value) token.value = value;
+          Homey.ready();
+        });
+
+        document.getElementById('form').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          save.disabled = true;
+          status.textContent = 'Connecting…';
+          const body = { url: url.value, token: token.value };
+          Homey.api('POST', '/test', body, (err, result) => {
+            save.disabled = false;
+            status.textContent = err
+              ? 'Not saved. ' + (err.message || err)
+              : 'Saved. Connected; ' +
+                result.panels +
+                (result.panels === 1 ? ' panel.' : ' panels.');
+          });
+        });
+      }
+    </script>
+  </body>
+</html>

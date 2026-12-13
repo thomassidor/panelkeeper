@@ -1,0 +1,539 @@
+import { Readable } from 'node:stream';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { DeviceRow } from '../store.ts';
+import { patchConfig } from '../devices.ts';
+import { HttpError } from '../errors.ts';
+import type { MediaSource } from '../media.ts';
+import { isPlainObject } from '../merge-patch.ts';
+import { androidProvisioningQr, linuxInstallerValues } from '../provisioning.ts';
+import { PROTOCOL_VERSION } from '@panelkeeper/protocol';
+import type { Controller } from '../app.ts';
+import { CONTROLLER_VERSION } from '../version.ts';
+import { agentWsUrl } from '../settings.ts';
+import { actorName, type Actor } from './auth.ts';
+
+type Req = FastifyRequest<{
+  Params: Record<string, string>;
+  Querystring: Record<string, string | undefined>;
+}>;
+
+const intParam = (
+  v: string | undefined,
+  name: string,
+  min: number,
+  max: number,
+): number | undefined => {
+  if (v === undefined || v === '') return undefined;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new HttpError(400, 'invalid_request', `${name} must be an integer ${min}–${max}`);
+  }
+  return n;
+};
+
+/** REST + SSE + media API under /api/v1 (docs/03-controller.md §3). */
+export function registerApi(app: FastifyInstance, c: Controller): void {
+  const auth = (req: FastifyRequest, adminOnly = false): Actor =>
+    c.auth.authenticate(req, { adminOnly });
+
+  const deviceOr404 = (id: string): DeviceRow => {
+    const d = c.store.getDevice(id);
+    if (!d || d.revokedAt) throw new HttpError(404, 'not_found', 'no such device');
+    return d;
+  };
+
+  const deviceJson = (d: DeviceRow, full = false) => {
+    const cfg = c.store.getConfig(d.id);
+    return {
+      id: d.id,
+      name: d.name,
+      platform: d.platform,
+      model: d.model,
+      online: c.hub.isOnline(d.id),
+      lastSeenAt: d.lastSeenAt,
+      agentVersion: d.agentVersion,
+      protocol: d.protocol,
+      capabilities: d.capabilities,
+      cameras: d.hello?.cameras ?? [],
+      video: c.video !== null && d.capabilities.includes('camera'),
+      display: d.hello?.display ?? null,
+      os: d.hello?.os ?? null,
+      state: c.store.getState(d.id),
+      configVersion: cfg?.version ?? null,
+      appliedConfigVersion: cfg?.appliedVersion ?? null,
+      ...(full ? { config: cfg?.config ?? null, configErrors: cfg?.applyErrors ?? null } : {}),
+    };
+  };
+
+  app.get('/api/v1/info', async (req) => {
+    auth(req);
+    return {
+      version: CONTROLLER_VERSION,
+      protocol: PROTOCOL_VERSION,
+      publicUrl: c.settings.publicUrl,
+      wsUrl: agentWsUrl(c.settings),
+      defaultTimezone: c.settings.defaultTimezone,
+      artifactPublicKey: c.settings.artifactPublicKey,
+      androidSignatureChecksum: await c.artifacts.androidSignatureChecksum(),
+    };
+  });
+
+  // ---------------------------------------------------------------- devices
+
+  app.get('/api/v1/devices', (req) => {
+    auth(req);
+    return { devices: c.store.listDevices().map((d) => deviceJson(d)) };
+  });
+
+  app.get('/api/v1/devices/:id', (req: Req) => {
+    auth(req);
+    return deviceJson(deviceOr404(req.params.id!), true);
+  });
+
+  app.patch('/api/v1/devices/:id', (req: Req) => {
+    const actor = auth(req);
+    const d = deviceOr404(req.params.id!);
+    const body = req.body as { name?: unknown } | null;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 64)
+      throw new HttpError(400, 'invalid_request', 'name must be 1–64 characters');
+    c.store.renameDevice(d.id, name);
+    c.store.audit({
+      actor: actorName(actor),
+      deviceId: d.id,
+      action: 'device.rename',
+      params: { name },
+    });
+    return deviceJson(c.store.getDevice(d.id)!);
+  });
+
+  app.delete('/api/v1/devices/:id', (req: Req, reply) => {
+    const actor = auth(req);
+    const d = deviceOr404(req.params.id!);
+    c.store.revokeDevice(d.id);
+    c.hub.disconnect(d.id, 'revoked');
+    c.store.audit({ actor: actorName(actor), deviceId: d.id, action: 'device.revoke' });
+    return reply.code(204).send();
+  });
+
+  // ---------------------------------------------------------------- config
+
+  const configJson = (id: string) => {
+    const row = c.store.getConfig(id)!;
+    return {
+      configVersion: row.version,
+      config: row.config,
+      appliedVersion: row.appliedVersion,
+      applyErrors: row.applyErrors,
+      updatedAt: row.updatedAt,
+    };
+  };
+
+  /** Applies a merge patch, bumps the version and pushes it if the device is online. */
+  const updateConfig = (deviceId: string, patch: unknown, actor: Actor) => {
+    const row = c.store.getConfig(deviceId)!;
+    const next = patchConfig(row.config, patch);
+    // Remote commands run anything on the tablet: only the admin turns them on (Decision 26).
+    for (const key of ['execAllowed', 'execAsRoot'] as const) {
+      if (actor.kind !== 'admin' && next.linux[key] && !row.config.linux[key])
+        throw new HttpError(403, 'forbidden', `only the admin can turn on linux.${key}`);
+    }
+    c.store.putConfig(deviceId, row.version + 1, next);
+    c.store.audit({ actor: actorName(actor), deviceId, action: 'config.patch', params: patch });
+    c.hub.pushConfig(deviceId);
+  };
+
+  app.get('/api/v1/devices/:id/config', (req: Req) => {
+    auth(req);
+    return configJson(deviceOr404(req.params.id!).id);
+  });
+
+  app.patch('/api/v1/devices/:id/config', (req: Req) => {
+    const actor = auth(req);
+    const d = deviceOr404(req.params.id!);
+    updateConfig(d.id, req.body, actor);
+    return configJson(d.id);
+  });
+
+  // ---------------------------------------------------------------- commands
+
+  app.post('/api/v1/devices/:id/commands', async (req: Req) => {
+    const actor = auth(req);
+    const d = deviceOr404(req.params.id!);
+    const body = req.body as { name?: unknown; params?: unknown; timeoutMs?: unknown } | null;
+    if (typeof body?.name !== 'string')
+      throw new HttpError(400, 'invalid_request', 'name is required');
+    if (body.name === 'system.exec' && actor.kind !== 'admin')
+      throw new HttpError(403, 'forbidden', 'only the admin can send system.exec');
+    const params = body.params ?? {};
+    if (!isPlainObject(params))
+      throw new HttpError(400, 'invalid_request', 'params must be an object');
+    const timeoutMs =
+      body.timeoutMs === undefined
+        ? undefined
+        : intParam(
+            typeof body.timeoutMs === 'number' ? String(body.timeoutMs) : 'x',
+            'timeoutMs',
+            100,
+            120_000,
+          );
+
+    const outcome = await c.hub.command(d.id, body.name, params, {
+      timeoutMs,
+      actor: actorName(actor),
+    });
+    // `persist: true` makes the change the new desired config (docs/01-architecture.md).
+    if (outcome.ok && params.persist === true) {
+      if (body.name === 'display.setBrightness') {
+        updateConfig(d.id, { display: { brightness: params.value } }, actor);
+      } else if (body.name === 'kiosk.loadUrl') {
+        updateConfig(d.id, { kiosk: { url: params.url } }, actor);
+      }
+    }
+    return outcome;
+  });
+
+  // ---------------------------------------------------------------- media
+
+  /** Names the default camera, so viewers with and without `cameraId` share one stream. */
+  const cameraId = (req: Req, d: DeviceRow, source: MediaSource) =>
+    source === 'camera' ? req.query.cameraId || d.hello?.cameras[0]?.id : undefined;
+
+  const snapshot = async (req: Req, reply: FastifyReply, source: MediaSource) => {
+    const actor = auth(req);
+    const d = deviceOr404(req.params.id!);
+    const shot = await c.relay.snapshot(
+      d.id,
+      source,
+      {
+        maxWidth: intParam(req.query.maxWidth, 'maxWidth', 16, 7680),
+        quality: intParam(req.query.quality, 'quality', 1, 100),
+        cameraId: cameraId(req, d, source),
+      },
+      actorName(actor),
+    );
+    return reply
+      .header('content-type', 'image/jpeg')
+      .header('cache-control', 'no-store')
+      .header('x-captured-at', new Date(shot.capturedAt).toISOString())
+      .send(shot.jpeg);
+  };
+
+  app.get('/api/v1/devices/:id/screen.jpg', (req: Req, reply) => snapshot(req, reply, 'screen'));
+  app.get('/api/v1/devices/:id/camera.jpg', (req: Req, reply) => snapshot(req, reply, 'camera'));
+
+  const mjpeg = async (req: Req, reply: FastifyReply, source: MediaSource) => {
+    const actor = auth(req);
+    const d = deviceOr404(req.params.id!);
+    const opts = {
+      fps: intParam(req.query.fps, 'fps', 1, 15),
+      maxWidth: intParam(req.query.maxWidth, 'maxWidth', 16, 7680),
+      quality: intParam(req.query.quality, 'quality', 1, 100),
+      cameraId: cameraId(req, d, source),
+    };
+    const res = reply.raw;
+    const boundary = 'pkframe';
+    let ready = false; // frames are dropped until the response headers are out
+    let closed = false;
+    const end = () => {
+      if (closed) return;
+      closed = true;
+      res.end();
+    };
+    const unwatch = await c.relay.watch(
+      d.id,
+      source,
+      opts,
+      (jpeg) => {
+        if (!ready || closed || res.writableLength > 1024 * 1024) return; // slow viewer: drop frames
+        res.write(
+          `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`,
+        );
+        res.write(jpeg);
+        res.write('\r\n');
+      },
+      end,
+      actorName(actor),
+    );
+    reply.hijack();
+    res.writeHead(200, {
+      'content-type': `multipart/x-mixed-replace; boundary=${boundary}`,
+      'cache-control': 'no-store',
+      connection: 'close',
+    });
+    ready = true;
+    c.streams.add(res);
+    res.on('close', () => {
+      closed = true;
+      c.streams.delete(res);
+      unwatch();
+    });
+  };
+
+  app.get('/api/v1/devices/:id/screen.mjpeg', (req: Req, reply) => mjpeg(req, reply, 'screen'));
+  app.get('/api/v1/devices/:id/camera.mjpeg', (req: Req, reply) => mjpeg(req, reply, 'camera'));
+
+  /** An RTSP address for live video from a camera (docs/03-controller.md Decision 23). */
+  app.post('/api/v1/devices/:id/video', (req: Req) => {
+    const actor = auth(req);
+    if (!c.video) throw new HttpError(404, 'video_off', 'live video is turned off');
+    const d = deviceOr404(req.params.id!);
+    if (!c.hub.isOnline(d.id)) throw new HttpError(409, 'device_offline', 'device is offline');
+    const cameras = d.capabilities.includes('camera') ? (d.hello?.cameras ?? []) : [];
+    if (!cameras.length) throw new HttpError(400, 'not_supported', 'device has no camera');
+    const wanted = (req.body as { cameraId?: unknown } | null)?.cameraId;
+    const camera = wanted === undefined ? cameras[0] : cameras.find((x) => x.id === wanted);
+    if (!camera) throw new HttpError(400, 'invalid_params', 'no such camera');
+    return { url: c.video.url(d.id, camera.id, actorName(actor)) };
+  });
+
+  // ---------------------------------------------------------------- events (SSE)
+
+  app.get('/api/v1/events', (req: Req, reply) => {
+    auth(req);
+    const res = reply.raw;
+    reply.hijack();
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    });
+    const write = (id: string, type: string, data: unknown) =>
+      res.write(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+
+    const lastId = req.headers['last-event-id'];
+    if (typeof lastId === 'string' && lastId) {
+      const missed = c.bus.since(lastId);
+      if (missed === null) res.write(`event: resync\ndata: {}\n\n`);
+      else
+        for (const e of missed)
+          write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data });
+    } else {
+      res.write(': connected\n\n');
+    }
+    const unsubscribe = c.bus.subscribe((e) =>
+      write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data }),
+    );
+    const heartbeat = setInterval(() => res.write(': ping\n\n'), 25_000);
+    c.streams.add(res);
+    res.on('close', () => {
+      c.streams.delete(res);
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+  });
+
+  // ---------------------------------------------------------------- enrollment tokens
+
+  app.post('/api/v1/enrollment-tokens', async (req: Req) => {
+    const actor = auth(req);
+    const body = (req.body ?? {}) as {
+      label?: unknown;
+      platform?: unknown;
+      ttlHours?: unknown;
+      maxUses?: unknown;
+      wifi?: { ssid?: unknown; password?: unknown; security?: unknown };
+    };
+    const label = typeof body.label === 'string' ? body.label.trim() : '';
+    if (!label || label.length > 64)
+      throw new HttpError(400, 'invalid_request', 'label must be 1–64 characters');
+    if (body.platform !== 'linux' && body.platform !== 'android') {
+      throw new HttpError(400, 'invalid_request', 'platform must be linux or android');
+    }
+    const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+    const created = c.devices.createEnrollmentToken({
+      label,
+      platform: body.platform,
+      ttlHours: num(body.ttlHours),
+      maxUses: num(body.maxUses),
+    });
+    c.store.audit({
+      actor: actorName(actor),
+      action: 'enrollment-token.create',
+      params: {
+        label,
+        platform: body.platform,
+        ttlHours: num(body.ttlHours),
+        maxUses: num(body.maxUses),
+      },
+    });
+    const result: Record<string, unknown> = {
+      id: created.id,
+      token: created.token,
+      expiresAt: created.expiresAt,
+    };
+    if (body.platform === 'linux') {
+      result.linux = linuxInstallerValues(c.settings, created.token, label);
+    } else {
+      // The Wi-Fi password only lives in this response's QR code; it is never stored.
+      const wifi = body.wifi;
+      const checksum = await c.artifacts.androidSignatureChecksum();
+      result.androidQr = await androidProvisioningQr(c.settings, checksum, created.token, label, {
+        ssid: typeof wifi?.ssid === 'string' ? wifi.ssid : undefined,
+        password: typeof wifi?.password === 'string' ? wifi.password : undefined,
+        security: typeof wifi?.security === 'string' ? wifi.security : undefined,
+      });
+    }
+    return result;
+  });
+
+  app.get('/api/v1/enrollment-tokens', (req) => {
+    auth(req);
+    const now = Date.now();
+    return {
+      tokens: c.store.listEnrollmentTokens().map((t) => ({
+        id: t.tokenHash,
+        label: t.label,
+        platform: t.platform,
+        createdAt: t.createdAt,
+        expiresAt: t.expiresAt,
+        maxUses: t.maxUses,
+        useCount: t.useCount,
+        usedAt: t.usedAt,
+        usedByDeviceId: t.usedByDeviceId,
+        active: Date.parse(t.expiresAt) > now && t.useCount < t.maxUses,
+      })),
+    };
+  });
+
+  app.delete('/api/v1/enrollment-tokens/:id', (req: Req, reply) => {
+    const actor = auth(req);
+    const deleted = c.store.deleteEnrollmentToken(req.params.id!);
+    if (!deleted) throw new HttpError(404, 'not_found', 'no such enrollment token');
+    c.store.audit({
+      actor: actorName(actor),
+      action: 'enrollment-token.delete',
+      params: { label: deleted.label, platform: deleted.platform, useCount: deleted.useCount },
+    });
+    return reply.code(204).send();
+  });
+
+  // ---------------------------------------------------------------- updates
+
+  app.post('/api/v1/artifacts', async (req, reply) => {
+    const actor = auth(req);
+    if (!(req.body instanceof Readable))
+      throw new HttpError(400, 'invalid_request', 'send the file as application/octet-stream');
+    const artifact = await c.artifacts.upload(req.body);
+    const { id, platform, version, size } = artifact;
+    c.store.audit({
+      actor: actorName(actor),
+      action: 'artifact.upload',
+      params: { id, platform, version, size },
+    });
+    return reply.code(201).send(artifact);
+  });
+
+  app.get('/api/v1/artifacts', (req) => {
+    auth(req);
+    return { artifacts: c.store.listArtifacts() };
+  });
+
+  app.delete('/api/v1/artifacts/:id', async (req: Req, reply) => {
+    const actor = auth(req);
+    const artifact = c.store.getArtifact(req.params.id!);
+    if (!artifact) throw new HttpError(404, 'not_found', 'no such update');
+    const busy = c.store
+      .listDeployments()
+      .some((d) => d.artifactId === artifact.id && ['pending', 'sent'].includes(d.status));
+    if (busy) throw new HttpError(409, 'in_use', 'a tablet is waiting for this update');
+    await c.artifacts.delete(artifact);
+    c.store.audit({
+      actor: actorName(actor),
+      action: 'artifact.delete',
+      params: { platform: artifact.platform, version: artifact.version },
+    });
+    return reply.code(204).send();
+  });
+
+  app.post('/api/v1/deployments', (req, reply) => {
+    const actor = auth(req);
+    const body = (req.body ?? {}) as { artifactId?: unknown; deviceIds?: unknown };
+    const artifact =
+      typeof body.artifactId === 'string' ? c.store.getArtifact(body.artifactId) : null;
+    if (!artifact) throw new HttpError(404, 'not_found', 'no such update');
+    let ids: string[];
+    if (body.deviceIds === `all-${artifact.platform}`) {
+      ids = c.store
+        .listDevices()
+        .filter((d) => d.platform === artifact.platform)
+        .map((d) => d.id);
+    } else if (Array.isArray(body.deviceIds) && body.deviceIds.length) {
+      ids = [...new Set(body.deviceIds.map(String))];
+    } else {
+      throw new HttpError(
+        400,
+        'invalid_request',
+        `deviceIds must be a list of devices or "all-${artifact.platform}"`,
+      );
+    }
+    for (const id of ids) {
+      const d = deviceOr404(id);
+      if (d.platform !== artifact.platform)
+        throw new HttpError(400, 'invalid_request', `${d.name} is not ${artifact.platform}`);
+    }
+    const deployments = c.deployments.create(artifact.id, ids);
+    for (const d of deployments) {
+      c.store.audit({
+        actor: actorName(actor),
+        deviceId: d.deviceId,
+        action: 'deployment.create',
+        params: { version: d.version },
+      });
+    }
+    return reply.code(201).send({ deployments });
+  });
+
+  app.get('/api/v1/deployments', (req) => {
+    auth(req);
+    return { deployments: c.store.listDeployments() };
+  });
+
+  app.delete('/api/v1/deployments/:id', (req: Req, reply) => {
+    auth(req);
+    const d = c.store.getDeployment(req.params.id!);
+    if (!d) throw new HttpError(404, 'not_found', 'no such deployment');
+    c.deployments.cancel(d);
+    return reply.code(204).send();
+  });
+
+  // ---------------------------------------------------------------- audit
+
+  app.get('/api/v1/audit', (req: Req) => {
+    auth(req);
+    return {
+      entries: c.store.listAudit({
+        deviceId: req.query.deviceId || undefined,
+        limit: intParam(req.query.limit, 'limit', 1, 1000),
+      }),
+    };
+  });
+
+  // ---------------------------------------------------------------- API tokens (admin only)
+
+  app.post('/api/v1/api-tokens', (req: Req) => {
+    auth(req, true);
+    const body = req.body as { name?: unknown } | null;
+    const created = c.devices.createApiToken(typeof body?.name === 'string' ? body.name : '');
+    c.store.audit({
+      actor: 'admin',
+      action: 'api-token.create',
+      params: { id: created.id, name: body?.name },
+    });
+    return created;
+  });
+
+  app.get('/api/v1/api-tokens', (req) => {
+    auth(req, true);
+    return { tokens: c.store.listApiTokens() };
+  });
+
+  app.delete('/api/v1/api-tokens/:id', (req: Req, reply) => {
+    auth(req, true);
+    if (!c.store.revokeApiToken(req.params.id!))
+      throw new HttpError(404, 'not_found', 'no such token');
+    c.store.audit({ actor: 'admin', action: 'api-token.revoke', params: { id: req.params.id } });
+    return reply.code(204).send();
+  });
+}

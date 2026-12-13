@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "customConditions": [],
+    "rootDir": ".",
+    "outDir": ".homeybuild"
+  },
+  "include": ["app.ts", "api.ts", "lib", "drivers"]
+}

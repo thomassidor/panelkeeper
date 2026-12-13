@@ -1,0 +1,32 @@
+{
+  "name": "@panelkeeper/controller",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Panelkeeper controller: device registry, agent hub, REST/SSE API, media relay and admin UI",
+  "exports": {
+    ".": {
+      "panelkeeper-source": "./src/app.ts",
+      "types": "./dist/src/app.d.ts",
+      "default": "./dist/src/app.js"
+    }
+  },
+  "scripts": {
+    "start": "node --conditions=panelkeeper-source src/main.ts",
+    "hash-password": "node --conditions=panelkeeper-source scripts/hash-password.ts",
+    "hash-pin": "node scripts/hash-pin.ts",
+    "demo": "node --conditions=panelkeeper-source scripts/demo.ts"
+  },
+  "dependencies": {
+    "@panelkeeper/detect": "workspace:*",
+    "@panelkeeper/protocol": "workspace:*",
+    "fastify": "^5.12.8",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@panelkeeper/simulator": "workspace:*",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2"
+  }
+}

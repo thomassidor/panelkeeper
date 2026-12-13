@@ -1,0 +1,7 @@
+{
+  "type": "string",
+  "title": { "en": "Page" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": null
+}

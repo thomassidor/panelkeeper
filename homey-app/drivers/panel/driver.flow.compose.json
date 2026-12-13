@@ -1,0 +1,183 @@
+{
+  "triggers": [
+    { "id": "touched", "title": { "en": "The panel was touched" } },
+    {
+      "id": "person_seen",
+      "title": { "en": "A person was seen" },
+      "hint": {
+        "en": "Someone came into view of the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off once they have been gone for 10 seconds."
+      },
+      "tokens": [
+        {
+          "name": "camera",
+          "type": "string",
+          "title": { "en": "Camera" },
+          "example": { "en": "Front camera" }
+        },
+        {
+          "name": "score",
+          "type": "number",
+          "title": { "en": "Confidence (%)" },
+          "example": 87
+        }
+      ]
+    },
+    { "id": "went_offline", "title": { "en": "The panel went offline" } },
+    { "id": "came_online", "title": { "en": "The panel came online" } },
+    {
+      "id": "page_failed",
+      "title": { "en": "The page failed to load" },
+      "tokens": [
+        {
+          "name": "error",
+          "type": "string",
+          "title": { "en": "Error" },
+          "example": { "en": "net::ERR_CONNECTION_REFUSED" }
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "title": { "en": "Page" },
+          "example": { "en": "https://example.com" }
+        }
+      ]
+    },
+    {
+      "id": "battery_below",
+      "title": { "en": "The battery dropped below a level" },
+      "titleFormatted": { "en": "The battery dropped below [[percent]]%" },
+      "args": [
+        {
+          "name": "percent",
+          "type": "number",
+          "title": { "en": "Level" },
+          "min": 1,
+          "max": 100,
+          "value": 20
+        }
+      ],
+      "tokens": [
+        {
+          "name": "level",
+          "type": "number",
+          "title": { "en": "Battery level" },
+          "example": 19
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    { "id": "is_online", "title": { "en": "The panel !{{is|is not}} online" } },
+    {
+      "id": "detection_on",
+      "title": { "en": "Person detection !{{is|is not}} on" }
+    },
+    {
+      "id": "url_contains",
+      "title": { "en": "The page !{{contains|does not contain}}..." },
+      "titleFormatted": { "en": "The page's address !{{contains|does not contain}} [[text]]" },
+      "args": [
+        {
+          "name": "text",
+          "type": "text",
+          "title": { "en": "Text" },
+          "placeholder": { "en": "dashboard" }
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "show_url",
+      "title": { "en": "Show a page" },
+      "titleFormatted": { "en": "Show [[url]], and keep it as the panel's page: [[persist]]" },
+      "args": [
+        {
+          "name": "url",
+          "type": "text",
+          "title": { "en": "Address" },
+          "placeholder": { "en": "https://example.com" }
+        },
+        {
+          "name": "persist",
+          "type": "checkbox",
+          "title": { "en": "Keep as the panel's page" },
+          "value": false
+        }
+      ]
+    },
+    { "id": "reload_page", "title": { "en": "Reload the page" } },
+    {
+      "id": "set_brightness",
+      "title": { "en": "Set the brightness" },
+      "titleFormatted": {
+        "en": "Set the brightness to [[brightness]], and keep it as the panel's brightness: [[persist]]"
+      },
+      "args": [
+        {
+          "name": "brightness",
+          "type": "range",
+          "title": { "en": "Brightness" },
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "value": 70,
+          "label": "%"
+        },
+        {
+          "name": "persist",
+          "type": "checkbox",
+          "title": { "en": "Keep as the panel's brightness" },
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "wake_screen",
+      "title": { "en": "Wake the screen for some seconds" },
+      "titleFormatted": { "en": "Wake the screen for [[seconds]] seconds" },
+      "hint": { "en": "If the screen was off, it turns off again afterwards." },
+      "args": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "title": { "en": "Seconds" },
+          "min": 1,
+          "max": 3600,
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "take_screenshot",
+      "title": { "en": "Take a screenshot" },
+      "tokens": [{ "name": "screenshot", "type": "image", "title": { "en": "Screenshot" } }]
+    },
+    {
+      "id": "take_snapshot",
+      "title": { "en": "Take a photo with the camera" },
+      "tokens": [{ "name": "snapshot", "type": "image", "title": { "en": "Photo" } }]
+    },
+    {
+      "id": "watch_for_people",
+      "title": { "en": "Turn person detection on or off" },
+      "titleFormatted": { "en": "Watch for people with [[camera]]" },
+      "hint": {
+        "en": "Changes the camera in the panel's Person detection settings. Where detection runs and whether it wakes the screen stay as set there."
+      },
+      "args": [
+        {
+          "name": "camera",
+          "type": "dropdown",
+          "title": { "en": "Camera" },
+          "values": [
+            { "id": "front", "label": { "en": "the front camera" } },
+            { "id": "rear", "label": { "en": "the rear camera" } },
+            { "id": "off", "label": { "en": "no camera: detection off" } }
+          ]
+        }
+      ]
+    },
+    { "id": "reboot", "title": { "en": "Restart the panel" } }
+  ]
+}

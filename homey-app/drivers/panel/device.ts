@@ -1,0 +1,301 @@
+import Homey, { type Image } from 'homey';
+import type PanelkeeperApp from '../../app.ts';
+import type { ControllerClient } from '../../lib/controller.ts';
+import {
+  capabilitiesFor,
+  capabilityValues,
+  configPatch,
+  settingsFromConfig,
+  type Settings,
+} from '../../lib/mapping.ts';
+import type { Panels } from '../../lib/panels.ts';
+
+type Source = 'screen' | 'camera';
+
+export default class PanelDevice extends Homey.Device {
+  private panelId = '';
+  private panels!: Panels;
+  private work: Promise<void> = Promise.resolve();
+  private readonly listening = new Set<string>();
+  private readonly cameras = new Map<string, Image>();
+  private readonly videos = new Set<string>();
+  /** The pictures that Flow actions hand out. */
+  private readonly taken = new Map<Source, { image: Image; jpeg: Buffer }>();
+  private battery: number | null = null;
+  private wakeTimer: NodeJS.Timeout | null = null;
+  private saving = false;
+  private stopListening: () => void = () => undefined;
+
+  override async onInit(): Promise<void> {
+    this.panelId = (this.getData() as { id: string }).id;
+    this.panels = (this.homey.app as unknown as PanelkeeperApp).panels;
+
+    const onChange = (id: string | null) => {
+      if (id === null || id === this.panelId) this.queue(() => this.update());
+    };
+    const onConfig = (id: string) => {
+      if (id === this.panelId) this.queue(() => this.readSettings());
+    };
+    const onOnline = (id: string) => {
+      if (id === this.panelId) this.trigger('came_online');
+    };
+    const onOffline = (id: string) => {
+      if (id === this.panelId) this.trigger('went_offline');
+    };
+    const onRestarted = (id: string | null) => {
+      if (id === null || id === this.panelId) this.forgetPeople();
+    };
+    const onEvent = (id: string, name: string, data: Record<string, unknown>) => {
+      if (id === this.panelId) this.onPanelEvent(name, data);
+    };
+    const { panels } = this;
+    panels.on('change', onChange).on('config', onConfig).on('event', onEvent);
+    panels.on('online', onOnline).on('offline', onOffline).on('restarted', onRestarted);
+    this.stopListening = () => {
+      panels.off('change', onChange).off('config', onConfig).off('event', onEvent);
+      panels.off('online', onOnline).off('offline', onOffline).off('restarted', onRestarted);
+    };
+
+    this.queue(() => this.update());
+    this.queue(() => this.readSettings());
+    await this.work;
+  }
+
+  override onUninit(): void {
+    this.stopListening();
+    this.stopWaking();
+  }
+
+  override onDeleted(): void {
+    this.onUninit();
+  }
+
+  override async onSettings({
+    newSettings,
+    changedKeys,
+  }: {
+    oldSettings: Settings;
+    newSettings: Settings;
+    changedKeys: string[];
+  }): Promise<void> {
+    this.saving = true;
+    try {
+      const panel = this.panels.get(this.panelId);
+      const patch = configPatch(
+        newSettings,
+        changedKeys,
+        await this.client.config(this.panelId),
+        panel?.cameras,
+      );
+      if (Object.keys(patch).length) await this.client.patchConfig(this.panelId, patch);
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- for Flow cards
+
+  isOnline(): boolean {
+    return this.panels.isOnline(this.panelId);
+  }
+
+  showsUrl(text: string): boolean {
+    const url = this.panels.get(this.panelId)?.state?.kiosk?.url ?? '';
+    return url.toLowerCase().includes(text.trim().toLowerCase());
+  }
+
+  async command(name: string, params: object = {}): Promise<void> {
+    await this.client.command(this.panelId, name, params);
+  }
+
+  /** Turns the screen on, and off again after a while if it was off. */
+  async wake(seconds: number): Promise<void> {
+    if (!this.wakeTimer && this.panels.get(this.panelId)?.state?.screen?.on === true) return;
+    this.stopWaking();
+    await this.command('display.setPower', { on: true });
+    this.wakeTimer = setTimeout(() => {
+      this.wakeTimer = null;
+      this.command('display.setPower', { on: false }).catch((err: unknown) => this.error(err));
+    }, seconds * 1000);
+  }
+
+  /** Whether a camera watches for people now (asks the controller, so it's never stale). */
+  async detecting(): Promise<boolean> {
+    return (await this.client.config(this.panelId)).detection?.cameraId != null;
+  }
+
+  /**
+   * Watches for people with the front or rear camera, or stops ("off"), as the setting would; where
+   * it runs and the screen waking stay as they are.
+   */
+  async watchFor(side: string): Promise<void> {
+    const cameras = this.panels.get(this.panelId)?.cameras;
+    const config = await this.client.config(this.panelId);
+    const settings = { ...settingsFromConfig(config, cameras), detection_camera: side };
+    await this.client.patchConfig(
+      this.panelId,
+      configPatch(settings, ['detection_camera'], config, cameras),
+    );
+  }
+
+  async takePicture(source: Source): Promise<Image> {
+    const jpeg = await this.client.picture(this.panelId, source);
+    let taken = this.taken.get(source);
+    if (!taken) {
+      const created = { image: await this.homey.images.createImage(), jpeg };
+      created.image.setStream((stream) => sendJpeg(stream, created.jpeg));
+      this.taken.set(source, created);
+      taken = created;
+    }
+    taken.jpeg = jpeg;
+    await taken.image.update();
+    return taken.image;
+  }
+
+  // ---------------------------------------------------------------- keeping up with the panel
+
+  private get client(): ControllerClient {
+    const { client } = this.panels;
+    if (!client) throw new Error('First set up Panelkeeper in the app’s settings.');
+    return client;
+  }
+
+  /** One thing at a time, in order. */
+  private queue(work: () => Promise<void>): void {
+    this.work = this.work.then(work).catch((err: unknown) => this.error(err));
+  }
+
+  private async update(): Promise<void> {
+    const problem = this.panels.problem(this.panelId);
+    if (problem) await this.setUnavailable(problem);
+    else if (!this.getAvailable()) await this.setAvailable();
+
+    const panel = this.panels.get(this.panelId);
+    if (!panel) return;
+    // Added when the panel turns out to have them, never removed: that would break Flows.
+    for (const c of capabilitiesFor(panel)) if (!this.hasCapability(c)) await this.addCapability(c);
+    this.listen('onoff', async (on: boolean) => {
+      this.stopWaking();
+      await this.command('display.setPower', { on });
+    });
+    this.listen('dim', (dim: number) =>
+      this.command('display.setBrightness', { value: Math.round(dim * 100) }),
+    );
+    if (panel.capabilities.includes('screen.capture'))
+      await this.showCamera('screen', 'Screen', 'screen');
+    for (const { id, label } of panel.cameras) {
+      const title = panel.cameras.length === 1 ? 'Camera' : label;
+      // Homey lists every picture and video, so a camera with both would be there twice.
+      if (panel.video) await this.showVideo(`camera-${id}`, title, id);
+      else await this.showCamera(`camera-${id}`, title, 'camera', id);
+    }
+
+    if (problem) return;
+    for (const [c, value] of Object.entries(capabilityValues(panel.state))) {
+      if (value !== null && this.hasCapability(c) && this.getCapabilityValue(c) !== value)
+        await this.setCapabilityValue(c, value);
+    }
+    const level = panel.state?.battery?.level ?? null;
+    const previous = this.battery;
+    this.battery = level;
+    if (level !== null && previous !== null && level < previous)
+      this.trigger('battery_below', { level }, { previous, level });
+  }
+
+  private listen<T>(capability: string, listener: (value: T) => Promise<void>): void {
+    if (this.listening.has(capability) || !this.hasCapability(capability)) return;
+    this.listening.add(capability);
+    this.registerCapabilityListener(capability, listener);
+  }
+
+  /** Shows a picture on the device, taken each time someone looks at it. */
+  private async showCamera(id: string, title: string, source: Source, cameraId?: string) {
+    if (this.cameras.has(id)) return;
+    const image = await this.homey.images.createImage();
+    image.setStream(async (stream) =>
+      sendJpeg(stream, await this.client.picture(this.panelId, source, cameraId)),
+    );
+    await this.setCameraImage(id, title, image);
+    this.cameras.set(id, image);
+  }
+
+  /** Shows a camera live. */
+  private async showVideo(id: string, title: string, cameraId: string) {
+    if (this.videos.has(id)) return;
+    const video = await this.homey.videos.createVideoRTSP();
+    video.registerVideoUrlListener(async () => ({
+      url: await this.client.video(this.panelId, cameraId),
+    }));
+    await this.setCameraVideo(id, title, video);
+    this.videos.add(id);
+  }
+
+  private async readSettings(): Promise<void> {
+    if (this.saving || !this.panels.get(this.panelId)) return;
+    const now = this.getSettings() as Settings;
+    const changed = Object.entries(
+      settingsFromConfig(
+        await this.client.config(this.panelId),
+        this.panels.get(this.panelId)?.cameras,
+      ),
+    ).filter(([key, value]) => now[key] !== value);
+    if (changed.length) await this.setSettings(Object.fromEntries(changed));
+  }
+
+  private onPanelEvent(name: string, data: Record<string, unknown>): void {
+    if (name === 'touch') this.trigger('touched');
+    else if (name === 'kiosk.error')
+      this.trigger('page_failed', { error: text(data.message), url: text(data.url) });
+    else if (name === 'person') this.onPerson(data);
+    else if (name === 'kiosk.loaded')
+      this.cameras
+        .get('screen')
+        ?.update()
+        .catch((err: unknown) => this.error(err));
+  }
+
+  /** Someone came or left: the motion sensor follows, and a sighting starts Flows. */
+  private onPerson(data: Record<string, unknown>): void {
+    const present = data.present === true;
+    if (this.hasCapability('alarm_motion'))
+      this.setCapabilityValue('alarm_motion', present).catch((err: unknown) => this.error(err));
+    if (!present) return;
+    const cameras = this.panels.get(this.panelId)?.cameras ?? [];
+    const camera = cameras.find((c) => c.id === data.cameraId);
+    const score = typeof data.score === 'number' ? Math.round(data.score * 100) : 0;
+    this.trigger('person_seen', { camera: camera?.label ?? text(data.cameraId), score });
+  }
+
+  /**
+   * The panel or the controller restarted, and with it the person detection, so a "gone" may have
+   * been lost. Someone still there is seen again in the first picture after the restart.
+   */
+  private forgetPeople(): void {
+    if (!this.hasCapability('alarm_motion') || this.getCapabilityValue('alarm_motion') !== true)
+      return;
+    this.setCapabilityValue('alarm_motion', false).catch((err: unknown) => this.error(err));
+  }
+
+  private trigger(id: string, tokens: object = {}, state: object = {}): void {
+    this.homey.flow
+      .getDeviceTriggerCard(id)
+      .trigger(this, { ...tokens }, { ...state })
+      .catch((err: unknown) => this.error(err));
+  }
+
+  private stopWaking(): void {
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = null;
+  }
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+function sendJpeg(stream: NodeJS.WritableStream, jpeg: Buffer): void {
+  Object.assign(stream, {
+    contentType: 'image/jpeg',
+    contentLength: jpeg.length,
+    filename: 'panel.jpg',
+  });
+  stream.end(jpeg);
+}

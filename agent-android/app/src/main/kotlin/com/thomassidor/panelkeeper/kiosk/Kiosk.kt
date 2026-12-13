@@ -1,0 +1,146 @@
+package com.thomassidor.panelkeeper.kiosk
+
+import android.content.Intent
+import android.provider.Settings
+import android.util.Base64
+import android.view.KeyEvent
+import android.view.Window
+import com.thomassidor.panelkeeper.agent.Panel
+import com.thomassidor.panelkeeper.core.DeviceConfig
+import com.thomassidor.panelkeeper.core.KeyInput
+import java.security.MessageDigest
+import java.time.Instant
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+/**
+ * What the kiosk should be showing. It outlives the activity, which follows it. Main thread only,
+ * except where noted.
+ */
+class Kiosk {
+    private var activity: KioskActivity? = null
+    private var maintenanceUntil = 0L
+
+    var url: String? = null
+        private set
+    var config: DeviceConfig? = null
+        private set
+    var black = false
+        private set
+    var status: Pair<String, String>? = null
+        private set
+
+    val inMaintenance: Boolean get() = System.currentTimeMillis() < maintenanceUntil
+
+    /** The kiosk's window, if it is what the screen shows. */
+    val visibleWindow: Window? get() = activity?.takeIf { it.isShowing }?.window
+
+    fun attach(a: KioskActivity) {
+        activity = a
+        config?.let(a::configure)
+        url?.let(a::load)
+        a.setBlack(black)
+        a.showStatus(status)
+    }
+
+    fun detach(a: KioskActivity) {
+        if (activity === a) activity = null
+    }
+
+    fun configure(config: DeviceConfig) {
+        this.config = config
+        activity?.configure(config)
+    }
+
+    fun navigate(url: String) {
+        this.url = url
+        Panel.agent?.update(mapOf("kiosk" to mapOf("url" to url, "title" to null, "loaded" to false, "lastError" to null)))
+        activity?.load(url)
+        activity?.showStatus(status)
+    }
+
+    fun reload(hard: Boolean) {
+        activity?.reload(hard)
+    }
+
+    fun clearCache() {
+        checkNotNull(activity) { "the kiosk isn't open" }.clearCache()
+    }
+
+    /** A remote touch on the kiosk; refused while something else is in front, like Settings. */
+    fun touch(action: String, x: Double, y: Double) = showing().remoteTouch(action, x, y)
+
+    /** A remote key or text on the kiosk page. */
+    fun key(input: KeyInput) {
+        val kiosk = showing()
+        when (input) {
+            is KeyInput.Text -> kiosk.remoteText(input.text)
+            is KeyInput.Named -> kiosk.remoteKey(checkNotNull(KEY_CODES[input.key]) { "unknown key ${input.key}" })
+        }
+    }
+
+    private fun showing(): KioskActivity = checkNotNull(activity?.takeIf { it.isShowing }) { "kiosk_not_foreground" }
+
+    fun setBlack(black: Boolean) {
+        this.black = black
+        activity?.setBlack(black)
+    }
+
+    /** A message instead of the page; a null title removes it. Any thread. */
+    fun showStatus(title: String?, detail: String) {
+        Panel.main.post {
+            status = title?.let { it to detail }
+            activity?.showStatus(status)
+        }
+    }
+
+    /** The panel was switched on or off, by us or with the power button. */
+    fun onPanelPower(on: Boolean) {
+        if (on) Panel.agent?.turnScreenOn() else Panel.agent?.update(mapOf("screen" to mapOf("on" to false)))
+    }
+
+    fun startMaintenance(minutes: Int): String {
+        maintenanceUntil = System.currentTimeMillis() + minutes * 60_000L
+        Panel.main.removeCallbacks(endMaintenance)
+        Panel.main.postDelayed(endMaintenance, minutes * 60_000L)
+        setBlack(false)
+        runCatching { Panel.policies.setStatusBar(true) }
+        val kiosk = checkNotNull(activity) { "the kiosk isn't open" }
+        kiosk.unlock()
+        kiosk.withoutLockScreen { kiosk.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return Instant.ofEpochMilli(maintenanceUntil).toString()
+    }
+
+    private val endMaintenance = Runnable {
+        maintenanceUntil = 0
+        runCatching { Panel.policies.setStatusBar(config?.statusBar == true) }
+        Panel.launchKiosk()
+        activity?.lock()
+    }
+
+    /** `android.maintenancePin` is `pbkdf2:<iterations>:<base64 salt>:<base64 hash>`. Slow; not on the main thread. */
+    fun checkPin(pin: String, stored: String): Boolean = runCatching {
+        val (scheme, iterations, salt, hash) = stored.split(':')
+        require(scheme == "pbkdf2")
+        val spec = PBEKeySpec(pin.toCharArray(), Base64.decode(salt, Base64.DEFAULT), iterations.toInt(), 256)
+        val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        MessageDigest.isEqual(actual, Base64.decode(hash, Base64.DEFAULT))
+    }.getOrDefault(false)
+}
+
+/** Android's key for each name in INPUT_KEYS. */
+private val KEY_CODES = mapOf(
+    "Enter" to KeyEvent.KEYCODE_ENTER,
+    "Backspace" to KeyEvent.KEYCODE_DEL,
+    "Delete" to KeyEvent.KEYCODE_FORWARD_DEL,
+    "Tab" to KeyEvent.KEYCODE_TAB,
+    "Escape" to KeyEvent.KEYCODE_ESCAPE,
+    "ArrowLeft" to KeyEvent.KEYCODE_DPAD_LEFT,
+    "ArrowRight" to KeyEvent.KEYCODE_DPAD_RIGHT,
+    "ArrowUp" to KeyEvent.KEYCODE_DPAD_UP,
+    "ArrowDown" to KeyEvent.KEYCODE_DPAD_DOWN,
+    "Home" to KeyEvent.KEYCODE_MOVE_HOME,
+    "End" to KeyEvent.KEYCODE_MOVE_END,
+    "PageUp" to KeyEvent.KEYCODE_PAGE_UP,
+    "PageDown" to KeyEvent.KEYCODE_PAGE_DOWN
+)

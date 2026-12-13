@@ -1,0 +1,13 @@
+packages:
+  - packages/*
+  - tools/*
+  - controller
+  - agent-linux
+  - homey-app
+minimumReleaseAgeExclude:
+  - ws@8.23.2
+allowBuilds:
+  # Its install script only verifies the platform binary, which pnpm installs as an optional package anyway.
+  esbuild: false
+  # Its install script only downloads optional CUDA files; the CPU binaries come in the package.
+  onnxruntime-node: false

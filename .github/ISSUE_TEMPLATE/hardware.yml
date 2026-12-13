@@ -1,0 +1,47 @@
+name: Hardware report
+description: Tell us how Panelkeeper runs on a tablet (works, partly, or not at all).
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        docs/hardware.md lists what has been tried. A report that something works helps as much as one that it doesn't.
+  - type: input
+    id: model
+    attributes:
+      label: Tablet
+      placeholder: Lenovo Tab M10 (TB-X605F), Android 10 / Dell Venue 11 Pro 7130
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Linux (USB installer)
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Panelkeeper version
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: Setting it up (installer / QR code)
+        - label: Kiosk page and touch
+        - label: Screen on/off and brightness
+        - label: Live screen in the admin page
+        - label: Camera pictures and video
+        - label: Battery, Wi-Fi and the other state
+        - label: Updates
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, and anything else worth knowing

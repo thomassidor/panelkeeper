@@ -1,0 +1,40 @@
+#!/bin/sh
+# Prints the sway config for the kiosk (docs/04-agent-linux.md Decision 24). Reads PK_ROTATION;
+# PK_SYS points at another /sys for tests.
+sys=${PK_SYS:-/sys}
+
+# PK_ROTATION turns the picture clockwise, and so does sway's output transform.
+case "${PK_ROTATION:-normal}" in
+  90 | 180 | 270) transform=$PK_ROTATION ;;
+  *) transform=normal ;;
+esac
+
+# The built-in panel (eDP, LVDS or DSI), else the first connected screen: card0-eDP-1 → eDP-1.
+panel=
+for status in "$sys"/class/drm/card*-*/status; do
+  [ -r "$status" ] && [ "$(cat "$status")" = connected ] || continue
+  name=$(basename "$(dirname "$status")")
+  name=${name#card*-}
+  case "$name" in
+    eDP-* | LVDS-* | DSI-*) panel=$name && break ;;
+    *) [ -n "$panel" ] || panel=$name ;;
+  esac
+done
+
+cat <<CONFIG
+# Written by /opt/panelkeeper/bin/kiosk-config at each kiosk start; changes here are lost.
+xwayland disable
+# Never a warning bar over the kiosk; problems go to the journal.
+swaynag_command -
+default_border none
+default_floating_border none
+focus_follows_mouse no
+seat * hide_cursor 1000
+output * transform $transform
+CONFIG
+# Touch turns with the screen only when it is tied to the screen it's on.
+if [ -n "$panel" ]; then
+  echo "input type:touch map_to_output $panel"
+  echo "input type:tablet_tool map_to_output $panel"
+fi
+echo "exec /opt/panelkeeper/bin/kiosk-session"

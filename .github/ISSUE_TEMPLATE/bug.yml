@@ -1,0 +1,55 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through the Security tab → "Report a vulnerability", not here.
+        Leave out passwords, tokens, Wi-Fi keys and addresses you don't want public.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - Controller (admin page, API)
+        - Linux tablet (agent or installer)
+        - Android tablet
+        - Homey app
+        - Docs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: The controller's version (Settings page, or /healthz) and the tablet's agent version.
+      placeholder: controller 0.2.0, agent 0.2.0-abc1234
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      placeholder: |
+        1. …
+        2. …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >-
+        Controller: `docker logs <container>`. Linux tablet: `journalctl -u panelkeeper-agent`.
+        Android: `adb logcat -s panelkeeper` (debug builds).
+      render: text
+  - type: input
+    id: hardware
+    attributes:
+      label: Tablet model and OS, if it's about a tablet

@@ -1,0 +1,41 @@
+# Hardware
+
+Panelkeeper has been tried on two tablets. Others should work if they meet the requirements below;
+please tell us how yours does with a **Hardware report** issue, whether it works or not.
+
+## Tested
+
+| Tablet                                    | Platform                                      | Everything works                                                                                                     | Notes                                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dell Venue 11 Pro 7130 (Core i5-4300Y)    | Linux: Ubuntu Server 24.04 from the installer | Wi-Fi (Intel AC 7260), touch, backlight, both cameras with hardware H.264, battery level, charging and health         | The charge limit is set in the BIOS (Power Management → Primary Battery Charge Configuration → Custom). Hung Windows-logo-up, it needs `linux.rotation` 180, and the front camera `rotation` 180 |
+| Samsung Galaxy Tab A7 10.4 (SM-T500)      | Android 12, stock One UI                      | QR setup, kiosk, screen and brightness, screenshots, both cameras, remote touch and keys, updates | Turn on **Protect battery** in Samsung's settings during maintenance; the app can't                                                                                 |
+
+## What a tablet needs
+
+**Linux** (the USB installer):
+
+- x86-64 with 64-bit UEFI. Secure Boot can stay on.
+- A Wi-Fi card the Ubuntu 24.04 installer has a driver for, or a USB Ethernet adapter for the
+  install.
+- About 4 GB of RAM and 20 GB of storage (what the VM test uses), mostly for Chrome.
+- Intel graphics for hardware video encoding (VA-API). Other graphics work, with the camera's
+  video encoded by the controller instead.
+
+**Android:**
+
+- Android 11 or newer, on the maker's own firmware, that can be set up as a fully managed device
+  from a QR code (most tablets with Google services can).
+- A factory reset: device-owner apps can only be set up on a tablet without accounts.
+
+## Known limits
+
+- **Wi-Fi:** WPA2 Personal only (WPA2/WPA3 mixed mode works). The installer stores the WPA2 key
+  derived from the passphrase, which a WPA3-only network can't use. No enterprise (802.1X) Wi-Fi.
+- **Linux time zone:** set once, from `PK_TIMEZONE` in the installer's `.env`. Changing a Linux
+  tablet's time zone in the controller has no effect yet.
+- **Screen off:** where the kernel has no backlight control (some panels, all VMs), "off" is a
+  black overlay with the panel still lit.
+- **32-bit UEFI** tablets (many cheap Atom ones) can't boot the Ubuntu installer.
+- **AMD graphics:** the installer only adds Intel's video drivers.
+- **Android setup** steps in `agent-android/README.md` are written for Samsung's One UI. Other
+  makers' menus differ, and some firmware limits what a device owner may change.

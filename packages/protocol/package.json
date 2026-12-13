@@ -1,0 +1,26 @@
+{
+  "name": "@panelkeeper/protocol",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Panelkeeper wire protocol: TypeScript types, JSON Schemas, validators and media frame codec",
+  "exports": {
+    ".": {
+      "panelkeeper-source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "dependencies": {
+    "@sinclair/typebox": "^0.34.52"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

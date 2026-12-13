@@ -1,0 +1,763 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.thomassidor.panelkeeper",
+  "version": "0.2.0",
+  "compatibility": ">=12.9.0",
+  "sdk": 3,
+  "runtime": "nodejs",
+  "esm": true,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "Panelkeeper"
+  },
+  "description": {
+    "en": "Control your wall tablets"
+  },
+  "category": [
+    "appliances"
+  ],
+  "permissions": [],
+  "brandColor": "#1F4E5F",
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "thomassidor"
+  },
+  "homepage": "https://github.com/thomassidor/panelkeeper",
+  "source": "https://github.com/thomassidor/panelkeeper",
+  "support": "https://github.com/thomassidor/panelkeeper/issues",
+  "bugs": {
+    "url": "https://github.com/thomassidor/panelkeeper/issues"
+  },
+  "api": {
+    "test": {
+      "method": "POST",
+      "path": "/test"
+    }
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "touched",
+        "title": {
+          "en": "The panel was touched"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "person_seen",
+        "title": {
+          "en": "A person was seen"
+        },
+        "hint": {
+          "en": "Someone came into view of the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off once they have been gone for 10 seconds."
+        },
+        "tokens": [
+          {
+            "name": "camera",
+            "type": "string",
+            "title": {
+              "en": "Camera"
+            },
+            "example": {
+              "en": "Front camera"
+            }
+          },
+          {
+            "name": "score",
+            "type": "number",
+            "title": {
+              "en": "Confidence (%)"
+            },
+            "example": 87
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "went_offline",
+        "title": {
+          "en": "The panel went offline"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "came_online",
+        "title": {
+          "en": "The panel came online"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "page_failed",
+        "title": {
+          "en": "The page failed to load"
+        },
+        "tokens": [
+          {
+            "name": "error",
+            "type": "string",
+            "title": {
+              "en": "Error"
+            },
+            "example": {
+              "en": "net::ERR_CONNECTION_REFUSED"
+            }
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "title": {
+              "en": "Page"
+            },
+            "example": {
+              "en": "https://example.com"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "battery_below",
+        "title": {
+          "en": "The battery dropped below a level"
+        },
+        "titleFormatted": {
+          "en": "The battery dropped below [[percent]]%"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "percent",
+            "type": "number",
+            "title": {
+              "en": "Level"
+            },
+            "min": 1,
+            "max": 100,
+            "value": 20
+          }
+        ],
+        "tokens": [
+          {
+            "name": "level",
+            "type": "number",
+            "title": {
+              "en": "Battery level"
+            },
+            "example": 19
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "is_online",
+        "title": {
+          "en": "The panel !{{is|is not}} online"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "detection_on",
+        "title": {
+          "en": "Person detection !{{is|is not}} on"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "url_contains",
+        "title": {
+          "en": "The page !{{contains|does not contain}}..."
+        },
+        "titleFormatted": {
+          "en": "The page's address !{{contains|does not contain}} [[text]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "text",
+            "type": "text",
+            "title": {
+              "en": "Text"
+            },
+            "placeholder": {
+              "en": "dashboard"
+            }
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "show_url",
+        "title": {
+          "en": "Show a page"
+        },
+        "titleFormatted": {
+          "en": "Show [[url]], and keep it as the panel's page: [[persist]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "url",
+            "type": "text",
+            "title": {
+              "en": "Address"
+            },
+            "placeholder": {
+              "en": "https://example.com"
+            }
+          },
+          {
+            "name": "persist",
+            "type": "checkbox",
+            "title": {
+              "en": "Keep as the panel's page"
+            },
+            "value": false
+          }
+        ]
+      },
+      {
+        "id": "reload_page",
+        "title": {
+          "en": "Reload the page"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "set_brightness",
+        "title": {
+          "en": "Set the brightness"
+        },
+        "titleFormatted": {
+          "en": "Set the brightness to [[brightness]], and keep it as the panel's brightness: [[persist]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "brightness",
+            "type": "range",
+            "title": {
+              "en": "Brightness"
+            },
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "value": 70,
+            "label": "%"
+          },
+          {
+            "name": "persist",
+            "type": "checkbox",
+            "title": {
+              "en": "Keep as the panel's brightness"
+            },
+            "value": false
+          }
+        ]
+      },
+      {
+        "id": "wake_screen",
+        "title": {
+          "en": "Wake the screen for some seconds"
+        },
+        "titleFormatted": {
+          "en": "Wake the screen for [[seconds]] seconds"
+        },
+        "hint": {
+          "en": "If the screen was off, it turns off again afterwards."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "seconds",
+            "type": "number",
+            "title": {
+              "en": "Seconds"
+            },
+            "min": 1,
+            "max": 3600,
+            "value": 30
+          }
+        ]
+      },
+      {
+        "id": "take_screenshot",
+        "title": {
+          "en": "Take a screenshot"
+        },
+        "tokens": [
+          {
+            "name": "screenshot",
+            "type": "image",
+            "title": {
+              "en": "Screenshot"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "take_snapshot",
+        "title": {
+          "en": "Take a photo with the camera"
+        },
+        "tokens": [
+          {
+            "name": "snapshot",
+            "type": "image",
+            "title": {
+              "en": "Photo"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "watch_for_people",
+        "title": {
+          "en": "Turn person detection on or off"
+        },
+        "titleFormatted": {
+          "en": "Watch for people with [[camera]]"
+        },
+        "hint": {
+          "en": "Changes the camera in the panel's Person detection settings. Where detection runs and whether it wakes the screen stay as set there."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "camera",
+            "type": "dropdown",
+            "title": {
+              "en": "Camera"
+            },
+            "values": [
+              {
+                "id": "front",
+                "label": {
+                  "en": "the front camera"
+                }
+              },
+              {
+                "id": "rear",
+                "label": {
+                  "en": "the rear camera"
+                }
+              },
+              {
+                "id": "off",
+                "label": {
+                  "en": "no camera: detection off"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reboot",
+        "title": {
+          "en": "Restart the panel"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          }
+        ]
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "Panel"
+      },
+      "class": "other",
+      "images": {
+        "small": "/drivers/panel/assets/images/small.png",
+        "large": "/drivers/panel/assets/images/large.png",
+        "xlarge": "/drivers/panel/assets/images/xlarge.png"
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "capabilities": [
+        "onoff",
+        "dim",
+        "panel_url"
+      ],
+      "capabilitiesOptions": {
+        "onoff": {
+          "title": {
+            "en": "Screen"
+          }
+        },
+        "dim": {
+          "title": {
+            "en": "Brightness"
+          }
+        },
+        "measure_temperature": {
+          "title": {
+            "en": "Battery temperature"
+          }
+        }
+      },
+      "energy": {
+        "batteries": [
+          "INTERNAL"
+        ]
+      },
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "panel",
+      "settings": [
+        {
+          "id": "kiosk_url",
+          "type": "text",
+          "label": {
+            "en": "Page to show"
+          },
+          "hint": {
+            "en": "The panel shows this page when it starts."
+          },
+          "value": ""
+        },
+        {
+          "id": "brightness",
+          "type": "number",
+          "label": {
+            "en": "Brightness"
+          },
+          "units": {
+            "en": "%"
+          },
+          "min": 0,
+          "max": 100,
+          "value": 70
+        },
+        {
+          "id": "off_mode",
+          "type": "dropdown",
+          "label": {
+            "en": "When the screen is off"
+          },
+          "value": "black",
+          "values": [
+            {
+              "id": "black",
+              "label": {
+                "en": "Show black (a touch wakes it)"
+              }
+            },
+            {
+              "id": "off",
+              "label": {
+                "en": "Turn the display off (a touch may not wake it)"
+              }
+            }
+          ]
+        },
+        {
+          "id": "video_encoder",
+          "type": "dropdown",
+          "label": {
+            "en": "Video encoding"
+          },
+          "hint": {
+            "en": "Where the live video of the cameras is made. Automatic uses the panel if it can, and the controller otherwise."
+          },
+          "value": "auto",
+          "values": [
+            {
+              "id": "auto",
+              "label": {
+                "en": "Automatic"
+              }
+            },
+            {
+              "id": "tablet",
+              "label": {
+                "en": "On the panel"
+              }
+            },
+            {
+              "id": "controller",
+              "label": {
+                "en": "On the controller"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Person detection"
+          },
+          "children": [
+            {
+              "id": "detection_camera",
+              "type": "dropdown",
+              "label": {
+                "en": "Watch for people with"
+              },
+              "hint": {
+                "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone."
+              },
+              "value": "off",
+              "values": [
+                {
+                  "id": "off",
+                  "label": {
+                    "en": "Off"
+                  }
+                },
+                {
+                  "id": "front",
+                  "label": {
+                    "en": "Front camera"
+                  }
+                },
+                {
+                  "id": "rear",
+                  "label": {
+                    "en": "Rear camera"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "detection_where",
+              "type": "dropdown",
+              "label": {
+                "en": "Detect on"
+              },
+              "hint": {
+                "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise."
+              },
+              "value": "auto",
+              "values": [
+                {
+                  "id": "auto",
+                  "label": {
+                    "en": "Automatic"
+                  }
+                },
+                {
+                  "id": "tablet",
+                  "label": {
+                    "en": "The panel"
+                  }
+                },
+                {
+                  "id": "controller",
+                  "label": {
+                    "en": "The controller"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "detection_wake",
+              "type": "checkbox",
+              "label": {
+                "en": "Turn the screen on for them"
+              },
+              "hint": {
+                "en": "If the screen is off when someone comes, it turns on, and off again once they're gone."
+              },
+              "value": false
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Night"
+          },
+          "children": [
+            {
+              "id": "night_enabled",
+              "type": "checkbox",
+              "label": {
+                "en": "Dim at night"
+              },
+              "value": false
+            },
+            {
+              "id": "night_from",
+              "type": "text",
+              "label": {
+                "en": "From"
+              },
+              "hint": {
+                "en": "For example 23:00"
+              },
+              "value": "23:00"
+            },
+            {
+              "id": "night_to",
+              "type": "text",
+              "label": {
+                "en": "To"
+              },
+              "hint": {
+                "en": "For example 06:30"
+              },
+              "value": "06:30"
+            },
+            {
+              "id": "night_brightness",
+              "type": "number",
+              "label": {
+                "en": "Brightness at night"
+              },
+              "units": {
+                "en": "%"
+              },
+              "min": 0,
+              "max": 100,
+              "value": 5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "capabilities": {
+    "panel_charging": {
+      "type": "boolean",
+      "title": {
+        "en": "Charging"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/charging.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Started charging"
+      },
+      "insightsTitleFalse": {
+        "en": "Stopped charging"
+      }
+    },
+    "panel_url": {
+      "type": "string",
+      "title": {
+        "en": "Page"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": null
+    }
+  }
+}

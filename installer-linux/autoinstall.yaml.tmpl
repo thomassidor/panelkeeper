@@ -1,0 +1,81 @@
+#cloud-config
+# Rendered by build.sh. Values in {{…}} are filled in as JSON strings (valid YAML).
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard:
+    layout: {{PK_KEYBOARD}}
+  timezone: {{PK_TIMEZONE}}
+  refresh-installer:
+    update: false
+  early-commands:
+    # Before anything touches a disk:
+    # 1. Get online (network-up.py). Subiquity can't do that over Wi-Fi by itself. It also puts the
+    #    Wi-Fi interface's real name into /autoinstall.yaml, which Subiquity re-reads afterwards.
+    # 2. Ask for confirmation (confirm-wipe.py): hold a finger (or a key or mouse button) down for
+    #    3 s to go ahead. It names the disk and pins it below (storage). Without that within 10
+    #    minutes, without a network or an internal disk, or if a script fails:
+    #    power off, with nothing erased.
+    # /run/casper-no-prompt skips the live system's "remove the installation medium, press ENTER".
+    - >-
+      sh -c 'src=/cdrom/panelkeeper;
+      if [ ! -d "$src" ]; then mkdir -p /run/pk-cidata; mountpoint -q /run/pk-cidata || mount -o ro LABEL=CIDATA /run/pk-cidata; src=/run/pk-cidata/panelkeeper; fi;
+      python3 "$src/network-up.py" || [ -s /run/pk-network-problem ] || echo "Setting up the network failed." >/run/pk-network-problem;
+      python3 "$src/confirm-wipe.py" && exit 0;
+      touch /run/casper-no-prompt; systemctl poweroff; sleep 600; exit 1'
+  network:
+    version: 2
+    ethernets:
+      wired:
+        match:
+          name: "en*"
+        dhcp4: true
+        optional: true
+    wifis:
+      wlan0:
+        dhcp4: true
+        optional: true
+        regulatory-domain: {{PK_WIFI_COUNTRY}}
+        access-points:
+          {{PK_WIFI_SSID}}:
+            # The WPA PSK derived from SSID + passphrase; the passphrase itself is never written.
+            password: {{PK_WIFI_PSK_HEX}}
+  storage:
+    # The whole internal disk, ext4, no LVM. Everything on it is erased. confirm-wipe.py adds
+    # match: {path: /dev/…}, the disk it showed (never a removable or USB one), so this is the
+    # disk that was confirmed rather than the largest one Subiquity finds.
+    layout:
+      name: direct
+  identity:
+    hostname: {{PK_HOSTNAME}}
+    username: {{PK_ADMIN_USER}}
+    # A random password nobody knows; log in with the SSH key.
+    password: {{PK_ADMIN_PASSWORD_HASH}}
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - {{PK_ADMIN_SSH_PUBKEY}}
+  packages:
+    - sway
+    - ffmpeg
+    # Intel video encoding: for graphics up to about 2017, and since then
+    - i965-va-driver
+    - intel-media-va-driver
+    - v4l-utils
+    - iw
+    - wpasupplicant
+    - polkitd
+    - unattended-upgrades
+    - curl
+    - jq
+  updates: security
+  # Power off rather than reboot, so a stick left in can't start the install (and wipe) again.
+  shutdown: poweroff
+  late-commands:
+    # The payload is on the ISO (method A) or on the CIDATA partition (method B).
+    - >-
+      sh -c 'src=/cdrom/panelkeeper;
+      if [ ! -d "$src" ]; then mkdir -p /run/pk-cidata; mountpoint -q /run/pk-cidata || mount -o ro LABEL=CIDATA /run/pk-cidata; src=/run/pk-cidata/panelkeeper; fi;
+      mkdir -p /target/opt/panelkeeper/install && cp -r "$src/." /target/opt/panelkeeper/install/'
+    - curtin in-target --target=/target -- sh /opt/panelkeeper/install/setup-target.sh

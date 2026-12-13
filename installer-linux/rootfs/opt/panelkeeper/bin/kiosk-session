@@ -1,0 +1,24 @@
+#!/bin/sh
+# Runs inside the kiosk's sway session: Chrome full-screen. When Chrome exits, sway does too, so
+# systemd restarts the whole kiosk.
+
+# DevTools listens on 127.0.0.1 only; the agent drives the page through it.
+google-chrome-stable \
+  --kiosk \
+  --ozone-platform=wayland \
+  --user-data-dir=/var/lib/panelkeeper-kiosk/chrome \
+  --remote-debugging-port=9222 \
+  --remote-debugging-address=127.0.0.1 \
+  --force-device-scale-factor="${PK_ZOOM:-1}" \
+  --noerrdialogs \
+  --disable-session-crashed-bubble \
+  --disable-infobars \
+  --no-first-run \
+  --no-default-browser-check \
+  --password-store=basic \
+  --overscroll-history-navigation=0 \
+  --disable-pinch \
+  --autoplay-policy=no-user-gesture-required \
+  --check-for-update-interval=31536000 \
+  http://127.0.0.1:8471/
+swaymsg exit

@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://panelkeeper.local/schemas/enroll-response.schema.json",
+  "title": "EnrollResponse",
+  "type": "object",
+  "required": [
+    "deviceId",
+    "deviceSecret",
+    "artifactPublicKey",
+    "wsUrl"
+  ],
+  "properties": {
+    "deviceId": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "deviceSecret": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "artifactPublicKey": {
+      "pattern": "^ed25519:[A-Za-z0-9+/]+={0,2}$",
+      "type": "string"
+    },
+    "wsUrl": {
+      "pattern": "^wss?://",
+      "type": "string"
+    }
+  }
+}

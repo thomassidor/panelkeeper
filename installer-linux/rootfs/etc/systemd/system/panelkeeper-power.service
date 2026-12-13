@@ -1,0 +1,15 @@
+[Unit]
+Description=Panelkeeper: saves power
+Documentation=https://github.com/thomassidor/panelkeeper/blob/main/docs/04-agent-linux.md
+# By then the Wi-Fi card and the cameras are there.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/panelkeeper/lib/power.py apply
+ExecStop=/opt/panelkeeper/lib/power.py restore
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,612 @@
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import {
+  DEFAULT_CONFIG,
+  ulid,
+  type DeviceConfig,
+  type DeviceState,
+  type HelloMessage,
+  type Platform,
+} from '@panelkeeper/protocol';
+import { withDefaults } from './devices.ts';
+
+/** One migration per schema version. Append only; never edit a shipped migration. */
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE devices (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    model TEXT,
+    serial TEXT,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT,
+    revoked_at TEXT,
+    secret_hash TEXT NOT NULL,
+    agent_version TEXT,
+    protocol INTEGER,
+    capabilities TEXT NOT NULL DEFAULT '[]',
+    hello TEXT
+  );
+  CREATE TABLE device_state (
+    device_id TEXT PRIMARY KEY REFERENCES devices(id),
+    state TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE device_config (
+    device_id TEXT PRIMARY KEY REFERENCES devices(id),
+    version INTEGER NOT NULL,
+    config TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    applied_version INTEGER,
+    apply_errors TEXT
+  );
+  CREATE TABLE enrollment_tokens (
+    token_hash TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    max_uses INTEGER NOT NULL DEFAULT 1,
+    use_count INTEGER NOT NULL DEFAULT 0,
+    used_at TEXT,
+    used_by_device_id TEXT,
+    label TEXT NOT NULL,
+    platform TEXT NOT NULL
+  );
+  CREATE TABLE api_tokens (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT,
+    revoked_at TEXT
+  );
+  CREATE TABLE artifacts (
+    id TEXT PRIMARY KEY,
+    platform TEXT NOT NULL,
+    version TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    uploaded_at TEXT NOT NULL
+  );
+  CREATE TABLE deployments (
+    id TEXT PRIMARY KEY,
+    artifact_id TEXT NOT NULL REFERENCES artifacts(id),
+    device_id TEXT NOT NULL REFERENCES devices(id),
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    finished_at TEXT,
+    error TEXT
+  );
+  CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    device_id TEXT,
+    action TEXT NOT NULL,
+    params TEXT,
+    result TEXT
+  );
+  CREATE INDEX audit_device ON audit_log(device_id, id);
+  `,
+  // Deleting an artifact removes its file; the row stays, because deployments refer to it.
+  `
+  ALTER TABLE artifacts ADD COLUMN deleted_at TEXT;
+  CREATE INDEX deployment_device ON deployments(device_id);
+  `,
+];
+
+export interface DeviceRow {
+  id: string;
+  name: string;
+  platform: Platform;
+  model: string | null;
+  serial: string | null;
+  createdAt: string;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+  secretHash: string;
+  agentVersion: string | null;
+  protocol: number | null;
+  capabilities: string[];
+  hello: HelloMessage | null;
+}
+
+export interface ConfigRow {
+  version: number;
+  config: DeviceConfig;
+  updatedAt: string;
+  appliedVersion: number | null;
+  applyErrors: { path: string; message: string }[] | null;
+}
+
+export interface EnrollmentTokenRow {
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+  maxUses: number;
+  useCount: number;
+  usedAt: string | null;
+  usedByDeviceId: string | null;
+  label: string;
+  platform: Platform;
+}
+
+export interface ApiTokenRow {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface ArtifactRow {
+  id: string;
+  platform: Platform;
+  version: string;
+  filename: string;
+  /** Hex. */
+  sha256: string;
+  /** Base64. */
+  signature: string;
+  size: number;
+  uploadedAt: string;
+}
+
+export type DeploymentStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
+
+export interface DeploymentRow {
+  id: string;
+  artifactId: string;
+  /** The artifact's version. */
+  version: string;
+  deviceId: string;
+  status: DeploymentStatus;
+  createdAt: string;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  ts: string;
+  actor: string;
+  deviceId: string | null;
+  action: string;
+  params: unknown;
+  result: unknown;
+}
+
+type Row = Record<string, SQLInputValue>;
+const json = (v: unknown) => (v === undefined ? null : JSON.stringify(v));
+/** Columns are declared TEXT; node:sqlite's types include blobs, which we never store. */
+const str = (v: SQLInputValue | undefined): string => v as string;
+const parse = <T>(v: SQLInputValue | undefined): T =>
+  (v === null || v === undefined ? null : JSON.parse(str(v))) as T;
+const now = () => new Date().toISOString();
+const DEPLOYMENTS =
+  'SELECT d.*, a.version FROM deployments d JOIN artifacts a ON a.id = d.artifact_id';
+
+/** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
+export class Store {
+  readonly db: DatabaseSync;
+
+  constructor(dataDir: string) {
+    if (dataDir === ':memory:') {
+      this.db = new DatabaseSync(':memory:');
+    } else {
+      mkdirSync(dataDir, { recursive: true });
+      this.db = new DatabaseSync(join(dataDir, 'panelkeeper.db'));
+      this.db.exec('PRAGMA journal_mode = WAL');
+    }
+    this.db.exec('PRAGMA foreign_keys = ON');
+    this.migrate();
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  /**
+   * Writes a consistent copy of the database to `<dir>/panelkeeper-<date>.db` and keeps the newest
+   * `keep` copies. File-level backups of a live WAL database can be torn; these can't.
+   */
+  backup(dir: string, keep = 7, date = new Date()): string {
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `panelkeeper-${date.toISOString().slice(0, 10)}.db`);
+    rmSync(file, { force: true });
+    this.db.prepare('VACUUM INTO ?').run(file);
+    const old = readdirSync(dir)
+      .filter((f) => /^panelkeeper-\d{4}-\d{2}-\d{2}\.db$/.test(f))
+      .sort()
+      .reverse()
+      .slice(keep);
+    for (const f of old) rmSync(join(dir, f), { force: true });
+    return file;
+  }
+
+  private migrate(): void {
+    const current = Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version);
+    for (let v = current; v < MIGRATIONS.length; v++) {
+      this.db.exec('BEGIN');
+      try {
+        this.db.exec(MIGRATIONS[v]!);
+        this.db.exec(`PRAGMA user_version = ${v + 1}`);
+        this.db.exec('COMMIT');
+      } catch (err) {
+        this.db.exec('ROLLBACK');
+        throw err;
+      }
+    }
+  }
+
+  transaction<T>(fn: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  // ------------------------------------------------------------------ devices
+
+  insertDevice(d: {
+    id: string;
+    name: string;
+    platform: Platform;
+    model: string | null;
+    serial: string | null;
+    secretHash: string;
+    agentVersion: string;
+  }): void {
+    this.db
+      .prepare(
+        `INSERT INTO devices (id, name, platform, model, serial, created_at, secret_hash, agent_version)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(d.id, d.name, d.platform, d.model, d.serial, now(), d.secretHash, d.agentVersion);
+  }
+
+  private toDevice(r: Row): DeviceRow {
+    return {
+      id: str(r.id),
+      name: str(r.name),
+      platform: r.platform as Platform,
+      model: (r.model as string | null) ?? null,
+      serial: (r.serial as string | null) ?? null,
+      createdAt: str(r.created_at),
+      lastSeenAt: (r.last_seen_at as string | null) ?? null,
+      revokedAt: (r.revoked_at as string | null) ?? null,
+      secretHash: str(r.secret_hash),
+      agentVersion: (r.agent_version as string | null) ?? null,
+      protocol: r.protocol === null ? null : Number(r.protocol),
+      capabilities: parse<string[]>(r.capabilities) ?? [],
+      hello: parse<HelloMessage | null>(r.hello),
+    };
+  }
+
+  getDevice(id: string): DeviceRow | null {
+    const r = this.db.prepare('SELECT * FROM devices WHERE id = ?').get(id) as Row | undefined;
+    return r ? this.toDevice(r) : null;
+  }
+
+  listDevices(includeRevoked = false): DeviceRow[] {
+    const sql = includeRevoked
+      ? 'SELECT * FROM devices ORDER BY name'
+      : 'SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY name';
+    return (this.db.prepare(sql).all() as Row[]).map((r) => this.toDevice(r));
+  }
+
+  recordHello(id: string, hello: HelloMessage): void {
+    this.db
+      .prepare(
+        `UPDATE devices SET agent_version = ?, protocol = ?, capabilities = ?, hello = ?, last_seen_at = ?
+         WHERE id = ?`,
+      )
+      .run(hello.agentVersion, hello.protocol, json(hello.capabilities), json(hello), now(), id);
+  }
+
+  touchDevice(id: string): void {
+    this.db.prepare('UPDATE devices SET last_seen_at = ? WHERE id = ?').run(now(), id);
+  }
+
+  renameDevice(id: string, name: string): void {
+    this.db.prepare('UPDATE devices SET name = ? WHERE id = ?').run(name, id);
+  }
+
+  revokeDevice(id: string): void {
+    this.db
+      .prepare('UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
+      .run(now(), id);
+  }
+
+  // ------------------------------------------------------------------ state & config
+
+  getState(id: string): DeviceState | null {
+    const r = this.db.prepare('SELECT state FROM device_state WHERE device_id = ?').get(id) as
+      Row | undefined;
+    return r ? parse<DeviceState>(r.state) : null;
+  }
+
+  putState(id: string, state: DeviceState): void {
+    this.db
+      .prepare(
+        `INSERT INTO device_state (device_id, state, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+      )
+      .run(id, json(state), now());
+  }
+
+  getConfig(id: string): ConfigRow | null {
+    const r = this.db.prepare('SELECT * FROM device_config WHERE device_id = ?').get(id) as
+      Row | undefined;
+    if (!r) return null;
+    return {
+      version: Number(r.version),
+      // It may be from before a field existed.
+      config: withDefaults(parse<DeviceConfig>(r.config), DEFAULT_CONFIG),
+      updatedAt: str(r.updated_at),
+      appliedVersion: r.applied_version === null ? null : Number(r.applied_version),
+      applyErrors: parse(r.apply_errors),
+    };
+  }
+
+  putConfig(id: string, version: number, config: DeviceConfig): void {
+    this.db
+      .prepare(
+        `INSERT INTO device_config (device_id, version, config, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(device_id) DO UPDATE SET version = excluded.version, config = excluded.config,
+           updated_at = excluded.updated_at`,
+      )
+      .run(id, version, json(config), now());
+  }
+
+  recordConfigApplied(
+    id: string,
+    version: number,
+    errors: { path: string; message: string }[],
+  ): void {
+    this.db
+      .prepare('UPDATE device_config SET applied_version = ?, apply_errors = ? WHERE device_id = ?')
+      .run(version, errors.length ? json(errors) : null, id);
+  }
+
+  // ------------------------------------------------------------------ enrollment tokens
+
+  insertEnrollmentToken(t: {
+    tokenHash: string;
+    expiresAt: string;
+    maxUses: number;
+    label: string;
+    platform: Platform;
+  }): void {
+    this.db
+      .prepare(
+        `INSERT INTO enrollment_tokens (token_hash, created_at, expires_at, max_uses, label, platform)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(t.tokenHash, now(), t.expiresAt, t.maxUses, t.label, t.platform);
+  }
+
+  getEnrollmentToken(tokenHash: string): EnrollmentTokenRow | null {
+    const r = this.db
+      .prepare('SELECT * FROM enrollment_tokens WHERE token_hash = ?')
+      .get(tokenHash) as Row | undefined;
+    return r ? this.toToken(r) : null;
+  }
+
+  listEnrollmentTokens(): EnrollmentTokenRow[] {
+    return (
+      this.db.prepare('SELECT * FROM enrollment_tokens ORDER BY created_at DESC').all() as Row[]
+    ).map((r) => this.toToken(r));
+  }
+
+  /** Deletes a token so it can't enroll anything; returns what it was, or null if unknown. */
+  deleteEnrollmentToken(tokenHash: string): EnrollmentTokenRow | null {
+    const token = this.getEnrollmentToken(tokenHash);
+    if (token) this.db.prepare('DELETE FROM enrollment_tokens WHERE token_hash = ?').run(tokenHash);
+    return token;
+  }
+
+  useEnrollmentToken(tokenHash: string, deviceId: string): void {
+    this.db
+      .prepare(
+        `UPDATE enrollment_tokens SET use_count = use_count + 1, used_at = ?, used_by_device_id = ?
+         WHERE token_hash = ?`,
+      )
+      .run(now(), deviceId, tokenHash);
+  }
+
+  private toToken(r: Row): EnrollmentTokenRow {
+    return {
+      tokenHash: str(r.token_hash),
+      createdAt: str(r.created_at),
+      expiresAt: str(r.expires_at),
+      maxUses: Number(r.max_uses),
+      useCount: Number(r.use_count),
+      usedAt: (r.used_at as string | null) ?? null,
+      usedByDeviceId: (r.used_by_device_id as string | null) ?? null,
+      label: str(r.label),
+      platform: r.platform as Platform,
+    };
+  }
+
+  // ------------------------------------------------------------------ API tokens
+
+  insertApiToken(id: string, name: string, tokenHash: string): void {
+    this.db
+      .prepare('INSERT INTO api_tokens (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)')
+      .run(id, name, tokenHash, now());
+  }
+
+  /** Finds a live API token by hash and stamps `last_used_at`. */
+  useApiToken(tokenHash: string): ApiTokenRow | null {
+    const r = this.db
+      .prepare('SELECT * FROM api_tokens WHERE token_hash = ? AND revoked_at IS NULL')
+      .get(tokenHash) as Row | undefined;
+    if (!r) return null;
+    this.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(now(), str(r.id));
+    return this.toApiToken(r);
+  }
+
+  listApiTokens(): ApiTokenRow[] {
+    return (
+      this.db.prepare('SELECT * FROM api_tokens ORDER BY created_at DESC').all() as Row[]
+    ).map((r) => this.toApiToken(r));
+  }
+
+  revokeApiToken(id: string): boolean {
+    const res = this.db
+      .prepare('UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
+      .run(now(), id);
+    return Number(res.changes) > 0;
+  }
+
+  private toApiToken(r: Row): ApiTokenRow {
+    return {
+      id: str(r.id),
+      name: str(r.name),
+      createdAt: str(r.created_at),
+      lastUsedAt: (r.last_used_at as string | null) ?? null,
+      revokedAt: (r.revoked_at as string | null) ?? null,
+    };
+  }
+
+  // ------------------------------------------------------------------ updates
+
+  insertArtifact(a: Omit<ArtifactRow, 'uploadedAt'>): void {
+    this.db
+      .prepare(
+        `INSERT INTO artifacts (id, platform, version, filename, sha256, signature, size, uploaded_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(a.id, a.platform, a.version, a.filename, a.sha256, a.signature, a.size, now());
+  }
+
+  getArtifact(id: string): ArtifactRow | null {
+    const r = this.db
+      .prepare('SELECT * FROM artifacts WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as Row | undefined;
+    return r ? this.toArtifact(r) : null;
+  }
+
+  /** Newest first. */
+  listArtifacts(): ArtifactRow[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT * FROM artifacts WHERE deleted_at IS NULL ORDER BY uploaded_at DESC, id DESC',
+        )
+        .all() as Row[]
+    ).map((r) => this.toArtifact(r));
+  }
+
+  deleteArtifact(id: string): void {
+    this.db.prepare('UPDATE artifacts SET deleted_at = ? WHERE id = ?').run(now(), id);
+  }
+
+  private toArtifact(r: Row): ArtifactRow {
+    return {
+      id: str(r.id),
+      platform: r.platform as Platform,
+      version: str(r.version),
+      filename: str(r.filename),
+      sha256: str(r.sha256),
+      signature: str(r.signature),
+      size: Number(r.size),
+      uploadedAt: str(r.uploaded_at),
+    };
+  }
+
+  insertDeployment(artifactId: string, deviceId: string): DeploymentRow {
+    const id = ulid();
+    this.db
+      .prepare(
+        `INSERT INTO deployments (id, artifact_id, device_id, status, created_at)
+         VALUES (?, ?, ?, 'pending', ?)`,
+      )
+      .run(id, artifactId, deviceId, now());
+    return this.getDeployment(id)!;
+  }
+
+  updateDeployment(id: string, status: DeploymentStatus, error: string | null): void {
+    const finished = status === 'pending' || status === 'sent' ? null : now();
+    this.db
+      .prepare('UPDATE deployments SET status = ?, error = ?, finished_at = ? WHERE id = ?')
+      .run(status, error, finished, id);
+  }
+
+  getDeployment(id: string): DeploymentRow | null {
+    const r = this.db.prepare(`${DEPLOYMENTS} WHERE d.id = ?`).get(id) as Row | undefined;
+    return r ? this.toDeployment(r) : null;
+  }
+
+  /** The most recent deployment to a device. */
+  latestDeployment(deviceId: string): DeploymentRow | null {
+    const r = this.db
+      .prepare(`${DEPLOYMENTS} WHERE d.device_id = ? ORDER BY d.rowid DESC LIMIT 1`)
+      .get(deviceId) as Row | undefined;
+    return r ? this.toDeployment(r) : null;
+  }
+
+  /** Newest first. */
+  listDeployments(limit = 200): DeploymentRow[] {
+    const rows = this.db.prepare(`${DEPLOYMENTS} ORDER BY d.rowid DESC LIMIT ?`).all(limit);
+    return (rows as Row[]).map((r) => this.toDeployment(r));
+  }
+
+  private toDeployment(r: Row): DeploymentRow {
+    return {
+      id: str(r.id),
+      artifactId: str(r.artifact_id),
+      version: str(r.version),
+      deviceId: str(r.device_id),
+      status: r.status as DeploymentStatus,
+      createdAt: str(r.created_at),
+      finishedAt: (r.finished_at as string | null) ?? null,
+      error: (r.error as string | null) ?? null,
+    };
+  }
+
+  // ------------------------------------------------------------------ audit
+
+  audit(e: {
+    actor: string;
+    deviceId?: string | null;
+    action: string;
+    params?: unknown;
+    result?: unknown;
+  }): void {
+    this.db
+      .prepare(
+        'INSERT INTO audit_log (ts, actor, device_id, action, params, result) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(now(), e.actor, e.deviceId ?? null, e.action, json(e.params), json(e.result));
+  }
+
+  listAudit(opts: { deviceId?: string; limit?: number } = {}): AuditEntry[] {
+    const limit = Math.min(Math.max(opts.limit ?? 100, 1), 1000);
+    const rows = (
+      opts.deviceId
+        ? this.db
+            .prepare('SELECT * FROM audit_log WHERE device_id = ? ORDER BY id DESC LIMIT ?')
+            .all(opts.deviceId, limit)
+        : this.db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT ?').all(limit)
+    ) as Row[];
+    return rows.map((r) => ({
+      id: Number(r.id),
+      ts: str(r.ts),
+      actor: str(r.actor),
+      deviceId: (r.device_id as string | null) ?? null,
+      action: str(r.action),
+      params: parse(r.params),
+      result: parse(r.result),
+    }));
+  }
+}
