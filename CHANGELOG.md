@@ -47,6 +47,36 @@ All notable changes are listed here. The format follows
 - `pnpm demo`'s tablets show made-up dashboards instead of a test pattern (the simulator's new
   `screenPicture` option); the cameras keep the test pattern.
 
+- Controller: two requests that stopped it, from anyone who could reach its port, no longer do (an
+  upgrade request whose address doesn't parse, and a tablet's connection dropping while its secret
+  is checked).
+- Controller: `PK_TRUST_PROXY=true` now trusts one proxy, so a client can't pick its own address to
+  fill the login queue or write the audit log; set a number for more proxies in a row. Without the
+  setting, a request through a proxy logs a warning.
+- Controller: revoking an API token or logging out ends the event streams and live views they
+  opened; a panel removed while it reconnects stays off; a proxy's HTTP Basic auth no longer breaks
+  the admin page; the audit log keeps a year, at most 200,000 entries, and records cancelled
+  deployments.
+- Tablets back off from a busy controller instead of retrying every second, and answer a config
+  they can't read with what is wrong instead of ignoring it. Config timings stop at a day.
+- Linux: a web page can no longer fake touches to keep the screen awake; the agent no longer stops
+  when waking the screen on a touch fails; a config is applied part by part, and a failed charge
+  limit is tried again; the kiosk reads `kiosk.env` instead of running it; the agent's service has
+  a tighter systemd sandbox.
+- Linux installer: the copied installer files, which hold the setup code, are readable only by root
+  and removed even when the install fails; `build.sh` checks the time zone and keyboard layout;
+  `test-vm.sh` deletes only a directory it made.
+- Android: a tablet whose saved keys can't be read says "Set up again" instead of crashing at every
+  start; the app follows no redirects from the controller, so a setup code can't be sent on over
+  plain HTTP; five wrong PINs block the prompt for 5 minutes even across a reboot; a corrected setup
+  code takes effect without a restart; kiosk pages can't open the tablet's files; the panel's
+  screens say *setup code* and *panel*.
+- Homey: the settings page no longer shows the saved API token (leave the field empty to keep it)
+  and warns about http:// addresses; the app no longer leaves a connection open when fetching the
+  panels fails, and backs off from a proxy that closes the event stream at once.
+- Docker: the compose file drops all Linux capabilities and sets no-new-privileges; copy those
+  lines into your own compose file.
+
 ## [0.2.0] - 2026-12-13
 
 The first public release.

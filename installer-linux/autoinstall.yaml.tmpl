@@ -73,9 +73,11 @@ autoinstall:
   # Power off rather than reboot, so a stick left in can't start the install (and wipe) again.
   shutdown: poweroff
   late-commands:
-    # The payload is on the ISO (method A) or on the CIDATA partition (method B).
+    # The payload is on the ISO (method A) or on the CIDATA partition (method B). It holds the
+    # setup code, so only root may read the copy; setup-target.sh removes it, also if it fails.
     - >-
       sh -c 'src=/cdrom/panelkeeper;
       if [ ! -d "$src" ]; then mkdir -p /run/pk-cidata; mountpoint -q /run/pk-cidata || mount -o ro LABEL=CIDATA /run/pk-cidata; src=/run/pk-cidata/panelkeeper; fi;
-      mkdir -p /target/opt/panelkeeper/install && cp -r "$src/." /target/opt/panelkeeper/install/'
+      mkdir -p /target/opt/panelkeeper && install -d -m 700 /target/opt/panelkeeper/install &&
+      cp -r "$src/." /target/opt/panelkeeper/install/ && chmod -R go-rwx /target/opt/panelkeeper/install'
     - curtin in-target --target=/target -- sh /opt/panelkeeper/install/setup-target.sh

@@ -83,26 +83,29 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private val powerLock = Any()
 
     // The controller pings too, but only our own pings tell us that the connection is dead.
-    private val http = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).apply {
-        if (!options.allowPlainHttp) {
-            addInterceptor { chain ->
-                // WebSocket requests arrive here as https:// for wss://.
-                if (!chain.request().url.isHttps) throw IOException("the controller must use HTTPS")
-                chain.proceed(chain.request())
+    // Never follow a redirect: every request carries the setup code or this device's secret, and
+    // the HTTPS check only sees the first request, not where a redirect leads.
+    private val http = OkHttpClient.Builder()
+        .pingInterval(20, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .apply {
+            if (!options.allowPlainHttp) {
+                addInterceptor { chain ->
+                    // WebSocket requests arrive here as https:// for wss://.
+                    if (!chain.request().url.isHttps) throw IOException("the controller must use HTTPS")
+                    chain.proceed(chain.request())
+                }
             }
-        }
-    }.build()
+        }.build()
 
-    // Never follow a redirect: the request carries this device's secret.
-    private val downloads = http.newBuilder().followRedirects(false).callTimeout(10, TimeUnit.MINUTES).build()
+    private val downloads = http.newBuilder().callTimeout(10, TimeUnit.MINUTES).build()
     private val updating = AtomicBoolean(false)
 
     private var credentials = options.credentials
     private var stopped = false
-    private var identity: Identity? = null
     private var ws: WebSocket? = null
     private var open = false
-    private var attempt = 0
     private var state = emptyState()
     private var lastSent: JsonObject? = null
     private var config: DeviceConfig? = null
@@ -115,6 +118,14 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private val streams = HashMap<String, Stream>()
     private val logLines = ArrayDeque<String>()
     private var unreportedFailure: Map<String, String>? = null
+
+    // Not guarded by [lock]: [work] and OkHttp's threads set it, [loop] reads it.
+    @Volatile
+    private var identity: Identity? = null
+
+    // [loop] counts tries; a message from the controller, on OkHttp's thread, starts again at 0.
+    @Volatile
+    private var attempt = 0
 
     private class Stream(var lastKeepalive: Long) {
         var handle: AutoCloseable? = null
@@ -247,6 +258,8 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
                 credentials = Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"), field("artifactPublicKey"))
             }
             attempt = 0
+            // Stopped meanwhile, for another setup code: what's saved is that one's.
+            if (synchronized(lock) { stopped }) return false
             log("enrolled as ${credentials!!.deviceId}")
             listener.onEnrolled(credentials!!)
             return true

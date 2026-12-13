@@ -62,7 +62,7 @@ describe('enroll → connect → config', () => {
       config: unknown;
     }>(await env.api(`/api/v1/devices/${a2.deviceId}`));
     expect(d.capabilities).not.toContain('camera');
-    expect(d.state.network.ip).toBe('10.0.30.102');
+    expect(d.state.network.ip).toBe('192.0.2.102');
     expect(d.config).toBeTruthy();
   });
 

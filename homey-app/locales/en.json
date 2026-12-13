@@ -20,7 +20,8 @@
     "noRearCamera": "This panel has no rear camera.",
     "noCamera": "This panel has no camera.",
     "time": "Write the times like 23:00 or 06:30.",
-    "removedFromHomey": "This panel was removed from Homey."
+    "removedFromHomey": "This panel was removed from Homey.",
+    "tokenAgain": "Fill in the API token again for this address."
   },
   "settings": {
     "subtitle": "How Homey reaches your Panelkeeper controller.",
@@ -31,7 +32,9 @@
     "connecting": "Connecting…",
     "notSaved": "Not saved. __message__",
     "savedOne": "Saved. Connected; 1 panel.",
-    "saved": "Saved. Connected; __count__ panels."
+    "saved": "Saved. Connected; __count__ panels.",
+    "tokenKept": "Saved. Leave empty to keep it.",
+    "plainHttp": "With http://, the API token travels unencrypted. Use https:// unless Homey and the controller are on a network you trust."
   },
   "widget": {
     "screenOn": "Screen on",

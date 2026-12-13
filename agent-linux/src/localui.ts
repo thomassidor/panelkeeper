@@ -121,7 +121,20 @@ ${markSvg(false)}
  */
 export function startLocalUi(status: () => LocalStatus, port = LOCAL_UI_PORT): Promise<Server> {
   const server = createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    // Only for pages opened as 127.0.0.1 or localhost: a web page elsewhere that points its own
+    // name at 127.0.0.1 (DNS rebinding) mustn't read the status, with the panel's name and IP.
+    const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+    if (host !== '127.0.0.1' && host !== 'localhost') {
+      res.writeHead(421).end();
+      return;
+    }
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
     if (url.pathname === '/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify(status()));

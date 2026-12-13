@@ -13,7 +13,8 @@ export interface Settings {
   /** Allow plain-HTTP public URLs (development only). */
   allowInsecureHttp: boolean;
   /** Take the client address from X-Forwarded-For: only behind a reverse proxy that sets it. */
-  trustProxy: boolean;
+  /** Fastify's `trustProxy`: false, a number of proxy hops, or the proxies' addresses (Decision 34). */
+  trustProxy: boolean | number | string;
   logLevel: string;
   /** Directory for the SQLite DB and other state. `:memory:` keeps everything in memory (tests). */
   dataDir: string;
@@ -44,7 +45,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     rtspPort: env.PK_RTSP_PORT ? Number(env.PK_RTSP_PORT) : null,
     adminPasswordHash: env.PK_ADMIN_PASSWORD_HASH ?? '',
     allowInsecureHttp: env.PK_ALLOW_INSECURE_HTTP === 'true',
-    trustProxy: env.PK_TRUST_PROXY === 'true',
+    trustProxy: trustProxyFromEnv(env.PK_TRUST_PROXY),
     logLevel: env.PK_LOG_LEVEL ?? 'info',
     dataDir: env.PK_DATA_DIR ?? '/data',
     defaultTimezone: env.PK_TIMEZONE ?? 'UTC',
@@ -62,6 +63,21 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
   };
   validateSettings(s);
   return s;
+}
+
+/**
+ * `true` means one proxy: the client is the address that proxy saw, the right-most entry of
+ * `X-Forwarded-For`. Fastify's own `true` takes the left-most, which the client writes itself.
+ */
+function trustProxyFromEnv(value: string | undefined): boolean | number | string {
+  const v = (value ?? '').trim();
+  if (v === '' || v === 'false') return false;
+  if (v === 'true') return 1;
+  if (/^\d+$/.test(v)) return Number(v);
+  if (/^[0-9A-Fa-f.:/]+(\s*,\s*[0-9A-Fa-f.:/]+)*$/.test(v)) return v;
+  throw new Error(
+    `PK_TRUST_PROXY must be true, false, a number of proxies, or their addresses: ${v}`,
+  );
 }
 
 export function validateSettings(s: Settings): void {

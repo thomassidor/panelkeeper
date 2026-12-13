@@ -190,8 +190,14 @@ const DEPLOYMENTS =
   'SELECT d.*, a.version FROM deployments d JOIN artifacts a ON a.id = d.artifact_id';
 
 /** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
+/** The audit log keeps at most this many entries, none older than a year (Decision 35). */
+const AUDIT_KEEP_ENTRIES = 200_000;
+const AUDIT_KEEP_DAYS = 365;
+const AUDIT_PRUNE_EVERY = 1000;
+
 export class Store {
   readonly db: DatabaseSync;
+  private auditsSincePrune = 0;
 
   constructor(dataDir: string) {
     if (dataDir === ':memory:') {
@@ -203,6 +209,7 @@ export class Store {
     }
     this.db.exec('PRAGMA foreign_keys = ON');
     this.migrate();
+    this.pruneAudit();
   }
 
   close(): void {
@@ -588,6 +595,16 @@ export class Store {
         'INSERT INTO audit_log (ts, actor, device_id, action, params, result) VALUES (?, ?, ?, ?, ?, ?)',
       )
       .run(now(), e.actor, e.deviceId ?? null, e.action, json(e.params), json(e.result));
+    if (++this.auditsSincePrune >= AUDIT_PRUNE_EVERY) this.pruneAudit();
+  }
+
+  /** Keeps the newest entries of the last year (Decision 35): remote touch adds one per tap. */
+  pruneAudit(keep = AUDIT_KEEP_ENTRIES, maxAgeDays = AUDIT_KEEP_DAYS): void {
+    this.auditsSincePrune = 0;
+    const cutoff = new Date(Date.now() - maxAgeDays * 86_400_000).toISOString();
+    this.db
+      .prepare('DELETE FROM audit_log WHERE ts < ? OR id <= (SELECT MAX(id) FROM audit_log) - ?')
+      .run(cutoff, keep);
   }
 
   listAudit(opts: { deviceId?: string; limit?: number } = {}): AuditEntry[] {

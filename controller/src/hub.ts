@@ -120,7 +120,13 @@ export class AgentHub extends EventEmitter {
 
   /** Handles `GET /agent/ws` upgrades. Auth failures are sent as close code 4003 after upgrading. */
   handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    // Verify before upgrading so no message can arrive before the handlers are attached.
+    // Verify before upgrading so no message can arrive before the handlers are attached. Node
+    // drops its own error listener from upgraded sockets and `ws` only adds one in handleUpgrade,
+    // so a connection reset while the secret is checked would otherwise crash the process.
+    const onError = (): void => {
+      socket.destroy();
+    };
+    socket.on('error', onError);
     void this.authenticate(req.headers.authorization)
       .catch((err: unknown) => {
         if (err instanceof HttpError && err.code === 'busy') return 'busy' as const;
@@ -128,6 +134,8 @@ export class AgentHub extends EventEmitter {
         return null;
       })
       .then((device) => {
+        socket.off('error', onError);
+        if (socket.destroyed) return;
         this.wss.handleUpgrade(req, socket, head, (ws) => {
           if (device === 'busy') ws.close(TRY_AGAIN_LATER, 'busy');
           else if (device) this.accept(ws, device.id);
@@ -249,6 +257,12 @@ export class AgentHub extends EventEmitter {
       !SUPPORTED_PROTOCOL_VERSIONS.includes(msg.v)
     ) {
       conn.ws.close(CloseCode.ProtocolUnsupported, 'protocol unsupported');
+      return;
+    }
+    // Removed after its secret was checked but before this hello: `disconnect` only reaches
+    // connections that have said hello, so look again.
+    if (this.store.getDevice(conn.deviceId)?.revokedAt !== null) {
+      conn.ws.close(CloseCode.AuthFailed, 'device revoked');
       return;
     }
     const previous = this.connections.get(conn.deviceId);

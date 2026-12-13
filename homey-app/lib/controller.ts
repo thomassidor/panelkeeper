@@ -46,12 +46,24 @@ export interface Connection {
   token: string;
 }
 
-/** Tidies up what was typed on the settings page; throws with what is wrong with it. */
-export function parseConnection(url: unknown, token: unknown, t: Translate): Connection {
+/**
+ * Tidies up what was typed on the settings page; throws with what is wrong with it. Without a
+ * token, the `saved` one is kept, but only for the address it was saved with.
+ */
+export function parseConnection(
+  url: unknown,
+  token: unknown,
+  saved: { url: unknown; token: unknown } | null,
+  t: Translate,
+): Connection {
   const address = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
-  const secret = typeof token === 'string' ? token.trim() : '';
+  let secret = typeof token === 'string' ? token.trim() : '';
   if (!address) throw new Error(t('error.noAddress'));
   if (!/^https?:\/\/[^/]/.test(address)) throw new Error(t('error.notHttp'));
+  if (!secret && saved && typeof saved.token === 'string' && saved.token) {
+    if (saved.url !== address) throw new Error(t('error.tokenAgain'));
+    secret = saved.token;
+  }
   if (!secret) throw new Error(t('error.noToken'));
   return { url: address, token: secret };
 }

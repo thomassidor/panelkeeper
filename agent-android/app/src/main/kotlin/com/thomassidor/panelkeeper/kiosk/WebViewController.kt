@@ -46,6 +46,9 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         settings.useWideViewPort = true
+        // Pages come from the network: they have no business with the tablet's files.
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
         webViewClient = Client()
         webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(view: WebView, title: String?) = report("title" to title)

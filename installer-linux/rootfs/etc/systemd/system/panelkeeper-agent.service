@@ -20,6 +20,23 @@ ProtectSystem=full
 ReadWritePaths=/etc/panelkeeper /var/lib/panelkeeper
 ProtectHome=yes
 PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+# iw talks netlink (nl80211); systemctl, sudo and journald a Unix socket.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Left out on purpose:
+# - NoNewPrivileges: system.exec with execAsRoot runs sudo (agent-linux/src/exec.ts), which it
+#   would stop. (With User=, systemd 255 doesn't imply it for the settings above.)
+# - ProtectKernelTunables: the agent writes the backlight and charge limit in /sys itself.
+# - PrivateDevices/DevicePolicy: cameras, the graphics chip and the touch screen.
+# - MemoryDenyWriteExecute: Node's JIT.
+# - UMask=0077: the kiosk user reads kiosk.env, which the agent writes with the default mode;
+#   its private files (device.json, downloads) get mode 600 explicitly.
 
 [Install]
 WantedBy=multi-user.target

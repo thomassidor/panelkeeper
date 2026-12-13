@@ -117,7 +117,9 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
   });
 
   app.post('/logout', (req, reply) => {
-    c.auth.logout(readCookie(req, SESSION_COOKIE));
+    const session = readCookie(req, SESSION_COOKIE);
+    c.auth.logout(session);
+    if (session) c.endStreams({ session });
     return reply.header('set-cookie', c.auth.clearCookie()).redirect('/login', 303);
   });
 

@@ -13,10 +13,9 @@ import com.thomassidor.panelkeeper.core.AgentListener
 import com.thomassidor.panelkeeper.core.AgentOptions
 import com.thomassidor.panelkeeper.core.Credentials
 import com.thomassidor.panelkeeper.core.Status
+import com.thomassidor.panelkeeper.core.runPosted
 import com.thomassidor.panelkeeper.kiosk.Kiosk
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonObject
 
 /** Everything the app has one of. Lives as long as the process. */
@@ -61,21 +60,54 @@ object Panel {
         runCatching { context.startActivity(intent) }.onFailure { Log.e(TAG, "can't open the kiosk", it) }
     }
 
-    /** Starts the agent once the tablet has something to connect with. */
+    /** The setup code the agent is enrolling with; null once it has credentials. */
+    private var enrollingWith: Bootstrap? = null
+
+    /** Shown until the app restarts: the credentials weren't saved, so a restart loses them. */
+    @Volatile
+    private var unsaved: Pair<String, String>? = null
+
+    /**
+     * Starts the agent once the tablet has something to connect with. An agent that is still
+     * enrolling makes way for another setup code saved meanwhile (by dev-provision.sh, after a
+     * wrong one), as Android may keep the process running between the two.
+     */
     @Synchronized
     fun startAgent() {
-        if (agent != null) return
+        agent?.let { running ->
+            val bootstrap = enrollingWith?.let { store.bootstrap }
+            if (bootstrap == null || bootstrap == enrollingWith || store.credentials != null) return
+            Log.i(TAG, "a new setup code was saved; starting again with it")
+            running.stop()
+            agent = null
+        }
         val credentials = store.credentials
         val bootstrap = store.bootstrap
         if (credentials == null && bootstrap == null) {
-            kiosk.showStatus("Not set up", "Factory reset the tablet, then scan an enrollment code from the controller.")
+            if (store.credentialsLost) {
+                kiosk.showStatus(
+                    "Set up again",
+                    "This tablet can't read its saved keys. Remove the panel in the controller, factory reset the tablet, then add it again."
+                )
+            } else {
+                kiosk.showStatus("Not set up", "Factory reset the tablet, then scan a setup code from the controller.")
+            }
             return
         }
+        enrollingWith = if (credentials == null) bootstrap else null
         kiosk.showStatus(null, "")
         val listener = object : AgentListener {
             override fun onEnrolled(credentials: Credentials) {
-                store.credentials = credentials
-                store.bootstrap = null
+                // The setup code is spent, so a failure here can't be fixed by trying again: the
+                // agent keeps the credentials until the app restarts, which loses them.
+                if (store.writeCredentials(credentials)) {
+                    store.writeBootstrap(null)
+                } else {
+                    unsaved = "Panel not saved" to
+                        "This tablet couldn't save its keys, so it will need to be set up again after a restart."
+                    kiosk.showStatus(unsaved?.first, unsaved?.second.orEmpty())
+                }
+                synchronized(this@Panel) { enrollingWith = null }
             }
 
             override fun onConfig(config: JsonObject, version: Int) {
@@ -83,10 +115,10 @@ object Panel {
             }
 
             override fun onStatus(status: Status, detail: String) = when (status) {
-                Status.ENROLL_FAILED -> kiosk.showStatus("Enrollment failed", detail)
-                Status.NOT_REGISTERED -> kiosk.showStatus("Device not registered", "The controller doesn't know this tablet.")
+                Status.ENROLL_FAILED -> kiosk.showStatus("Setup failed", detail)
+                Status.NOT_REGISTERED -> kiosk.showStatus("Panel not registered", "The controller doesn't know this tablet.")
                 Status.UPDATE_REQUIRED -> kiosk.showStatus("Update required", detail)
-                else -> kiosk.showStatus(null, "")
+                else -> kiosk.showStatus(unsaved?.first, unsaved?.second.orEmpty())
             }
 
             override fun onLog(line: String) {
@@ -106,16 +138,12 @@ object Panel {
         agent = Agent(AndroidDriver(context), options, listener).also { it.start() }
     }
 
-    /** Runs [action] on the main thread and waits for it. */
+    /**
+     * Runs [action] on the main thread and waits for it. After 8 s it gives up, and an action
+     * still queued by then never runs.
+     */
     fun <T> onMain(action: () -> T): T {
         if (Looper.myLooper() == Looper.getMainLooper()) return action()
-        var result: Result<T>? = null
-        val done = CountDownLatch(1)
-        main.post {
-            result = runCatching(action)
-            done.countDown()
-        }
-        check(done.await(8, TimeUnit.SECONDS)) { "the app is not responding" }
-        return result!!.getOrThrow()
+        return runPosted({ main.post(it) }, 8000, action)
     }
 }

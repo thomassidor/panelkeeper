@@ -5,6 +5,9 @@
     <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
     <style>
       /* Homey's own form styles; only the result line gets the admin page's status dot. */
+      [hidden] {
+        display: none !important;
+      }
       #status {
         display: flex;
         gap: 8px;
@@ -45,6 +48,7 @@
           type="url"
           placeholder="https://panelkeeper.example.com"
         />
+        <p class="homey-form-hint" id="plain" data-text="plainHttp" hidden></p>
       </div>
       <div class="homey-form-group">
         <label class="homey-form-label" for="token" data-text="token"></label>
@@ -64,12 +68,23 @@
         const token = document.getElementById('token');
         const save = document.getElementById('save');
         const status = document.getElementById('status');
+        const plain = document.getElementById('plain');
 
-        Homey.get('url', (err, value) => {
-          if (!err && value) url.value = value;
-        });
-        Homey.get('token', (err, value) => {
-          if (!err && value) token.value = value;
+        // The saved token never comes back to this page: only whether there is one.
+        const tokenSaved = (saved) => {
+          token.value = '';
+          token.placeholder = saved ? __('tokenKept') : '';
+        };
+        const checkPlain = () => {
+          plain.hidden = !/^http:\/\//i.test(url.value.trim());
+        };
+        url.addEventListener('input', checkPlain);
+        Homey.api('GET', '/connection', null, (err, saved) => {
+          if (!err && saved) {
+            url.value = saved.url;
+            tokenSaved(saved.tokenSaved);
+            checkPlain();
+          }
           Homey.ready();
         });
 
@@ -84,12 +99,15 @@
           const body = { url: url.value, token: token.value };
           Homey.api('POST', '/test', body, (err, result) => {
             save.disabled = false;
-            if (err) show(__('notSaved', { message: err.message || String(err) }), 'error');
-            else
-              show(
-                result.panels === 1 ? __('savedOne') : __('saved', { count: result.panels }),
-                'ok',
-              );
+            if (err) {
+              show(__('notSaved', { message: err.message || String(err) }), 'error');
+              return;
+            }
+            tokenSaved(true);
+            show(
+              result.panels === 1 ? __('savedOne') : __('saved', { count: result.panels }),
+              'ok',
+            );
           });
         });
       }

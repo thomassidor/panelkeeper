@@ -33,7 +33,7 @@ export default class PanelkeeperApp extends Homey.App {
     let connection: Connection | null = null;
     try {
       const { settings } = this.homey;
-      connection = parseConnection(settings.get('url'), settings.get('token'), (key) => key);
+      connection = parseConnection(settings.get('url'), settings.get('token'), null, (key) => key);
     } catch {
       // Not set up yet.
     }

@@ -5,6 +5,10 @@
 # an update, including /opt/panelkeeper/update-key.pem.
 set -eu
 P=/opt/panelkeeper/install
+# The payload holds the setup code: remove it however this ends. bootstrap.json is copied to
+# /etc/panelkeeper (mode 600) below, where the agent reads it.
+trap 'rm -rf "$P"' EXIT
+trap 'exit 1' HUP INT TERM
 log() { echo "panelkeeper: $*"; }
 
 log "creating users"
@@ -56,5 +60,4 @@ systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
 systemctl enable panelkeeper-agent.service panelkeeper-kiosk.service \
   panelkeeper-power.service panelkeeper-update.path panelkeeper-update-recover.service
 
-rm -rf "$P"
 log "done (agent $version)"

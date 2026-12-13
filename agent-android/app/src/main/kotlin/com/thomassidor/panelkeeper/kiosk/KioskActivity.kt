@@ -20,6 +20,7 @@ import com.thomassidor.panelkeeper.agent.AgentService
 import com.thomassidor.panelkeeper.agent.Panel
 import com.thomassidor.panelkeeper.core.DeviceConfig
 import com.thomassidor.panelkeeper.core.Orientation
+import com.thomassidor.panelkeeper.core.PinLockout
 import com.thomassidor.panelkeeper.core.orientationFor
 import kotlin.concurrent.thread
 
@@ -32,8 +33,6 @@ class KioskActivity : Activity() {
     private lateinit var web: WebViewController
     private val cornerTaps = ArrayDeque<Long>()
     private var swallowing = false
-    private var wrongPins = 0
-    private var pinLockedUntil = 0L
     private var remoteDownAt = 0L
 
     var isShowing = false
@@ -229,7 +228,7 @@ class KioskActivity : Activity() {
 
     private fun askForPin() {
         val stored = Panel.kiosk.config?.maintenancePin ?: return
-        if (pinPad != null || System.currentTimeMillis() < pinLockedUntil) return
+        if (pinPad != null || pinLockout().isLocked(System.currentTimeMillis())) return
         val pad = PinPad(
             this,
             onSubmit = { pin ->
@@ -249,17 +248,26 @@ class KioskActivity : Activity() {
         pinPad = null
     }
 
+    /** Kept in the store, so a reboot doesn't give five more tries (Decision 27). */
+    private fun pinLockout(): PinLockout {
+        val saved = Panel.store.pinLockout
+        return saved.capped(System.currentTimeMillis()).also { if (it != saved) Panel.store.pinLockout = it }
+    }
+
     private fun onPin(right: Boolean) {
+        val now = System.currentTimeMillis()
         if (right) {
-            wrongPins = 0
+            Panel.store.pinLockout = PinLockout()
             closePinPad()
             Panel.kiosk.startMaintenance(5)
-        } else if (++wrongPins >= 5) {
-            wrongPins = 0
-            pinLockedUntil = System.currentTimeMillis() + 5 * 60_000
+            return
+        }
+        val lockout = pinLockout().wrong(now)
+        Panel.store.pinLockout = lockout
+        if (lockout.isLocked(now)) {
             closePinPad()
         } else {
-            val left = 5 - wrongPins
+            val left = lockout.triesLeft
             pinPad?.wrong("Wrong PIN. $left ${if (left == 1) "try" else "tries"} left.")
         }
     }

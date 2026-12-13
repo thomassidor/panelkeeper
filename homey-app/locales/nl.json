@@ -20,7 +20,8 @@
     "noRearCamera": "Dit paneel heeft geen camera achter.",
     "noCamera": "Dit paneel heeft geen camera.",
     "time": "Schrijf de tijden als 23:00 of 06:30.",
-    "removedFromHomey": "Dit paneel is uit Homey verwijderd."
+    "removedFromHomey": "Dit paneel is uit Homey verwijderd.",
+    "tokenAgain": "Vul de API-token opnieuw in voor dit adres."
   },
   "settings": {
     "subtitle": "Hoe Homey je Panelkeeper-controller bereikt.",
@@ -31,7 +32,9 @@
     "connecting": "Verbinden…",
     "notSaved": "Niet opgeslagen. __message__",
     "savedOne": "Opgeslagen. Verbonden; 1 paneel.",
-    "saved": "Opgeslagen. Verbonden; __count__ panelen."
+    "saved": "Opgeslagen. Verbonden; __count__ panelen.",
+    "tokenKept": "Opgeslagen. Laat leeg om hem te houden.",
+    "plainHttp": "Met http:// gaat de API-token onversleuteld over het netwerk. Gebruik https://, tenzij Homey en de controller op een netwerk zitten dat je vertrouwt."
   },
   "widget": {
     "screenOn": "Scherm aan",

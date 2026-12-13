@@ -20,7 +20,8 @@
     "noRearCamera": "Dette panel har intet bagkamera.",
     "noCamera": "Dette panel har intet kamera.",
     "time": "Skriv tiderne som 23:00 eller 06:30.",
-    "removedFromHomey": "Dette panel er fjernet fra Homey."
+    "removedFromHomey": "Dette panel er fjernet fra Homey.",
+    "tokenAgain": "Udfyld API-tokenet igen for denne adresse."
   },
   "settings": {
     "subtitle": "Hvordan Homey når din Panelkeeper-controller.",
@@ -31,7 +32,9 @@
     "connecting": "Forbinder…",
     "notSaved": "Ikke gemt. __message__",
     "savedOne": "Gemt. Forbundet; 1 panel.",
-    "saved": "Gemt. Forbundet; __count__ paneler."
+    "saved": "Gemt. Forbundet; __count__ paneler.",
+    "tokenKept": "Gemt. Lad feltet være tomt for at beholde det.",
+    "plainHttp": "Med http:// sendes API-tokenet ukrypteret. Brug https://, medmindre Homey og controlleren er på et netværk, du stoler på."
   },
   "widget": {
     "screenOn": "Skærm tændt",
