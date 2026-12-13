@@ -122,7 +122,7 @@ export class Panels extends EventEmitter<PanelEvents> {
         const offset = Date.parse(res.headers.get('date') ?? '') - Date.now();
         this.clockOffsetMs = Math.abs(offset) >= 2000 ? offset : 0;
         // Events that arrive meanwhile wait in the socket.
-        await this.refresh(client);
+        await this.refresh(client, null);
         if (stopped.aborted) return;
         this.isUp();
         attempt = 0;
@@ -164,8 +164,11 @@ export class Panels extends EventEmitter<PanelEvents> {
     else if (this.connected && !this.down) this.down = setTimeout(give, this.timing.downMs);
   }
 
-  /** Fetches all panels. */
-  private async refresh(client: ControllerClient): Promise<void> {
+  /**
+   * Fetches all panels. Their configs may have changed too: all of them after a (re)connect
+   * (`about` null), else only that panel's, and new ones'.
+   */
+  private async refresh(client: ControllerClient, about: string | null): Promise<void> {
     const infos = await client.panels();
     if (client !== this.client) return;
     for (const [id, p] of this.panels) {
@@ -181,7 +184,7 @@ export class Panels extends EventEmitter<PanelEvents> {
       } else {
         this.panels.set(info.id, { info, online: info.online, absence: null });
       }
-      this.emit('config', info.id);
+      if (!known || about === null || about === info.id) this.emit('config', info.id);
     }
     this.emit('change', null);
   }
@@ -206,11 +209,11 @@ export class Panels extends EventEmitter<PanelEvents> {
         // The agent (re)connected, also after a restart too short to count as offline.
         if (panel) this.emit('restarted', id);
         // It may be new, or report other capabilities than before.
-        await this.refresh(client);
+        await this.refresh(client, id);
         return;
       case 'device.offline':
         if (!panel) return;
-        await this.refresh(client); // also tells a removed panel from one that is only offline
+        await this.refresh(client, id); // also tells a removed panel from one that is only offline
         return;
       case 'device.state':
         if (!panel) return;

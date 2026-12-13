@@ -34,8 +34,8 @@ export default class PanelDevice extends Homey.Device {
   private readonly listening = new Set<string>();
   private readonly cameras = new Map<string, Image>();
   private readonly videos = new Set<string>();
-  /** The pictures that Flow actions hand out. */
-  private readonly taken = new Map<Source, { image: Image; jpeg: Buffer }>();
+  /** The pictures that Flow actions hand out: one image per source, made once. */
+  private readonly taken = new Map<Source, Promise<{ image: Image; jpeg: Buffer }>>();
   private battery: number | null = null;
   private wakeTimer: NodeJS.Timeout | null = null;
   private saving = false;
@@ -153,13 +153,17 @@ export default class PanelDevice extends Homey.Device {
 
   async takePicture(source: Source): Promise<Image> {
     const jpeg = await this.client.picture(this.panelId, source);
-    let taken = this.taken.get(source);
-    if (!taken) {
-      const created = { image: await this.homey.images.createImage(), jpeg };
-      created.image.setStream((stream) => sendJpeg(stream, created.jpeg));
-      this.taken.set(source, created);
-      taken = created;
+    let made = this.taken.get(source);
+    if (!made) {
+      made = this.homey.images.createImage().then((image) => {
+        const taken = { image, jpeg };
+        image.setStream((stream) => sendJpeg(stream, taken.jpeg));
+        return taken;
+      });
+      made.catch(() => this.taken.delete(source));
+      this.taken.set(source, made);
     }
+    const taken = await made;
     taken.jpeg = jpeg;
     await taken.image.update();
     return taken.image;
@@ -229,12 +233,15 @@ export default class PanelDevice extends Homey.Device {
       this.command('display.setBrightness', { value: Math.round(dim * 100) }),
     );
     if (panel.capabilities.includes('screen.capture'))
-      await this.showCamera('screen', 'Screen', 'screen');
+      await this.showCamera('screen', this.homey.__('camera.screen'), 'screen');
     for (const { id, label } of panel.cameras) {
-      const title = panel.cameras.length === 1 ? 'Camera' : label;
-      // Homey lists every picture and video, so a camera with both would be there twice.
-      if (panel.video) await this.showVideo(`camera-${id}`, title, id);
-      else await this.showCamera(`camera-${id}`, title, 'camera', id);
+      const title = panel.cameras.length === 1 ? this.homey.__('camera.camera') : label;
+      // Homey lists every picture and video, so a camera with both would be there twice; and
+      // a picture can't be taken away, so one that is there stays until the app restarts.
+      if (panel.video && !this.cameras.has(`camera-${id}`))
+        await this.showVideo(`camera-${id}`, title, id);
+      else if (!this.videos.has(`camera-${id}`))
+        await this.showCamera(`camera-${id}`, title, 'camera', id);
     }
 
     if (problem) return;

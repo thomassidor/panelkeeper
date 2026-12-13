@@ -153,6 +153,50 @@ describe('a paired tablet', () => {
     expect(d.liveVideos.size).toBe(0);
   });
 
+  it('keeps a camera as a picture when live video is turned on later', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await until(() => d.pictures.size >= 2, 3000, 'pictures');
+    // Homey can't take a picture away again, so adding the video would list the camera twice.
+    app.panels.get(a.deviceId!)!.video = true;
+    app.panels.emit('change', a.deviceId!);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(d.liveVideos.size).toBe(0);
+  });
+
+  it('reads only its own settings again when another panel comes back', async () => {
+    const one = await started(1);
+    await paired(one);
+    const two = await started(2);
+    await paired(two);
+    await new Promise((r) => setTimeout(r, 100));
+    const config = vi.spyOn(app.panels.client!, 'config');
+    try {
+      await one.stop();
+      await one.start();
+      await until(() => config.mock.calls.some(([id]) => id === one.deviceId), 3000, 'config');
+      await new Promise((r) => setTimeout(r, 100));
+      expect(config.mock.calls.filter(([id]) => id === two.deviceId)).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('makes one image for two screenshots taken at once', async () => {
+    const d = await paired(await started());
+    const created = vi.spyOn(homey.images, 'createImage');
+    try {
+      const [first, second] = await Promise.all([
+        run('take_screenshot', d),
+        run('take_screenshot', d),
+      ]);
+      expect(first!.screenshot).toBe(second!.screenshot);
+      expect(created).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('saves its settings in the controller', async () => {
     const a = await started();
     const d = await paired(a);

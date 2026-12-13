@@ -46,7 +46,9 @@ const english = JSON.parse(
 
 /** Homey's `__` in English: `key` is a path in locales/en.json, `__tag__`s filled in. */
 export function translate(key: string, tags: Record<string, unknown> = {}): string {
-  const text = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], english);
+  const text = key
+    .split('.')
+    .reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], english);
   if (typeof text !== 'string') throw new Error(`no English text for ${key}`);
   return text.replace(/__(\w+)__/g, (_, tag: string) => String(tags[tag]));
 }

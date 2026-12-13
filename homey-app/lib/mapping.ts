@@ -51,7 +51,8 @@ function sideOf(cameras: Camera[], camera: Camera): 'front' | 'rear' {
 function cameraFor(cameras: Camera[], side: unknown): string | null {
   if (side !== 'front' && side !== 'rear') return null;
   const camera = cameras.find((c) => sideOf(cameras, c) === side);
-  if (!camera) throw new Translatable(side === 'front' ? 'error.noFrontCamera' : 'error.noRearCamera');
+  if (!camera)
+    throw new Translatable(side === 'front' ? 'error.noFrontCamera' : 'error.noRearCamera');
   return camera.id;
 }
 
