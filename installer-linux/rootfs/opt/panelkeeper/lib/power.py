@@ -4,8 +4,9 @@
 `power.py apply` runs at boot, `power.py restore` when panelkeeper-power.service stops. It never
 touches the screen, and leaves alone every device it doesn't know to be safe (the touchscreen).
 
-/etc/panelkeeper-power.json, if there is one, turns parts on or off: {"wifi": false}. The names
-are in DEFAULTS. Restart panelkeeper-power.service after changing it.
+/etc/panelkeeper-power.json, if there is one, turns parts on or off: {"wifi": false}, or
+{"sata": true, "pcie": true}. The names are in DEFAULTS. Restart panelkeeper-power.service after
+changing it.
 """
 
 import json
@@ -19,8 +20,10 @@ DEFAULTS = {
     "cpu": True,
     "noTurbo": False,  # may cost more than it saves: the CPU then works for longer
     "wifi": True,
-    "sata": True,
-    "pcie": True,
+    # Off unless turned on (Decision 37): some hardware gets disk or Wi-Fi errors with link power
+    # saving, and a wall tablet is on mains anyway.
+    "sata": False,
+    "pcie": False,
     "audio": True,
     "cameras": True,
 }
