@@ -31,6 +31,9 @@ All notable changes are listed here. The format follows
   status dot beside the settings page's result.
 - Homey: a touch, a person seen or a page that failed still start Flows when Homey's clock is more
   than a minute off the controller's; they were dropped as old.
+- A Linux tablet the controller turns away (removed, or its agent too old) shows "Device not
+  registered" or "Update required" on its screen until the controller takes it back, as Android
+  tablets do; before, it kept showing its page.
 - `pnpm demo`'s tablets show made-up dashboards instead of a test pattern (the simulator's new
   `screenPicture` option); the cameras keep the test pattern.
 

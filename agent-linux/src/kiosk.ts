@@ -58,6 +58,8 @@ export class Kiosk {
   /** The local page shown when the page doesn't load (localui.ts). */
   private readonly errorPage: string;
   private overlay = false;
+  /** The status page covers the configured one: the controller turns the panel away. */
+  private statusPage = false;
   private userAgentSuffix = '';
   private reloadOnErrorS = 30;
   private reloadTimer: NodeJS.Timeout | null = null;
@@ -141,7 +143,8 @@ export class Kiosk {
       await this.cdp.send('Runtime.evaluate', { expression: PAGE_SCRIPT });
       await this.applyUserAgent();
       this.ctx.log('kiosk browser connected');
-      await this.navigate(this.desiredUrl);
+      if (this.statusPage) await this.cdp.send('Page.navigate', { url: this.initialUrl });
+      else await this.navigate(this.desiredUrl);
     } catch (err) {
       this.ctx.log(`kiosk setup failed: ${String(err)}`);
       this.cdp.close();
@@ -159,15 +162,31 @@ export class Kiosk {
     await this.cdp.send('Network.setUserAgentOverride', { userAgent: ua });
   }
 
-  /** Shows `url`. Offline (Chrome not up yet) it's remembered and loaded once Chrome is. */
+  /**
+   * Shows `url`. Offline (Chrome not up yet), or while the status page covers it, it's remembered
+   * and loaded once it can be.
+   */
   async navigate(url: string): Promise<void> {
     this.desiredUrl = url;
     if (this.reloadTimer) clearTimeout(this.reloadTimer);
     this.reloadTimer = null;
     this.ctx.update((s) => (s.kiosk = { url, title: null, loaded: false, lastError: null }));
-    if (!this.connected) return;
+    if (!this.connected || this.statusPage) return;
     const res = await this.cdp.send<{ errorText?: string }>('Page.navigate', { url });
     if (res.errorText) this.onError(res.errorText);
+  }
+
+  /**
+   * Covers the configured page with the local status page, which says why (protocol §1: the
+   * controller doesn't know the panel, or wants a newer agent), or goes back to the page.
+   */
+  async showStatusPage(on: boolean): Promise<void> {
+    if (on === this.statusPage) return;
+    this.statusPage = on;
+    if (!on) return this.navigate(this.desiredUrl);
+    if (this.reloadTimer) clearTimeout(this.reloadTimer);
+    this.reloadTimer = null;
+    if (this.connected) await this.cdp.send('Page.navigate', { url: this.initialUrl });
   }
 
   async reload(hard: boolean): Promise<void> {
@@ -200,6 +219,7 @@ export class Kiosk {
         { expression: '({ title: document.title, href: location.href })', returnByValue: true },
       );
       const page = r.result.value;
+      if (this.statusPage) return;
       // Error pages (chrome-error://, and ours) also fire load; keep the error then.
       if (page?.href.startsWith('chrome-error://') || page?.href.startsWith(this.errorPage)) return;
       // Chrome opens the status page from its command line, and that load can finish after we
@@ -222,6 +242,7 @@ export class Kiosk {
   }
 
   private onError(message: string): void {
+    if (this.statusPage) return;
     this.ctx.log(`kiosk: ${message} (${this.desiredUrl})`);
     this.ctx.update((s) => {
       s.kiosk.loaded = false;

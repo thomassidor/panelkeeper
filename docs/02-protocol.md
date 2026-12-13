@@ -52,7 +52,7 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 | 4009 | Replaced by a newer connection for the same device | Do not reconnect from this connection |
 | 4010 | Protocol version unsupported | Don't reconnect; say "Update required"; retry hourly |
 
-How the agent says so differs per platform. The Android agent covers the kiosk page with a status screen. The Linux agent only changes the text of its local status page (`04-agent-linux.md` Part B) and leaves the kiosk where it is, so the message is seen only while the kiosk still shows that page; once it shows the configured page, that page stays up.
+Both agents say so on the panel's screen until the controller accepts them again: the Android agent covers the kiosk page with a status screen, the Linux agent shows its local status page in place of the configured one (`04-agent-linux.md` Part B). Other codes leave the page up while the agent reconnects.
 | 1013 | Try again later: the controller is busy checking other devices (`03-controller.md` Decision 30) | Reconnect with backoff, like any other code |
 
 ## 2. Message envelope

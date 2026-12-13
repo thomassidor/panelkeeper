@@ -58,7 +58,7 @@ systemd
  └── panelkeeper-update-recover.service → update.py at boot, before the agent: undoes an update a power cut interrupted
 ```
 - Chrome flags (`kiosk-session`): `--kiosk --ozone-platform=wayland --user-data-dir=/var/lib/panelkeeper-kiosk/chrome --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --force-device-scale-factor=<PK_ZOOM> --noerrdialogs --disable-session-crashed-bubble --disable-infobars --no-first-run --no-default-browser-check --password-store=basic --overscroll-history-navigation=0 --disable-pinch --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000`. Touch works without `--touch-events`.
-- Initial URL: a local status page served by the agent on `127.0.0.1:8471` ("Connecting to controller…", device name, IP). The agent navigates to the configured URL once config arrives.
+- Initial URL: a local status page served by the agent on `127.0.0.1:8471` ("Connecting to controller…", device name, IP). The agent navigates to the configured URL once config arrives. When the controller turns the panel away (close code 4003 "Device not registered" or 4010 "Update required", `02-protocol.md` §1) the status page covers the configured one again, until the controller accepts the panel.
 - Screen rotation: from config `linux.rotation` (`normal|90|180|270`, turning the picture clockwise), set in sway's config when the kiosk starts, with the touchscreen turned to match (Decision 24). A tablet's accelerometer is ignored in v1.
 
 ## Part C — Agent (`agent-linux/`)

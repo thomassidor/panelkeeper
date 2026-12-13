@@ -20,10 +20,7 @@ const status: LocalStatus = {
   ip: null,
   controllerUrl: '',
 };
-await startLocalUi(
-  () => ({ ...status, ip: primaryIp()?.ip ?? null }),
-  Number(process.env.PK_LOCAL_UI_PORT ?? LOCAL_UI_PORT),
-);
+await startLocalUi(() => ({ ...status, ip: primaryIp()?.ip ?? null }));
 
 // Credentials from an earlier enrollment, else the installer's bootstrap file.
 let device = await persist.device();
@@ -76,6 +73,7 @@ agent.on('connected', () => {
   status.detail = 'Waiting for the page to show…';
 });
 agent.on('accepted', () => {
+  void driver.kiosk.showStatusPage(false).catch((err: unknown) => log(`kiosk: ${String(err)}`));
   void (async () => {
     await updates.accepted(AGENT_VERSION);
     await driver.reportFailedUpdate();
@@ -92,6 +90,11 @@ agent.on('disconnected', (code: number) => {
     code === CloseCode.AuthFailed
       ? 'The controller does not know this device (revoked?). Retrying every 15 minutes.'
       : '';
+  // Until the controller takes it back, the panel says why rather than showing a page it can no
+  // longer change (protocol §1). Other codes only mean a moment's reconnect: the page stays.
+  if (code === CloseCode.AuthFailed || code === CloseCode.ProtocolUnsupported) {
+    void driver.kiosk.showStatusPage(true).catch((err: unknown) => log(`kiosk: ${String(err)}`));
+  }
 });
 
 const shutdown = () => void agent.stop().finally(() => process.exit(0));
