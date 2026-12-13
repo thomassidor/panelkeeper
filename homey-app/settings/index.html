@@ -3,6 +3,32 @@
   <head>
     <meta charset="utf-8" />
     <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
+    <style>
+      /* Homey's own form styles; only the result line gets the admin page's status dot. */
+      #status {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        margin-top: 12px;
+      }
+      #status::before {
+        content: '';
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: none;
+      }
+      #status.ok::before {
+        display: block;
+        background: #13855d;
+        box-shadow: 0 0 0 3px rgb(19 133 93 / 0.2);
+      }
+      #status.error::before {
+        display: block;
+        background: #bf2f2b;
+      }
+    </style>
   </head>
   <body>
     <header class="homey-header">
@@ -46,18 +72,25 @@
           Homey.ready();
         });
 
+        const show = (text, kind) => {
+          status.textContent = text;
+          status.className = kind;
+        };
         document.getElementById('form').addEventListener('submit', (ev) => {
           ev.preventDefault();
           save.disabled = true;
-          status.textContent = 'Connecting…';
+          show('Connecting…', '');
           const body = { url: url.value, token: token.value };
           Homey.api('POST', '/test', body, (err, result) => {
             save.disabled = false;
-            status.textContent = err
-              ? 'Not saved. ' + (err.message || err)
-              : 'Saved. Connected; ' +
-                result.panels +
-                (result.panels === 1 ? ' panel.' : ' panels.');
+            if (err) show('Not saved. ' + (err.message || err), 'error');
+            else
+              show(
+                'Saved. Connected; ' +
+                  result.panels +
+                  (result.panels === 1 ? ' panel.' : ' panels.'),
+                'ok',
+              );
           });
         });
       }
