@@ -161,10 +161,12 @@ export class AgentCore extends EventEmitter {
       await this.applyConfig(this.opts.config.config, this.opts.config.version, false);
     await this.refreshTelemetry();
     this.rescheduleTelemetry();
-    this.every(this.timing.scheduleTickMs, () =>
-      this.scheduleTick().catch((err: unknown) =>
-        this.log(`schedule tick failed: ${errorMessage(err)}`),
-      ),
+    this.every(
+      this.timing.scheduleTickMs,
+      () =>
+        void this.scheduleTick().catch((err: unknown) =>
+          this.log(`schedule tick failed: ${errorMessage(err)}`),
+        ),
     );
     if (!this.credentials) await this.enroll();
     this.connect();
