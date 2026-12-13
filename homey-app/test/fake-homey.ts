@@ -1,5 +1,6 @@
 // Stands in for the `homey` module in tests (vitest.config.ts): just what the app uses of it.
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import type { Writable } from 'node:stream';
 
 type Run = (args: Record<string, unknown>, state?: Record<string, unknown>) => unknown;
@@ -39,8 +40,20 @@ class FakeSettings extends EventEmitter {
   }
 }
 
+const english = JSON.parse(
+  readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8'),
+) as Record<string, unknown>;
+
+/** Homey's `__` in English: `key` is a path in locales/en.json, `__tag__`s filled in. */
+export function translate(key: string, tags: Record<string, unknown> = {}): string {
+  const text = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], english);
+  if (typeof text !== 'string') throw new Error(`no English text for ${key}`);
+  return text.replace(/__(\w+)__/g, (_, tag: string) => String(tags[tag]));
+}
+
 export class FakeHomey {
   app: unknown;
+  readonly __ = translate;
   readonly devices: Device[] = [];
   readonly runs = new Map<string, Run>();
   readonly triggered: { id: string; device: unknown; tokens: unknown; state: unknown }[] = [];

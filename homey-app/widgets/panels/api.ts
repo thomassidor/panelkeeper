@@ -28,7 +28,7 @@ export default {
   /** A picture of a panel's screen, taken now. */
   async screen({ homey, params }: Request): Promise<{ picture: string }> {
     const device = devices(homey).find((d) => d.getId() === params.id);
-    if (!device) throw new Error('This panel was removed from Homey.');
+    if (!device) throw new Error(homey.__('error.removedFromHomey'));
     return { picture: await device.screenPicture() };
   },
 };

@@ -1,1 +1,47 @@
-{}
+{
+  "problem": {
+    "setup": "Set up Panelkeeper in the app’s settings",
+    "connecting": "Connecting…",
+    "unreachable": "Can’t reach the Panelkeeper controller",
+    "removed": "This panel was removed from Panelkeeper",
+    "offline": "The panel is offline"
+  },
+  "error": {
+    "setupFirst": "First set up Panelkeeper in the app’s settings.",
+    "noAddress": "Fill in the address of the controller.",
+    "notHttp": "The address has to start with https:// (or http://).",
+    "noToken": "Fill in the API token.",
+    "unreachable": "Can’t reach the Panelkeeper controller (__reason__).",
+    "tokenRefused": "The controller refused the API token.",
+    "offline": "The panel is offline.",
+    "status": "The controller answered with error __status__.",
+    "refused": "The panel could not do that.",
+    "noFrontCamera": "This panel has no front camera.",
+    "noRearCamera": "This panel has no rear camera.",
+    "noCamera": "This panel has no camera.",
+    "time": "Write the times like 23:00 or 06:30.",
+    "removedFromHomey": "This panel was removed from Homey."
+  },
+  "settings": {
+    "subtitle": "How Homey reaches your Panelkeeper controller.",
+    "address": "Controller address",
+    "token": "API token",
+    "tokenHint": "Make one in Panelkeeper’s admin page: Settings → Homey and other apps.",
+    "save": "Test and save",
+    "connecting": "Connecting…",
+    "notSaved": "Not saved. __message__",
+    "savedOne": "Saved. Connected; 1 panel.",
+    "saved": "Saved. Connected; __count__ panels."
+  },
+  "widget": {
+    "screenOn": "Screen on",
+    "screenOnAt": "Screen on · __brightness__%",
+    "screenOff": "Screen off",
+    "offlineSince": "Offline since __time__",
+    "battery": "Battery __level__%",
+    "batteryCharging": "Battery __level__%, charging",
+    "brightness": "Brightness",
+    "choose": "Choose panels in this widget’s settings.",
+    "removed": "The panels chosen for this widget were removed from Homey."
+  }
+}

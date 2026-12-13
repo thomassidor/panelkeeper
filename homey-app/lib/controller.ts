@@ -1,3 +1,5 @@
+import type { Translate } from './i18n.ts';
+
 /** A tablet as `GET /api/v1/devices` describes it: what this app uses of it. */
 export interface PanelInfo {
   id: string;
@@ -8,6 +10,8 @@ export interface PanelInfo {
   cameras: { id: string; label: string }[];
   /** Whether its cameras can be watched live. Older controllers don't say. */
   video?: boolean;
+  /** When the controller last heard from it. */
+  lastSeenAt?: string | null;
   state: PanelState | null;
 }
 
@@ -42,22 +46,23 @@ export interface Connection {
 }
 
 /** Tidies up what was typed on the settings page; throws with what is wrong with it. */
-export function parseConnection(url: unknown, token: unknown): Connection {
+export function parseConnection(url: unknown, token: unknown, t: Translate): Connection {
   const address = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
   const secret = typeof token === 'string' ? token.trim() : '';
-  if (!address) throw new Error('Fill in the address of the controller.');
-  if (!/^https?:\/\/[^/]/.test(address))
-    throw new Error('The address has to start with https:// (or http://).');
-  if (!secret) throw new Error('Fill in the API token.');
+  if (!address) throw new Error(t('error.noAddress'));
+  if (!/^https?:\/\/[^/]/.test(address)) throw new Error(t('error.notHttp'));
+  if (!secret) throw new Error(t('error.noToken'));
   return { url: address, token: secret };
 }
 
 /** The controller's REST API (docs/03-controller.md §3). Errors are fit to show in Homey. */
 export class ControllerClient {
   readonly connection: Connection;
+  private readonly t: Translate;
 
-  constructor(connection: Connection) {
+  constructor(connection: Connection, t: Translate) {
     this.connection = connection;
+    this.t = t;
   }
 
   async panels(): Promise<PanelInfo[]> {
@@ -78,7 +83,7 @@ export class ControllerClient {
       `/devices/${id}/commands`,
       { name, params },
     );
-    if (!r.ok) throw new Error(r.error?.message ?? 'The panel could not do that.');
+    if (!r.ok) throw new Error(r.error?.message ?? this.t('error.refused'));
   }
 
   /** A JPEG of the screen or from a camera, taken now. */
@@ -135,13 +140,13 @@ export class ControllerClient {
     } catch (err) {
       const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
       const reason = cause instanceof Error ? cause.message : String(cause);
-      throw new Error(`Can't reach the Panelkeeper controller (${reason}).`, { cause: err });
+      throw new Error(this.t('error.unreachable', { reason }), { cause: err });
     }
     if (res.ok) return res;
-    if (res.status === 401) throw new Error('The controller refused the API token.');
+    if (res.status === 401) throw new Error(this.t('error.tokenRefused'));
     const error = (await res.json().catch(() => null)) as { error?: ApiError } | null;
-    if (error?.error?.code === 'device_offline') throw new Error('The panel is offline.');
-    throw new Error(error?.error?.message ?? `The controller answered with error ${res.status}.`);
+    if (error?.error?.code === 'device_offline') throw new Error(this.t('error.offline'));
+    throw new Error(error?.error?.message ?? this.t('error.status', { status: res.status }));
   }
 }
 

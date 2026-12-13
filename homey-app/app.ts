@@ -3,7 +3,10 @@ import { parseConnection, type Connection } from './lib/controller.ts';
 import { Panels } from './lib/panels.ts';
 
 export default class PanelkeeperApp extends Homey.App {
-  readonly panels = new Panels((message) => this.log(message));
+  readonly panels = new Panels(
+    (message) => this.log(message),
+    (key, tags) => this.homey.__(key, tags),
+  );
   private tellWidgets: NodeJS.Timeout | null = null;
 
   override onInit(): Promise<void> {
@@ -30,7 +33,7 @@ export default class PanelkeeperApp extends Homey.App {
     let connection: Connection | null = null;
     try {
       const { settings } = this.homey;
-      connection = parseConnection(settings.get('url'), settings.get('token'));
+      connection = parseConnection(settings.get('url'), settings.get('token'), (key) => key);
     } catch {
       // Not set up yet.
     }

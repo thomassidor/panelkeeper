@@ -8,6 +8,7 @@ import {
   settingsFromConfig,
   type Settings,
 } from '../../lib/mapping.ts';
+import { translated } from '../../lib/i18n.ts';
 import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
@@ -95,11 +96,9 @@ export default class PanelDevice extends Homey.Device {
     this.saving = true;
     try {
       const panel = this.panels.get(this.panelId);
-      const patch = configPatch(
-        newSettings,
-        changedKeys,
-        await this.client.config(this.panelId),
-        panel?.cameras,
+      const config = await this.client.config(this.panelId);
+      const patch = this.translating(() =>
+        configPatch(newSettings, changedKeys, config, panel?.cameras),
       );
       if (Object.keys(patch).length) await this.client.patchConfig(this.panelId, patch);
     } finally {
@@ -148,7 +147,7 @@ export default class PanelDevice extends Homey.Device {
     const settings = { ...settingsFromConfig(config, cameras), detection_camera: side };
     await this.client.patchConfig(
       this.panelId,
-      configPatch(settings, ['detection_camera'], config, cameras),
+      this.translating(() => configPatch(settings, ['detection_camera'], config, cameras)),
     );
   }
 
@@ -195,8 +194,17 @@ export default class PanelDevice extends Homey.Device {
 
   private get client(): ControllerClient {
     const { client } = this.panels;
-    if (!client) throw new Error('First set up Panelkeeper in the app’s settings.');
+    if (!client) throw new Error(this.homey.__('error.setupFirst'));
     return client;
+  }
+
+  /** Runs it, with a Translatable error in the user's language. */
+  private translating<T>(run: () => T): T {
+    try {
+      return run();
+    } catch (err) {
+      throw translated(err, (key, tags) => this.homey.__(key, tags));
+    }
   }
 
   /** One thing at a time, in order. */

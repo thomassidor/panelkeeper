@@ -1,4 +1,5 @@
 import type { PanelConfig, PanelInfo, PanelState } from './controller.ts';
+import { Translatable } from './i18n.ts';
 
 type Camera = PanelInfo['cameras'][number];
 
@@ -50,7 +51,7 @@ function sideOf(cameras: Camera[], camera: Camera): 'front' | 'rear' {
 function cameraFor(cameras: Camera[], side: unknown): string | null {
   if (side !== 'front' && side !== 'rear') return null;
   const camera = cameras.find((c) => sideOf(cameras, c) === side);
-  if (!camera) throw new Error(`This panel has no ${side} camera.`);
+  if (!camera) throw new Translatable(side === 'front' ? 'error.noFrontCamera' : 'error.noRearCamera');
   return camera.id;
 }
 
@@ -120,5 +121,5 @@ export function configPatch(
 
 function time(value: unknown): string {
   if (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
-  throw new Error('Write the times like 23:00 or 06:30.');
+  throw new Translatable('error.time');
 }
