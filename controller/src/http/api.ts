@@ -62,7 +62,14 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       state: c.store.getState(d.id),
       configVersion: cfg?.version ?? null,
       appliedConfigVersion: cfg?.appliedVersion ?? null,
-      ...(full ? { config: cfg?.config ?? null, configErrors: cfg?.applyErrors ?? null } : {}),
+      ...(full
+        ? {
+            config: cfg?.config ?? null,
+            configErrors: cfg?.applyErrors ?? null,
+            recentEvents: c.recent.list(d.id),
+            lastPersonAt: c.recent.lastPersonAt(d.id),
+          }
+        : {}),
     };
   };
 
@@ -113,6 +120,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const d = deviceOr404(req.params.id!);
     c.store.revokeDevice(d.id);
     c.hub.disconnect(d.id, 'revoked');
+    c.recent.forget(d.id);
     c.store.audit({ actor: actorName(actor), deviceId: d.id, action: 'device.revoke' });
     return reply.code(204).send();
   });
