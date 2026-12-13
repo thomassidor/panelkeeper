@@ -1,23 +1,64 @@
-# Panelkeeper
+<p align="center">
+  <img src="assets/brand/mark.svg" width="88" height="88" alt="">
+</p>
 
-Self-hosted management for wall-mounted tablets: kiosk screens you set up once and then run from a
-web page and from [Homey](https://homey.app), on your own network, without a cloud service.
+<h1 align="center">Panelkeeper</h1>
 
-![The Panels page: four tablets, each with its live screen, battery, brightness, the page it shows and its software version](docs/images/panels.png)
+<p align="center">
+  <strong>Self-hosted management for wall-mounted tablets.</strong><br>
+  Kiosk screens you set up once, then run from a web page and from <a href="https://homey.app">Homey</a>,<br>
+  on your own network, without a cloud service.
+</p>
 
-- **Set up a tablet in minutes:** a USB installer turns an x86-64 tablet into a Linux kiosk, and an
-  Android tablet sets itself up from a QR code.
-- **See and control every tablet** from the admin page: what it shows, brightness and a night
-  schedule, battery and Wi-Fi, its screen live, remote touch and keys, its cameras.
-- **Homey integration:** tablets as Homey devices with Flow cards, camera pictures or live video,
-  and a motion sensor from person detection on the tablet's camera.
-- **Signed updates** for the tablets, built and signed by you; Linux tablets undo an update that
-  fails by themselves.
+<p align="center">
+  <a href="https://github.com/thomassidor/panelkeeper/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/thomassidor/panelkeeper/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/thomassidor/panelkeeper/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/thomassidor/panelkeeper?color=1F4E5F&label=release"></a>
+  <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-1F4E5F"></a>
+</p>
+
+<p align="center">
+  <a href="#try-it">Try the demo</a> ·
+  <a href="docs/getting-started.md">Get started</a> ·
+  <a href="docs/hardware.md">Hardware</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panels-dark.png">
+  <img src="docs/images/panels.png" alt="The Panels page: four tablets, each with its live screen, battery, brightness, the page it shows and its software version">
+</picture>
 
 <table>
   <tr>
-    <td width="66%"><img src="docs/images/panel-overview.png" alt="A panel's Overview tab: the live screen with cameras to pick from, the screen's brightness for now and its schedule for the day, and a health verdict per part"></td>
-    <td width="34%"><img src="docs/images/phone-overview.png" alt="The same page on a phone"></td>
+    <td width="50%" valign="top">
+      <strong>Set up a tablet in minutes</strong><br>
+      A USB installer turns an x86-64 tablet into a Linux kiosk. An Android tablet sets itself up
+      from a QR code.
+    </td>
+    <td width="50%" valign="top">
+      <strong>See and control every tablet</strong><br>
+      What it shows, brightness and a night schedule, battery and Wi-Fi, its screen live, remote
+      touch and keys, its cameras.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <strong>Made for Homey</strong><br>
+      Tablets become Homey devices with Flow cards, camera pictures or live video, and a motion
+      sensor from person detection on the tablet's camera.
+    </td>
+    <td valign="top">
+      <strong>Signed updates</strong><br>
+      Built and signed by you, installed from the admin page. Linux tablets undo an update that
+      fails by themselves.
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="73%"><img src="docs/images/panel-overview.png" alt="A panel's Overview tab: the live screen with cameras to pick from, the screen's brightness for now and its schedule for the day, and a health verdict per part"></td>
+    <td width="27%"><img src="docs/images/phone-overview.png" alt="The same page on a phone"></td>
   </tr>
   <tr>
     <td>A panel's page: its live screen (or a camera), brightness and schedule, health.</td>
@@ -27,23 +68,19 @@ web page and from [Homey](https://homey.app), on your own network, without a clo
 
 ## How it fits together
 
-```
- ┌────────────┐   REST + SSE    ┌──────────────────────┐   WebSocket, opened    ┌─────────────────────┐
- │ Homey app  │ ──────────────► │ Controller           │ ◄──── by the tablet ── │ Linux tablet        │
- └────────────┘                 │ Docker, on your LAN  │                        │ (agent + Chrome)    │
- ┌────────────┐   Browser       │ SQLite · updates     │ ◄───────────────────── ├─────────────────────┤
- │ Admin page │ ──────────────► │ enrollment · relay   │                        │ Android tablet      │
- └────────────┘                 └──────────────────────┘                        │ (device-owner app)  │
-                                                                                └─────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img src="docs/images/architecture.svg" alt="The admin page, the Homey app and your scripts talk to the controller over HTTPS. The controller runs in Docker on your network. Linux and Android tablets each open a WebSocket to the controller.">
+</picture>
 
-Homey, browsers and tablets only talk to the controller; nothing talks to a tablet directly, and
+Homey, browsers and tablets only talk to the controller. Nothing talks to a tablet directly, and
 tablets open no network ports.
 
-**Status:** 0.2, the first public release. It runs every day on the tablets it was built for (a Dell
-Venue 11 Pro on Linux, a Galaxy Tab A7 on Android; [docs/hardware.md](docs/hardware.md)), but
-expect rough edges, and breaking changes between minor versions while at 0.x
-([CHANGELOG.md](CHANGELOG.md)).
+> [!NOTE]
+> **Status: 0.2, the first public release.** It runs every day on the tablets it was built for (a
+> Dell Venue 11 Pro on Linux, a Galaxy Tab A7 on Android; [docs/hardware.md](docs/hardware.md)),
+> but expect rough edges, and breaking changes between minor versions while at 0.x
+> ([CHANGELOG.md](CHANGELOG.md)).
 
 ## Try it
 
@@ -56,7 +93,8 @@ pnpm demo           # http://127.0.0.1:8470, password: panelkeeper
 ```
 
 The demo runs the real controller with three simulated tablets, in memory. Nothing is saved, and
-Ctrl+C ends it. The screenshots in these docs are of the demo.
+Ctrl+C ends it. The screenshots in these docs are of the demo; the dashboards on its tablets are
+pictures.
 
 ## Use it
 
@@ -79,8 +117,9 @@ Then follow the guides in order:
 4. [homey-app/README.md](homey-app/README.md): the Homey app.
 5. [docs/updates.md](docs/updates.md): your signing keys, and updating the tablets.
 
-Read [SECURITY.md](SECURITY.md) before you put the controller on a network you share: it explains
-what the controller assumes and who can do what.
+> [!IMPORTANT]
+> Read [SECURITY.md](SECURITY.md) before you put the controller on a network you share: it explains
+> what the controller assumes and who can do what.
 
 ## Documentation
 
