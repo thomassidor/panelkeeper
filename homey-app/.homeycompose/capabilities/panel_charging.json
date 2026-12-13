@@ -2,7 +2,7 @@
   "type": "boolean",
   "title": {
     "en": "Charging",
-    "nl": "Laden",
+    "nl": "Opladen",
     "de": "Lädt",
     "da": "Oplader"
   },
@@ -13,13 +13,13 @@
   "insights": true,
   "insightsTitleTrue": {
     "en": "Started charging",
-    "nl": "Begon met laden",
+    "nl": "Begon met opladen",
     "de": "Laden begonnen",
     "da": "Begyndte at oplade"
   },
   "insightsTitleFalse": {
     "en": "Stopped charging",
-    "nl": "Stopte met laden",
+    "nl": "Stopte met opladen",
     "de": "Laden beendet",
     "da": "Stoppede med at oplade"
   }

@@ -1,16 +1,16 @@
 {
   "problem": {
-    "setup": "Indstil Panelkeeper i appens indstillinger",
+    "setup": "Konfigurer Panelkeeper i appens indstillinger",
     "connecting": "Forbinder…",
     "unreachable": "Kan ikke nå Panelkeeper-controlleren",
     "removed": "Dette panel er fjernet fra Panelkeeper",
     "offline": "Panelet er offline"
   },
   "error": {
-    "setupFirst": "Indstil først Panelkeeper i appens indstillinger.",
-    "noAddress": "Udfyld controllerens adresse.",
+    "setupFirst": "Konfigurer først Panelkeeper i appens indstillinger.",
+    "noAddress": "Indtast controllerens adresse.",
     "notHttp": "Adressen skal begynde med https:// (eller http://).",
-    "noToken": "Udfyld API-tokenet.",
+    "noToken": "Indtast API-tokenet.",
     "unreachable": "Kan ikke nå Panelkeeper-controlleren (__reason__).",
     "tokenRefused": "Controlleren afviste API-tokenet.",
     "offline": "Panelet er offline.",
@@ -21,13 +21,13 @@
     "noCamera": "Dette panel har intet kamera.",
     "time": "Skriv tiderne som 23:00 eller 06:30.",
     "removedFromHomey": "Dette panel er fjernet fra Homey.",
-    "tokenAgain": "Udfyld API-tokenet igen for denne adresse."
+    "tokenAgain": "Indtast API-tokenet igen for denne adresse."
   },
   "settings": {
     "subtitle": "Hvordan Homey når din Panelkeeper-controller.",
     "address": "Controllerens adresse",
     "token": "API-token",
-    "tokenHint": "Lav et på Panelkeepers adminside: Settings → Homey and other apps.",
+    "tokenHint": "Opret et på Panelkeepers adminside: Settings → Homey and other apps.",
     "save": "Test og gem",
     "connecting": "Forbinder…",
     "notSaved": "Ikke gemt. __message__",

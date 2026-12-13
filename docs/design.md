@@ -14,7 +14,7 @@ A tablet: the bezel, a lit pane, one glint and the camera dot on top, which is t
 | `mark-night.svg` | On the teal header (dark bezel) |
 | `mark-offline.svg` | An offline panel, empty states: the pane is unlit |
 | `mark-mono.svg` | One colour, for platforms that tint icons (the Homey app icon). The pane and camera dot are cut out; the glint is left out, because in one colour it reads as a "no entry" stripe |
-| `panel-icon-mono.svg` | The Homey `panel` driver icon: the tablet with a dashboard on it. Homey wants it to differ from the app icon |
+| `panel-icon-mono.svg` | The Homey `panel` driver icon: a line drawing of the tablet with a dashboard on it, seen from its right. Athom wants driver icons to differ from the app icon and prefers an angled view. Drawn by `homey-app/artwork/driver-icon.py` |
 
 - **Lit means online.** The pane is mint only where a real panel is answering.
 - **Clear space:** the bezel's width (5 units) on every side. The wordmark is "Panelkeeper" in Instrument Sans 600, sentence case, with the mark on its left at about 1.6 × the cap height.
