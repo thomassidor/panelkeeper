@@ -147,10 +147,21 @@ class CameraStreamer(private val context: Context) {
             .build()
         this.analysis = analysis
         analysis.setAnalyzer(executor) { image -> image.use(::onImage) }
-        Panel.onMain {
-            provider.unbindAll()
-            owner.registry.currentState = Lifecycle.State.RESUMED
-            provider.bindToLifecycle(owner, selector, analysis)
+        try {
+            Panel.onMain {
+                provider.unbindAll()
+                owner.registry.currentState = Lifecycle.State.RESUMED
+                provider.bindToLifecycle(owner, selector, analysis)
+            }
+        } catch (e: Exception) {
+            this.analysis = null
+            // onMain gives up after a while, but the bind is still queued and would leave the
+            // camera on with nobody watching. This runs after it.
+            Panel.main.post {
+                provider.unbindAll()
+                owner.registry.currentState = Lifecycle.State.CREATED
+            }
+            throw e
         }
         openCamera = id
     }
