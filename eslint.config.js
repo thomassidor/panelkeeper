@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/.homeybuild/**',
       '**/coverage/**',
+      'website/_site/**',
       'packages/protocol/schemas/**',
       'agent-android/**/build/**',
     ],
@@ -29,7 +30,7 @@ export default tseslint.config(
   { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },
   {
     // The admin UI script runs in the browser, unbundled.
-    files: ['controller/src/ui/static/**/*.js'],
+    files: ['controller/src/ui/static/**/*.js', 'website/*.js'],
     languageOptions: {
       sourceType: 'module',
       globals: Object.fromEntries(

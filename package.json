@@ -24,6 +24,8 @@
     "release:android": "node --conditions=panelkeeper-source agent-android/scripts/release.ts",
     "release:linux": "node --conditions=panelkeeper-source agent-linux/scripts/release.ts",
     "deploy:controller": "node controller/scripts/deploy-controller.ts",
+    "site": "node website/build.ts --serve",
+    "deploy:website": "node website/deploy.ts",
     "update:tablets": "node --conditions=panelkeeper-source controller/scripts/update-tablets.ts"
   },
   "devDependencies": {

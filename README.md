@@ -154,6 +154,7 @@ and the mark's SVG sources in [assets/brand/](assets/brand/).
 | [`packages/detect/`](packages/detect)         | Person detection (YOLOX-Nano on ONNX Runtime)                           |
 | [`tools/simulator/`](tools/simulator)         | Simulated tablets, for development and tests                            |
 | [`deploy/`](deploy)                           | The compose file, settings template and deployment guides               |
+| [`website/`](website)                         | The project's website                                                   |
 
 ## Contributing
 
