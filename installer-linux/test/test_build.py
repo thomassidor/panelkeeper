@@ -85,6 +85,14 @@ class Settings(unittest.TestCase):
     def test_takes_a_plain_http_address_with_insecure(self):
         self.assertIn("no agent tarball", self.build("--insecure", PK_CONTROLLER_URL="http://10.0.2.2:8470"))
 
+    def test_ssh_modes(self):
+        for mode in ["on", "lan", "off", None]:
+            with self.subTest(mode=mode):
+                self.assertIn("no agent tarball", self.build(PK_SSH=mode))
+        for mode in ["yes", "LAN", "lan off", "192.168.0.0/16"]:
+            with self.subTest(mode=mode):
+                self.assertIn("PK_SSH", self.build(PK_SSH=f'"{mode}"'))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,17 @@ echo "$admin ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-panelkeeper-admin
 chmod 440 /etc/sudoers.d/90-panelkeeper-admin
 visudo -cf /etc/sudoers.d/90-panelkeeper-admin
 
+# PK_SSH (Decision 36). A payload from before it has no ssh file: SSH stays on.
+ssh=on
+[ ! -f "$P/ssh" ] || ssh=$(cat "$P/ssh")
+log "SSH: $ssh"
+case $ssh in
+  on) ;;
+  lan) install -m 644 "$P/sshd-lan.conf" /etc/ssh/sshd_config.d/10-panelkeeper-lan.conf ;;
+  off) systemctl disable ssh.service ssh.socket 2>/dev/null || true; systemctl mask ssh.service ssh.socket ;;
+  *) echo "panelkeeper: unknown SSH mode '$ssh'" >&2; exit 1 ;;
+esac
+
 log "installing Google Chrome"
 install -d -m 755 /etc/apt/keyrings
 curl -fsSL https://dl.google.com/linux/linux_signing_key.pub -o /etc/apt/keyrings/google-chrome.asc

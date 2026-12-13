@@ -146,6 +146,7 @@ PK_CONTROLLER_URL=http://10.0.2.2:$port
 PK_ENROLLMENT_TOKEN=$enroll
 PK_TIMEZONE=Europe/Berlin
 PK_KEYBOARD=dk
+PK_SSH=lan
 PK_AGENT_TARBALL=$tarball
 ENV
 # Without --wifi, no Wi-Fi settings at all: the installer and the tablet use the cable only.
@@ -310,6 +311,14 @@ PY
 kiosk_ok || { screenshot "$work/screen.png" || true; die "kiosk not on the configured page (screen: out/vm/screen.png)"; }
 # What Chrome shows, captured through the agent (DevTools), independent of the VM's display.
 api "http://127.0.0.1:$port/api/v1/devices/$online/screen.jpg" -o "$work/page.jpg" && say "page as Chrome renders it: out/vm/page.jpg"
+# PK_SSH=lan (04-agent-linux.md Decision 36): this script logs in from 10.0.2.2, a private
+# address, but sshd must refuse a public one. --saved has whatever the last full run installed.
+if ! $use_saved; then
+  sshd_denies() { vm_ssh "sudo sshd -T -C user=pkadmin,host=test,addr=$1" | grep -qx 'denyusers \*'; }
+  sshd_denies 203.0.113.5 || die "PK_SSH=lan, but sshd takes logins from a public address"
+  sshd_denies 192.168.1.20 && die "PK_SSH=lan, but sshd refuses logins from the LAN"
+  say "SSH only from private addresses"
+fi
 # No user may read every input device (04-agent-linux.md Decision 35): the agent reads the
 # touchscreen through a udev rule, and sway gets it from logind.
 groups=$(vm_ssh 'id -nG kiosk; id -nG panelkeeper' | tr '\n' ' ')

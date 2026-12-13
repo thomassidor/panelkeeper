@@ -117,7 +117,10 @@ the installer, so a full run must still pass before an installer goes on a USB s
 | Logs | `journalctl -u panelkeeper-agent -u panelkeeper-kiosk -u panelkeeper-update -u panelkeeper-power` |
 
 SSH in as `PK_ADMIN_USER` with your key (no passwords); `sudo` works without one. There is no
-console password: if the key is lost, reinstall. Security updates and Chrome updates install
+console password: if the key is lost, reinstall. `PK_SSH=lan` in `.env` allows SSH only from
+private addresses (your LAN), and `PK_SSH=off` turns it off: then a tablet that goes wrong can
+only be fixed by reinstalling, unless it runs remote commands as root
+([Decision 36](../docs/04-agent-linux.md#decisions)). Security updates and Chrome updates install
 nightly, with a reboot at 03:30 when one needs it. Sleep is disabled, and the power and suspend
 keys do nothing.
 
