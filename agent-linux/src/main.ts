@@ -20,7 +20,10 @@ const status: LocalStatus = {
   ip: null,
   controllerUrl: '',
 };
-await startLocalUi(() => ({ ...status, ip: primaryIp()?.ip ?? null }));
+// The status and error pages. PK_LOCAL_UI_PORT moves them (CI runs the agent beside other
+// things); on a tablet they stay on 8471, the start page kiosk-session gives Chrome.
+const localUiPort = Number(process.env.PK_LOCAL_UI_PORT ?? LOCAL_UI_PORT);
+await startLocalUi(() => ({ ...status, ip: primaryIp()?.ip ?? null }), localUiPort);
 
 // Credentials from an earlier enrollment, else the installer's bootstrap file.
 let device = await persist.device();
@@ -45,7 +48,7 @@ const driver = new LinuxDriver({
   paths,
   agentVersion: AGENT_VERSION,
   updates,
-  initialUrl: `http://127.0.0.1:${LOCAL_UI_PORT}/`,
+  initialUrl: `http://127.0.0.1:${localUiPort}/`,
 });
 const agent: AgentCore = new AgentCore(driver, {
   controllerUrl,
