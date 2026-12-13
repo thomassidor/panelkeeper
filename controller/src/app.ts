@@ -6,7 +6,7 @@ import { HttpError } from './errors.ts';
 import { EventBus } from './events.ts';
 import { registerAgentRoutes } from './http/agent.ts';
 import { registerApi } from './http/api.ts';
-import { Auth, sendError } from './http/auth.ts';
+import { Auth, sendError, type Actor } from './http/auth.ts';
 import { registerUi } from './ui/routes.ts';
 import { AgentHub } from './hub.ts';
 import { MediaRelay } from './media.ts';
@@ -36,8 +36,10 @@ export interface Controller {
   artifacts: Artifacts;
   deployments: Deployments;
   auth: Auth;
-  /** Long-lived responses (SSE, MJPEG) to end on shutdown. */
-  streams: Set<import('node:http').ServerResponse>;
+  /** Long-lived responses (SSE, MJPEG) and who opened them, to end on shutdown, logout or revoke. */
+  streams: Map<import('node:http').ServerResponse, Actor>;
+  /** Ends the streams an API token or an admin session opened. */
+  endStreams(owner: { tokenId: string } | { session: string }): void;
   /** Starts listening; resolves with the bound URL. */
   listen(): Promise<string>;
   close(): Promise<void>;
@@ -47,10 +49,13 @@ export function buildController(
   settings: Settings,
   opts: { logger?: boolean; detection?: DetectionOptions } = {},
 ): Controller {
+  const trusted = settings.trustProxy;
   const app = Fastify({
     logger: opts.logger === false ? false : { level: settings.logLevel },
     bodyLimit: 1024 * 1024,
-    trustProxy: settings.trustProxy, // Decision 27
+    // Decisions 27 and 34. A number is that many proxy hops (Fastify's types lack the number form).
+    trustProxy:
+      typeof trusted === 'number' ? (_address: string, hop: number) => hop < trusted : trusted,
     // Agents, SSE and MJPEG viewers hold connections open; do not wait for them on shutdown.
     forceCloseConnections: true,
   });
@@ -61,6 +66,21 @@ export function buildController(
       done(null, Object.fromEntries(new URLSearchParams(String(body))));
     },
   );
+
+  // Behind a proxy without PK_TRUST_PROXY every client has the proxy's address, so the audit log
+  // and the per-client login limit (Decision 25) can't tell them apart. Say so once.
+  if (settings.trustProxy === false) {
+    let warned = false;
+    app.addHook('onRequest', (req, _reply, done) => {
+      if (!warned && req.headers['x-forwarded-for']) {
+        warned = true;
+        req.log.warn(
+          'requests arrive through a proxy (X-Forwarded-For); set PK_TRUST_PROXY=true so the controller sees client addresses',
+        );
+      }
+      done();
+    });
+  }
 
   // Uploads (updates) are streamed to disk; the route that takes them limits their size.
   app.addContentTypeParser('application/octet-stream', (_req, payload, done) => {
@@ -94,7 +114,16 @@ export function buildController(
     artifacts,
     deployments,
     auth,
-    streams: new Set(),
+    streams: new Map(),
+    endStreams(owner) {
+      for (const [res, a] of c.streams) {
+        const mine =
+          'tokenId' in owner
+            ? a.kind === 'api' && a.tokenId === owner.tokenId
+            : a.kind === 'admin' && a.session === owner.session;
+        if (mine) res.destroy();
+      }
+    },
     async listen() {
       await video?.listen();
       await app.listen({ port: settings.port, host: settings.host });
@@ -108,7 +137,7 @@ export function buildController(
       relay.close();
       deployments.close();
       hub.close();
-      for (const res of c.streams) res.destroy();
+      for (const res of c.streams.keys()) res.destroy();
       await app.close();
       artifacts.close();
       store.close();

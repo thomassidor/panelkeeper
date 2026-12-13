@@ -97,7 +97,9 @@ server {
 ```
 
 Behind a proxy that sets `X-Forwarded-For`, set `PK_TRUST_PROXY=true`, so the audit log shows the
-real client addresses.
+real client addresses and one client's wrong passwords can't hold up everyone's login. `true` trusts
+one proxy; with two in a row (say, a tunnel and then the NAS's proxy), set `2`. The controller logs
+a warning when requests carry the header but the setting is off.
 
 Check it before you enroll a tablet: open `PK_PUBLIC_URL` in a browser. There must be no
 certificate warning.
@@ -135,7 +137,7 @@ Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md)
 | `PK_ARTIFACT_PUBLIC_KEY` | required             | `ed25519:<base64>`: the public key updates must be signed with                                |
 | `PK_ADMIN_PASSWORD_HASH` | none: no login       | argon2id hash of the admin password (`hash-password`)                                         |
 | `PK_TIMEZONE`            | `UTC`                | Time zone new tablets get (IANA name); each tablet's can be changed later                     |
-| `PK_TRUST_PROXY`         | `false`              | Take client addresses from `X-Forwarded-For`. Only behind a proxy that sets it                |
+| `PK_TRUST_PROXY`         | `false`              | Take client addresses from `X-Forwarded-For`: `true` (one proxy), a number of proxies, or their addresses. Only behind a proxy |
 | `PK_RTSP_PORT`           | off                  | Port for live video (RTSP); set in the compose file                                           |
 | `PK_PORT`                | `8470`               | HTTP port inside the container                                                                |
 | `PK_HOST`                | `0.0.0.0`            | Address to listen on                                                                          |

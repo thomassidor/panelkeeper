@@ -122,6 +122,16 @@ describe('hosting the app', () => {
   };
   const CHECKSUM = 'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM';
 
+  it('refuses an unknown Wi-Fi security type before making a setup code', async () => {
+    const before = env.c.store.listEnrollmentTokens().length;
+    const res = await env.api('/api/v1/enrollment-tokens', {
+      method: 'POST',
+      json: { label: 'hall', platform: 'android', wifi: { ssid: 'Net', security: 'WPA9' } },
+    });
+    expect(res.status).toBe(400);
+    expect(env.c.store.listEnrollmentTokens()).toHaveLength(before);
+  });
+
   it('has nothing to offer before an upload, and the QR code says so', async () => {
     expect((await download()).status).toBe(404);
     const { payload, warnings } = await qr();

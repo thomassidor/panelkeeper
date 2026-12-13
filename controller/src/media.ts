@@ -114,6 +114,9 @@ export class MediaRelay {
     );
     this.inflight.set(cacheKey, p);
     const shot = await p;
+    // Drop what has expired, or the cache keeps one picture per size and quality ever asked for.
+    const now = Date.now();
+    for (const [key, entry] of this.cache) if (entry.expires <= now) this.cache.delete(key);
     this.cache.set(cacheKey, {
       ...shot,
       expires: Date.now() + this.settings.timing.snapshotCacheMs,

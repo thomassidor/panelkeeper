@@ -6,12 +6,15 @@ import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
 import type { MediaSource } from '../media.ts';
 import { isPlainObject } from '../merge-patch.ts';
-import { androidProvisioningQr, linuxInstallerValues } from '../provisioning.ts';
+import { androidProvisioningQr, linuxInstallerValues, wifiSecurity } from '../provisioning.ts';
 import { PROTOCOL_VERSION } from '@panelkeeper/protocol';
 import type { Controller } from '../app.ts';
 import { CONTROLLER_VERSION } from '../version.ts';
 import { agentWsUrl } from '../settings.ts';
 import { actorName, type Actor } from './auth.ts';
+
+/** Bytes an event stream may have waiting for its reader before the controller hangs up. */
+const SSE_MAX_BACKLOG = 4 * 1024 * 1024;
 
 type Req = FastifyRequest<{
   Params: Record<string, string>;
@@ -290,7 +293,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       connection: 'close',
     });
     ready = true;
-    c.streams.add(res);
+    c.streams.set(res, actor);
     res.on('close', () => {
       closed = true;
       c.streams.delete(res);
@@ -318,7 +321,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
   // ---------------------------------------------------------------- events (SSE)
 
   app.get('/api/v1/events', (req: Req, reply) => {
-    auth(req);
+    const actor = auth(req);
     const res = reply.raw;
     reply.hijack();
     res.writeHead(200, {
@@ -327,8 +330,12 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    const write = (id: string, type: string, data: unknown) =>
-      res.write(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+    const write = (id: string, type: string, data: unknown) => {
+      // A reader that stopped reading would make us hold every event for it. Hang up instead:
+      // it reconnects with Last-Event-ID and catches up from the bus's history, or resyncs.
+      if (res.writableLength > SSE_MAX_BACKLOG) res.destroy();
+      else res.write(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
 
     const lastId = req.headers['last-event-id'];
     if (typeof lastId === 'string' && lastId) {
@@ -344,7 +351,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data }),
     );
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25_000);
-    c.streams.add(res);
+    c.streams.set(res, actor);
     res.on('close', () => {
       c.streams.delete(res);
       clearInterval(heartbeat);
@@ -370,6 +377,13 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       throw new HttpError(400, 'invalid_request', 'platform must be linux or android');
     }
     const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+    const wifi = {
+      ssid: typeof body.wifi?.ssid === 'string' ? body.wifi.ssid : undefined,
+      password: typeof body.wifi?.password === 'string' ? body.wifi.password : undefined,
+      security: typeof body.wifi?.security === 'string' ? body.wifi.security : undefined,
+    };
+    // Checked before a setup code is made, so a bad value doesn't leave an unused one behind.
+    if (body.platform === 'android' && wifi.ssid) wifiSecurity(wifi);
     const created = c.devices.createEnrollmentToken({
       label,
       platform: body.platform,
@@ -395,13 +409,14 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       result.linux = linuxInstallerValues(c.settings, created.token, label);
     } else {
       // The Wi-Fi password only lives in this response's QR code; it is never stored.
-      const wifi = body.wifi;
       const checksum = await c.artifacts.androidSignatureChecksum();
-      result.androidQr = await androidProvisioningQr(c.settings, checksum, created.token, label, {
-        ssid: typeof wifi?.ssid === 'string' ? wifi.ssid : undefined,
-        password: typeof wifi?.password === 'string' ? wifi.password : undefined,
-        security: typeof wifi?.security === 'string' ? wifi.security : undefined,
-      });
+      result.androidQr = await androidProvisioningQr(
+        c.settings,
+        checksum,
+        created.token,
+        label,
+        wifi,
+      );
     }
     return result;
   });
@@ -530,10 +545,16 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
   });
 
   app.delete('/api/v1/deployments/:id', (req: Req, reply) => {
-    auth(req);
+    const actor = auth(req);
     const d = c.store.getDeployment(req.params.id!);
     if (!d) throw new HttpError(404, 'not_found', 'no such deployment');
     c.deployments.cancel(d);
+    c.store.audit({
+      actor: actorName(actor),
+      deviceId: d.deviceId,
+      action: 'deployment.cancel',
+      params: { version: d.version },
+    });
     return reply.code(204).send();
   });
 
@@ -572,6 +593,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     auth(req, true);
     if (!c.store.revokeApiToken(req.params.id!))
       throw new HttpError(404, 'not_found', 'no such token');
+    c.endStreams({ tokenId: req.params.id! });
     c.store.audit({ actor: 'admin', action: 'api-token.revoke', params: { id: req.params.id } });
     return reply.code(204).send();
   });

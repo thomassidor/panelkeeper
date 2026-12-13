@@ -258,6 +258,12 @@ export class AgentHub extends EventEmitter {
       conn.ws.close(CloseCode.ProtocolUnsupported, 'protocol unsupported');
       return;
     }
+    // Removed after its secret was checked but before this hello: `disconnect` only reaches
+    // connections that have said hello, so look again.
+    if (this.store.getDevice(conn.deviceId)?.revokedAt !== null) {
+      conn.ws.close(CloseCode.AuthFailed, 'device revoked');
+      return;
+    }
     const previous = this.connections.get(conn.deviceId);
     if (previous && previous !== conn) {
       // The agent dropped that connection's streams and commands; end them here too, but

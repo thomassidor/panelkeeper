@@ -128,6 +128,35 @@ describe('agent websocket', () => {
     expect((await fetch(`${env.url}/healthz`)).status).toBe(200);
   });
 
+  it('closes with 4003 when the panel was removed before its hello arrived', async () => {
+    const token = await env.enrollToken('linux');
+    const enrolled = await fetch(`${env.url}/agent/enroll`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        enrollmentToken: token,
+        platform: 'linux',
+        hardware: { manufacturer: null, model: 'Test', serial: null },
+        agentVersion: '0.0.0',
+        name: 'removed',
+      }),
+    });
+    const other = (await enrolled.json()) as typeof creds;
+    const ws = new WebSocket(other.wsUrl, {
+      headers: { authorization: `Bearer ${other.deviceId}:${other.deviceSecret}` },
+    });
+    const closed = new Promise<number>((r) => ws.on('close', (code) => r(code)));
+    await new Promise((r) => ws.on('open', r));
+    const removed = await env.api(`/api/v1/devices/${other.deviceId}`, {
+      method: 'DELETE',
+      ...(await env.admin()),
+    });
+    expect(removed.status).toBe(204);
+    ws.send(hello({ deviceId: other.deviceId }));
+    expect(await closed).toBe(CloseCode.AuthFailed);
+    expect(env.c.hub.isOnline(other.deviceId)).toBe(false);
+  });
+
   it('replaces an older connection with 4009 and sends config to the new one', async () => {
     const first = new WebSocket(creds.wsUrl, { headers: { authorization: auth() } });
     const firstClosed = new Promise<number>((r) => first.on('close', (code) => r(code)));
@@ -237,10 +266,107 @@ describe('enrollment', () => {
   });
 });
 
+describe('behind a proxy', () => {
+  it('takes the address the proxy saw, not one the client wrote', async () => {
+    const proxied = await startEnv({ trustProxy: 1 });
+    try {
+      await fetch(`${proxied.url}/login`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'x-forwarded-for': '203.0.113.66, 198.51.100.7',
+        },
+        body: 'password=wrong',
+      });
+      const failed = proxied.c.store.listAudit().find((e) => e.action === 'login.failed');
+      expect(failed?.params).toEqual({ ip: '198.51.100.7' });
+    } finally {
+      await proxied.close();
+    }
+  });
+});
+
+describe('event stream', () => {
+  it('hangs up on a reader that stopped reading', async () => {
+    const { port } = new URL(env.url);
+    const socket = net.connect(Number(port), '127.0.0.1');
+    await new Promise((r) => socket.on('connect', r));
+    socket.on('error', () => undefined);
+    socket.write(
+      `GET /api/v1/events HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${env.apiToken}\r\n\r\n`,
+    );
+    socket.pause(); // and never read
+    await new Promise((r) => setTimeout(r, 100));
+    expect(env.c.streams.size).toBe(1);
+    const big = 'x'.repeat(64 * 1024);
+    for (let i = 0; i < 2000 && env.c.streams.size > 0; i++) {
+      env.c.bus.publish({
+        type: 'device.event',
+        deviceId: 'dev_x',
+        data: { event: 'log', data: big },
+      });
+      if (i % 50 === 0) await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(env.c.streams.size).toBe(0);
+    socket.destroy();
+  });
+
+  /** Opens the event stream and resolves once the controller has hung up on it. */
+  async function openEvents(headers: Record<string, string>) {
+    const res = await fetch(`${env.url}/api/v1/events`, { headers });
+    expect(res.status).toBe(200);
+    const reader = res.body!.getReader();
+    return (async () => {
+      try {
+        while (!(await reader.read()).done);
+      } catch {
+        // a reset is an end too
+      }
+    })();
+  }
+
+  it('ends when the API token that opened it is revoked', async () => {
+    const admin = await env.admin();
+    const created = await env.api('/api/v1/api-tokens', {
+      ...admin,
+      method: 'POST',
+      json: { name: 'short-lived' },
+    });
+    const { token, id } = (await created.json()) as { token: string; id: string };
+    const ended = openEvents({ authorization: `Bearer ${token}` });
+    const kept = openEvents({ authorization: `Bearer ${env.apiToken}` });
+    let keptEnded = false;
+    void kept.then(() => (keptEnded = true));
+    await new Promise((r) => setTimeout(r, 50));
+    await env.api(`/api/v1/api-tokens/${id}`, { ...admin, method: 'DELETE' });
+    await ended;
+    expect(keptEnded).toBe(false);
+  });
+
+  it('ends when the admin session that opened it logs out', async () => {
+    const { headers } = await env.admin();
+    const ended = openEvents(headers);
+    await new Promise((r) => setTimeout(r, 50));
+    await fetch(`${env.url}/logout`, { method: 'POST', redirect: 'manual', headers });
+    await ended;
+  });
+});
+
 describe('API auth', () => {
   it('requires credentials and rejects bad tokens', async () => {
     expect((await env.api('/api/v1/devices', { token: null })).status).toBe(401);
     expect((await env.api('/api/v1/devices', { token: 'pk_api_nope' })).status).toBe(401);
+  });
+
+  it('lets a session through an Authorization header that is not an API token', async () => {
+    // A reverse proxy with HTTP Basic auth makes the browser send its own header every time.
+    const { headers } = await env.admin();
+    const res = await env.api('/api/v1/devices', {
+      token: null,
+      headers: { ...headers, authorization: 'Basic dXNlcjpwYXNz' },
+    });
+    expect(res.status).toBe(200);
   });
 
   it('keeps API token management for the admin session', async () => {
