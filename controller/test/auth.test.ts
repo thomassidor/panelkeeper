@@ -1,5 +1,6 @@
 // Authentication and connection edge cases: agent close codes, admin sessions, CSRF, token scopes.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import net from 'node:net';
 import WebSocket from 'ws';
 import { CloseCode, PROTOCOL_VERSION } from '@panelkeeper/protocol';
 import { hashSecret } from '../src/crypto.ts';
@@ -89,6 +90,42 @@ describe('agent websocket', () => {
     expect((await connect(auth(), hello({ v: 2, protocol: 2 }))).code).toBe(
       CloseCode.ProtocolUnsupported,
     );
+  });
+
+  /** Sends a raw upgrade request and resolves once the server has closed or we have reset it. */
+  function rawUpgrade(target: string, authorization: string | null, reset: boolean) {
+    const { port } = new URL(env.url);
+    return new Promise<void>((resolve) => {
+      const socket = net.connect(Number(port), '127.0.0.1', () => {
+        socket.write(
+          `GET ${target} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+            'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+            (authorization ? `Authorization: ${authorization}\r\n` : '') +
+            '\r\n',
+          () => {
+            if (!reset) return;
+            // Long enough for the server to read the request, short enough to beat argon2.
+            setTimeout(() => {
+              socket.resetAndDestroy();
+              resolve();
+            }, 5);
+          },
+        );
+      });
+      socket.on('error', () => resolve());
+      socket.on('close', () => resolve());
+    });
+  }
+
+  it('survives an upgrade request whose URL does not parse', async () => {
+    await rawUpgrade('http://[/agent/ws', null, false);
+    expect((await fetch(`${env.url}/healthz`)).status).toBe(200);
+  });
+
+  it('survives a device resetting the connection while its secret is being checked', async () => {
+    await rawUpgrade('/agent/ws', `Bearer ${creds.deviceId}:not-the-secret`, true);
+    await new Promise((r) => setTimeout(r, 300)); // let the secret check finish
+    expect((await fetch(`${env.url}/healthz`)).status).toBe(200);
   });
 
   it('replaces an older connection with 4009 and sends config to the new one', async () => {

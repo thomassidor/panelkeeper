@@ -132,8 +132,8 @@ export function buildController(
   );
 
   app.server.on('upgrade', (req, socket, head) => {
-    if (new URL(req.url ?? '/', 'http://x').pathname === '/agent/ws')
-      hub.handleUpgrade(req, socket, head);
+    // Compared as text: `new URL` throws on a malformed target, and this listener has no catch.
+    if ((req.url ?? '').split('?')[0] === '/agent/ws') hub.handleUpgrade(req, socket, head);
     else socket.destroy();
   });
 

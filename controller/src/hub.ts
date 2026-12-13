@@ -119,7 +119,13 @@ export class AgentHub extends EventEmitter {
 
   /** Handles `GET /agent/ws` upgrades. Auth failures are sent as close code 4003 after upgrading. */
   handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    // Verify before upgrading so no message can arrive before the handlers are attached.
+    // Verify before upgrading so no message can arrive before the handlers are attached. Node
+    // drops its own error listener from upgraded sockets and `ws` only adds one in handleUpgrade,
+    // so a connection reset while the secret is checked would otherwise crash the process.
+    const onError = (): void => {
+      socket.destroy();
+    };
+    socket.on('error', onError);
     void this.authenticate(req.headers.authorization)
       .catch((err: unknown) => {
         if (err instanceof HttpError && err.code === 'busy') return 'busy' as const;
@@ -127,6 +133,8 @@ export class AgentHub extends EventEmitter {
         return null;
       })
       .then((device) => {
+        socket.off('error', onError);
+        if (socket.destroyed) return;
         this.wss.handleUpgrade(req, socket, head, (ws) => {
           if (device === 'busy') ws.close(TRY_AGAIN_LATER, 'busy');
           else if (device) this.accept(ws, device.id);
