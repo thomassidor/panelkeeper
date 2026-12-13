@@ -43,15 +43,16 @@ Then open the address and log in.
 
 ## 4. Add a tablet
 
-**Linux:** build a USB installer with the tablet's Wi-Fi and an enrollment token from the admin page
-(**Enroll → Linux tablet**), boot the tablet from it, hold a finger on the screen to confirm that it
-may erase the disk, and wait until it powers off. Turn it on again: it shows up online.
+**Linux:** build a USB installer with the tablet's Wi-Fi and a setup code from the admin page
+(**Panels → Add a panel**, type **Linux tablet**), boot the tablet from it, hold a finger on the
+screen to confirm that it may erase the disk, and wait until it powers off. Turn it on again: it
+shows up online.
 [installer-linux/README.md](../installer-linux/README.md) has the details. Run the VM test before
 you put a new build on a stick.
 
 **Android:** run `pnpm release:android` and upload the result on the **Updates** page (the setup
-QR code needs it), factory reset the tablet, then **Enroll → Android tablet** with the Wi-Fi details
-and scan the QR code from the tablet's welcome screen.
+QR code needs it), factory reset the tablet, then **Panels → Add a panel**, type **Android
+tablet**, with the Wi-Fi details, and scan the QR code from the tablet's welcome screen.
 [agent-android/README.md](../agent-android/README.md) has the details.
 
 ## 5. Choose what it shows
@@ -64,7 +65,7 @@ The page also shows the tablet's screen live and lets you tap and type on it.
 ## 6. Homey
 
 Install the Panelkeeper app on Homey ([homey-app/README.md](../homey-app/README.md)). Make an API
-token in the admin page (**Settings → API tokens**), enter it with the controller's address in the
+token in the admin page (**Settings → Homey and other apps**), enter it with the controller's address in the
 app's settings, then add the tablets as devices. They get an on/off switch for the screen, dimming,
 battery and charging, the screen and camera as pictures, live video, and a motion sensor when person
 detection is on. Flow cards change the page, brightness and more.

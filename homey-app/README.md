@@ -19,7 +19,7 @@ cd homey-app && homey app install
 
 ## Set up
 
-1. In the controller's admin page: **Settings → API tokens**, make one named `homey`.
+1. In the controller's admin page: **Settings → Homey and other apps**, make a token named `homey`.
 2. In Homey: **Apps → Panelkeeper → Configure app**. Enter the controller's address
    (`https://panelkeeper.example.com`) and the token, then **Test and save**.
 3. **Devices → + → Panelkeeper → Panel**, and pick the tablets.

@@ -54,7 +54,7 @@ Every text pair meets 4.5:1 in both themes (the closest is `--ok` on white, 4.6:
 - Panel cards: the screenshot, the status dot with the name and a platform chip, a battery meter and brightness, the URL in mono, then model and agent version. An offline panel's screenshot is greyed, with "Offline · seen …" over it.
 - Toasts are night-coloured in both themes, with a glow dot (red for errors).
 - The live screen sits in a dark frame, like the tablet.
-- **On a phone** (600 px and narrower) the header takes two rows: the mark and Log out, then the four pages side by side, never scrolled out of sight. Pages are one column, labels sit above their controls, tables scroll sideways inside their card, and toasts span the bottom of the screen. Nothing may make a page wider than the screen, down to 320 px.
+- **On a phone** (600 px and narrower) the header takes two rows: the mark and Log out, then the three pages side by side, never scrolled out of sight. Pages are one column, labels sit above their controls, tables scroll sideways inside their card, and toasts span the bottom of the screen. Nothing may make a page wider than the screen, down to 320 px.
 - Table columns show dates without seconds; the exact time is in the event log and the API.
 
 ## 5. The Homey app

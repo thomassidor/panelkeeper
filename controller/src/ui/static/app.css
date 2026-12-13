@@ -249,6 +249,54 @@ h2 {
 }
 .page-head h1 {
   margin: 0;
+  align-items: baseline;
+}
+.page-head h1 .muted {
+  font-weight: 400;
+}
+.crumb {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+/* A line that needs attention: what happened, then what to do. */
+.notice {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-ctl);
+  background: var(--bg);
+}
+.notice.warn {
+  border-left-color: var(--warn);
+}
+.notice.error {
+  border-left-color: var(--danger);
+  color: inherit;
+}
+.notice.ok {
+  border-left-color: var(--ok);
+}
+details > summary {
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+}
+details[open] > summary {
+  margin-bottom: 0.5rem;
+}
+ol.steps {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.35rem;
+}
+form.fields label > .hint {
+  display: block;
+  margin: 0.25rem 0 0;
+  font-weight: 400;
 }
 
 /* Panel cards on the Panels page. */
@@ -479,6 +527,26 @@ button {
 }
 button:hover {
   border-color: var(--muted);
+}
+/* A link that does what a button does: Add a panel. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  font-weight: 500;
+  color: inherit;
+}
+a.button:hover {
+  text-decoration: none;
+  border-color: var(--muted);
+}
+a.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 button.small {
   min-height: 34px;
@@ -806,4 +874,7 @@ fieldset.wifi {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
+}
+.row > label.grow > input {
+  width: 100%;
 }

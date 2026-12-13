@@ -150,7 +150,15 @@ async function devicesPage() {
   document.title = 'Panels · Panelkeeper';
   const grid = h('div', { class: 'grid' });
   const summary = h('span', { class: 'muted small' });
-  main.replaceChildren(h('div', { class: 'page-head' }, h('h1', {}, 'Panels'), summary), grid);
+  main.replaceChildren(
+    h(
+      'div',
+      { class: 'page-head' },
+      h('h1', {}, 'Panels', summary),
+      h('a', { class: 'button primary', href: '/enroll' }, 'Add a panel'),
+    ),
+    grid,
+  );
   const thumbs = new Map();
 
   const render = async () => {
@@ -165,7 +173,7 @@ async function devicesPage() {
           'p',
           { class: 'muted' },
           'No panels yet. ',
-          h('a', { href: '/enroll' }, 'Enroll one'),
+          h('a', { href: '/enroll' }, 'Add your first panel'),
           '.',
         ),
       );
@@ -1193,8 +1201,12 @@ async function hashPin(pin) {
 
 // --------------------------------------------------------------------------- enroll
 
+const REPO = 'https://github.com/thomassidor/panelkeeper/blob/main';
+
 async function enrollPage() {
-  document.title = 'Enroll · Panelkeeper';
+  document.title = 'Add a panel · Panelkeeper';
+  const [info, { devices: known }] = await Promise.all([api('/info'), api('/devices')]);
+  const knownIds = new Set(known.map((d) => d.id));
   const platform = h(
     'select',
     { name: 'platform' },
@@ -1214,52 +1226,79 @@ async function enrollPage() {
     name: 'label',
     required: true,
     maxlength: 64,
-    placeholder: 'Kitchen',
+    placeholder: 'e.g. Kitchen',
   });
   const ttl = h('input', { type: 'number', min: 1, max: 720, value: 24 });
   const uses = h('input', { type: 'number', min: 1, max: 100, value: 1 });
-  const ssid = h('input', { ...noAutofill, placeholder: 'Network name' });
+  const ssid = h('input', { ...noAutofill });
   const password = h('input', {
     ...noAutofill,
     class: 'masked',
     spellcheck: 'false',
     autocapitalize: 'off',
   });
+  // The QR code makes the tablet download the app from here, so it needs an uploaded one.
+  const needsApp = h(
+    'p',
+    { class: 'notice warn' },
+    'Upload the Android app first: new Android tablets download it from Panelkeeper while they set up. ',
+    h('a', { href: '/updates' }, 'Go to Updates'),
+    '.',
+  );
   const wifi = h(
     'fieldset',
     { class: 'wifi' },
-    h(
-      'legend',
-      { class: 'small muted' },
-      'Wi-Fi for the tablet (only put in the QR code, never stored)',
-    ),
-    h('label', {}, h('span', {}, 'SSID'), ssid),
+    h('legend', {}, 'Wi-Fi for the tablet'),
+    h('label', {}, h('span', {}, 'Network name'), ssid),
     h('label', {}, h('span', {}, 'Password'), password),
+    h(
+      'span',
+      { class: 'small muted' },
+      'Only put in the QR code; Panelkeeper doesn’t store it. Leave empty for a wired tablet.',
+    ),
   );
-  platform.addEventListener('change', () => (wifi.hidden = platform.value !== 'android'));
+  const linuxWifi = h(
+    'p',
+    { class: 'small muted' },
+    'A Linux tablet’s Wi-Fi goes in the installer, with the values you get in the next step.',
+  );
+  const syncPlatform = () => {
+    const android = platform.value === 'android';
+    wifi.hidden = !android;
+    linuxWifi.hidden = android;
+    needsApp.hidden = !android || Boolean(info.androidSignatureChecksum);
+  };
+  platform.addEventListener('change', syncPlatform);
+  syncPlatform();
   const result = h('div', { class: 'stack' });
   const tokens = h('tbody');
-  let shownTokenId = null; // the token whose values the result panel shows
+  const showOld = h('input', { type: 'checkbox' });
+  const oldCount = h('span');
+  let shownTokenId = null; // the setup code whose values the result panel shows
 
   const loadTokens = async () => {
     const { tokens: list } = await api('/enrollment-tokens');
+    const old = list.filter((t) => !t.active);
+    oldCount.textContent = `Show used and expired (${old.length})`;
+    showOld.parentElement.hidden = old.length === 0;
+    const shown = showOld.checked ? list.slice(0, 30) : list.filter((t) => t.active);
     tokens.replaceChildren(
       ...rowsOr(
-        list.slice(0, 20).map((t) =>
+        shown.map((t) =>
           h(
             'tr',
             {},
             h('td', {}, t.label),
             h('td', {}, platformName(t.platform)),
-            h('td', {}, `${t.useCount}/${t.maxUses}`),
+            h('td', {}, `${t.useCount} of ${t.maxUses}`),
             h(
               'td',
               { class: t.active ? 'ok' : 'muted' },
               t.active
-                ? `active until ${fmtShort(t.expiresAt)}`
+                ? `Works until ${fmtShort(t.expiresAt)}`
                 : t.useCount >= t.maxUses
-                  ? 'used'
-                  : 'expired',
+                  ? 'Used'
+                  : 'Expired',
             ),
             h(
               'td',
@@ -1267,12 +1306,15 @@ async function enrollPage() {
               h(
                 'button',
                 {
-                  class: 'danger small',
+                  class: t.active ? 'danger small' : 'small',
                   onclick: action(async () => {
-                    const what = t.active
-                      ? 'Anything not yet enrolled with it can no longer enroll.'
-                      : 'It is no longer usable anyway.';
-                    if (!confirm(`Delete the enrollment token “${t.label}”? ${what}`)) return;
+                    if (
+                      t.active &&
+                      !confirm(
+                        `Cancel the setup code for “${t.label}”? A tablet that hasn’t used it yet can no longer be added with it.`,
+                      )
+                    )
+                      return;
                     await api(`/enrollment-tokens/${encodeURIComponent(t.id)}`, {
                       method: 'DELETE',
                     });
@@ -1280,16 +1322,17 @@ async function enrollPage() {
                     await loadTokens();
                   }),
                 },
-                'Delete',
+                t.active ? 'Cancel' : 'Remove',
               ),
             ),
           ),
         ),
         5,
-        'None yet.',
+        'No setup codes waiting to be used.',
       ),
     );
   };
+  showOld.addEventListener('change', () => loadTokens().catch((err) => toast(err.message, true)));
 
   const form = h(
     'form',
@@ -1312,25 +1355,50 @@ async function enrollPage() {
         await loadTokens();
       }),
     },
-    h('label', {}, h('span', {}, 'Platform'), platform),
-    h('label', {}, h('span', {}, 'Name'), label),
+    h('label', {}, h('span', {}, 'Type of tablet'), platform),
+    needsApp,
     h(
-      'div',
-      { class: 'row' },
-      h('label', { class: 'grow' }, h('span', {}, 'Valid for (hours)'), ttl),
-      h('label', { class: 'grow' }, h('span', {}, 'Number of panels'), uses),
+      'label',
+      {},
+      h('span', {}, 'Panel name'),
+      label,
+      h('span', { class: 'small muted hint' }, 'Shown here and in Homey. You can rename it later.'),
     ),
     wifi,
-    h('div', {}, h('button', { class: 'primary', type: 'submit' }, 'Create enrollment')),
-  );
-
-  function showResult(r, body) {
-    const parts = [
-      h('h2', {}, `Enrollment for “${body.label}”`),
+    linuxWifi,
+    h(
+      'details',
+      {},
+      h('summary', {}, 'More options'),
+      h(
+        'div',
+        { class: 'row' },
+        h('label', { class: 'grow' }, h('span', {}, 'Code works for (hours)'), ttl),
+        h('label', { class: 'grow' }, h('span', {}, 'Tablets that may use it'), uses),
+      ),
       h(
         'p',
         { class: 'small muted' },
-        `Expires ${fmtTime(r.expiresAt)}. The token is shown only now.`,
+        'More than one sets up several tablets with the same code; rename them afterwards.',
+      ),
+    ),
+    h('div', {}, h('button', { class: 'primary', type: 'submit' }, 'Create setup code')),
+  );
+
+  /** Numbered steps; each item may be a string or a list of nodes. */
+  const steps = (...items) => h('ol', { class: 'steps' }, ...items.map((i) => h('li', {}, i)));
+  const copyButton = (text) =>
+    h('button', { onclick: action(() => navigator.clipboard.writeText(text), 'Copied') }, 'Copy');
+  const docLink = (path, text) =>
+    h('a', { href: `${REPO}/${path}`, target: '_blank', rel: 'noopener' }, text);
+
+  function showResult(r, body) {
+    const parts = [
+      h('h2', {}, `Set up “${body.label}”`),
+      h(
+        'p',
+        { class: 'small muted' },
+        `This code works until ${fmtTime(r.expiresAt)}${body.maxUses > 1 ? ` for ${body.maxUses} tablets` : ''}. It is shown only now.`,
       ),
     ];
     if (r.linux) {
@@ -1338,67 +1406,94 @@ async function enrollPage() {
         .map(([k, v]) => `${k}=${v}`)
         .join('\n');
       parts.push(
-        h(
-          'p',
-          {},
-          'Put these values in the Linux installer’s ',
-          h('code', {}, '.env'),
-          ' (installer-linux/README.md), then build the installer with build.sh.',
+        steps(
+          [
+            'Put these values, and the tablet’s Wi-Fi, in the Linux installer’s ',
+            h('code', {}, '.env'),
+            ' (',
+            docLink('installer-linux/README.md', 'how'),
+            '):',
+          ],
+          ['Build the installer with ', h('code', {}, 'build.sh'), ' and write it to a USB stick.'],
+          'Boot the tablet from the stick, hold a finger on the screen to confirm that it may erase the disk, and wait until it powers off.',
+          'Turn the tablet on. It shows up on the Panels page.',
         ),
         h('pre', {}, env),
-        h(
-          'button',
-          { onclick: action(() => navigator.clipboard.writeText(env), 'Copied') },
-          'Copy',
-        ),
+        h('div', {}, copyButton(env)),
       );
     }
     if (r.androidQr) {
       const img = h('img', {
         class: 'qr',
-        alt: 'Provisioning QR code',
+        alt: 'Setup QR code',
         src: `data:image/png;base64,${r.androidQr.png}`,
       });
       img.addEventListener('click', () => img.classList.toggle('full'));
       parts.push(
-        h(
-          'p',
-          {},
-          'On a factory-reset tablet, tap the welcome screen six times and scan this code. Click the code to show it full-screen.',
+        ...r.androidQr.warnings.map((w) => h('p', { class: 'notice warn' }, w)),
+        steps(
+          'Factory reset the tablet, or start with a new one.',
+          'On its first welcome screen, tap the same spot six times.',
+          'Scan this code with the tablet. Click the code to show it full screen.',
+          'Wait while the tablet installs Panelkeeper. It shows up on the Panels page.',
         ),
-        ...r.androidQr.warnings.map((w) => h('p', { class: 'error small' }, w)),
         img,
-      );
-    }
-    if (body.platform === 'android') {
-      parts.push(
-        h('p', { class: 'small muted' }, 'To set a tablet up over USB instead, use this token:'),
-        h('pre', {}, r.token),
         h(
-          'button',
-          { onclick: action(() => navigator.clipboard.writeText(r.token), 'Copied') },
-          'Copy',
+          'details',
+          {},
+          h('summary', {}, 'Setting it up over USB instead?'),
+          h(
+            'p',
+            { class: 'small muted' },
+            'Use this code with the steps in ',
+            docLink('agent-android/README.md', 'the Android README'),
+            ':',
+          ),
+          h('pre', {}, r.token),
+          h('div', {}, copyButton(r.token)),
         ),
       );
     }
     result.replaceChildren(h('div', { class: 'card stack' }, ...parts));
+    result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
+  // A tablet that connects for the first time while this page is open: offer to open it.
+  const off = onEvent(async (type, data) => {
+    if (type !== 'device.online' || knownIds.has(data.deviceId)) return;
+    knownIds.add(data.deviceId);
+    const d = await api(`/devices/${encodeURIComponent(data.deviceId)}`).catch(() => null);
+    if (!d) return;
+    result.prepend(
+      h(
+        'p',
+        { class: 'notice ok' },
+        `“${d.name}” is connected. `,
+        h('a', { href: `/devices/${encodeURIComponent(d.id)}#settings` }, 'Choose what it shows'),
+        '.',
+      ),
+    );
+    await loadTokens().catch(() => {});
+  });
+
   main.replaceChildren(
-    h('h1', {}, 'Enroll a panel'),
+    h('p', { class: 'crumb' }, h('a', { href: '/' }, '← Panels')),
+    h('h1', {}, 'Add a panel'),
     h(
       'div',
       { class: 'cols' },
       h('div', { class: 'stack' }, form, result),
       h(
         'div',
-        { class: 'card' },
-        h('h2', {}, 'Recent enrollment tokens'),
-        table(['Name', 'Type', 'Used', 'Status', ''], tokens),
+        { class: 'card stack' },
+        h('h2', {}, 'Setup codes'),
+        table(['Panel', 'Type', 'Used', 'Status', ''], tokens),
+        h('label', { class: 'check small' }, showOld, ' ', oldCount),
       ),
     ),
   );
   await loadTokens();
+  return off;
 }
 
 // --------------------------------------------------------------------------- updates
@@ -1407,20 +1502,28 @@ async function updatesPage() {
   document.title = 'Updates · Panelkeeper';
   let devices = [];
   let artifacts = [];
-  const file = h('input', { type: 'file', accept: '.pkupdate', required: true });
+  const file = h('input', { type: 'file', accept: '.pkupdate', 'aria-label': 'Update file' });
   const uploadStatus = h('p', { class: 'small muted' });
   const updates = h('tbody');
   const installs = h('tbody');
   const chooser = h('div');
 
-  const loadArtifacts = async () => {
-    ({ artifacts } = await api('/artifacts'));
+  /** "2 of 3", the panels of an update's platform that run its version. */
+  const onIt = (a) => {
+    const all = devices.filter((d) => d.platform === a.platform);
+    return all.length
+      ? `${all.filter((d) => d.agentVersion === a.version).length} of ${all.length}`
+      : '—';
+  };
+
+  const drawArtifacts = () => {
     const rows = artifacts.map((a) =>
       h(
         'tr',
         {},
-        h('td', { class: 'wrap' }, a.version),
+        h('td', { class: 'wrap mono' }, a.version),
         h('td', {}, platformName(a.platform)),
+        h('td', { class: 'nowrap' }, onIt(a)),
         h('td', { class: 'nowrap' }, `${Math.round(a.size / 1e6)} MB`),
         h('td', { class: 'nowrap' }, fmtShort(a.uploadedAt)),
         h(
@@ -1433,8 +1536,7 @@ async function updatesPage() {
             {
               class: 'danger small',
               onclick: action(async () => {
-                if (!confirm(`Delete the update ${a.version}? Tablets that have it keep it.`))
-                  return;
+                if (!confirm(`Delete the update ${a.version}? Panels that run it keep it.`)) return;
                 await api(`/artifacts/${encodeURIComponent(a.id)}`, { method: 'DELETE' });
                 chooser.replaceChildren();
                 await loadArtifacts();
@@ -1445,7 +1547,11 @@ async function updatesPage() {
         ),
       ),
     );
-    updates.replaceChildren(...rowsOr(rows, 5, 'No updates uploaded yet.'));
+    updates.replaceChildren(...rowsOr(rows, 6, 'No updates uploaded yet.'));
+  };
+  const loadArtifacts = async () => {
+    ({ artifacts } = await api('/artifacts'));
+    drawArtifacts();
   };
 
   const statusCell = (d) => {
@@ -1463,12 +1569,13 @@ async function updatesPage() {
   const loadInstalls = async () => {
     const [list, found] = await Promise.all([api('/deployments'), api('/devices')]);
     devices = found.devices;
+    drawArtifacts();
     const rows = list.deployments.slice(0, 30).map((d) =>
       h(
         'tr',
         {},
         h('td', {}, devices.find((x) => x.id === d.deviceId)?.name ?? d.deviceId),
-        h('td', { class: 'wrap' }, d.version),
+        h('td', { class: 'wrap mono' }, d.version),
         statusCell(d),
         h('td', { class: 'nowrap' }, fmtShort(d.finishedAt ?? d.createdAt)),
         h(
@@ -1490,7 +1597,7 @@ async function updatesPage() {
         ),
       ),
     );
-    installs.replaceChildren(...rowsOr(rows, 5, 'None yet.'));
+    installs.replaceChildren(...rowsOr(rows, 5, 'Nothing installed yet.'));
   };
 
   /** Asks which panels to install an update on. */
@@ -1520,7 +1627,7 @@ async function updatesPage() {
                 h(
                   'span',
                   { class: 'small muted' },
-                  `has ${d.agentVersion ?? 'an unknown version'}${d.online ? '' : ', offline'}`,
+                  `runs ${d.agentVersion ?? 'an unknown version'}${d.online ? '' : ', offline'}`,
                 ),
               ),
             )
@@ -1558,23 +1665,25 @@ async function updatesPage() {
     chooser.scrollIntoView({ block: 'nearest' });
   }
 
-  const upload = action(async (ev) => {
-    ev.preventDefault();
-    const chosen = file.files[0];
-    if (!chosen) return;
-    uploadStatus.textContent = `Uploading ${Math.round(chosen.size / 1e6)} MB…`;
-    submit.disabled = true;
-    try {
-      const a = await api('/artifacts', { method: 'POST', file: chosen });
-      file.value = '';
-      await loadArtifacts();
-      await choose(a);
-    } finally {
-      uploadStatus.textContent = '';
-      submit.disabled = false;
-    }
-  });
-  const submit = h('button', { class: 'primary', type: 'submit' }, 'Upload');
+  // Choosing a file uploads it: there is nothing else to fill in.
+  file.addEventListener(
+    'change',
+    action(async () => {
+      const chosen = file.files[0];
+      if (!chosen) return;
+      uploadStatus.textContent = `Uploading ${Math.round(chosen.size / 1e6)} MB…`;
+      file.disabled = true;
+      try {
+        const a = await api('/artifacts', { method: 'POST', file: chosen });
+        await loadArtifacts();
+        await choose(a);
+      } finally {
+        file.value = '';
+        file.disabled = false;
+        uploadStatus.textContent = '';
+      }
+    }),
+  );
 
   main.replaceChildren(
     h('h1', {}, 'Updates'),
@@ -1584,24 +1693,24 @@ async function updatesPage() {
       h(
         'div',
         { class: 'card stack' },
-        h('h2', {}, 'Add an update'),
+        h('h2', {}, 'Upload an update'),
         h(
           'p',
           { class: 'small muted' },
-          'Choose the .pkupdate file made by ',
+          'Choose a .pkupdate file made by ',
           h('code', {}, 'pnpm release:linux'),
           ' or ',
           h('code', {}, 'pnpm release:android'),
-          '. Only updates signed with your key are accepted.',
+          '. Only updates signed with your key are accepted. The newest Android update is also the app new Android tablets install while they set up.',
         ),
-        h('form', { class: 'row', onsubmit: upload }, file, submit),
+        file,
         uploadStatus,
       ),
       h(
         'div',
         { class: 'card' },
-        h('h2', {}, 'Available updates'),
-        table(['Version', 'For', 'Size', 'Uploaded', ''], updates),
+        h('h2', {}, 'Uploaded updates'),
+        table(['Version', 'For', 'Panels on it', 'Size', 'Uploaded', ''], updates),
       ),
       chooser,
       h(
@@ -1614,7 +1723,9 @@ async function updatesPage() {
   );
   await Promise.all([loadArtifacts(), loadInstalls()]);
   const refresh = debounce(() => loadInstalls().catch(() => {}), 200);
-  return onEvent((type) => (type === 'deployment' || type === 'resync') && refresh());
+  return onEvent(
+    (type) => (type === 'deployment' || type === 'resync' || type === 'device.online') && refresh(),
+  );
 }
 
 // --------------------------------------------------------------------------- settings
@@ -1623,54 +1734,80 @@ async function settingsPage() {
   document.title = 'Settings · Panelkeeper';
   const info = await api('/info');
   const tokens = h('tbody');
-  const created = h('div');
+  const created = h('div', { class: 'stack' });
+  const showRevoked = h('input', { type: 'checkbox' });
+  const revokedCount = h('span');
   const name = h('input', {
-    placeholder: 'Homey',
+    placeholder: 'e.g. Homey',
     required: true,
     maxlength: 64,
-    class: 'grow',
-    'aria-label': 'Token name',
   });
+  const copy = (text) =>
+    h(
+      'button',
+      { class: 'small', onclick: action(() => navigator.clipboard.writeText(text), 'Copied') },
+      'Copy',
+    );
 
   const load = async () => {
     const { tokens: list } = await api('/api-tokens');
+    const revoked = list.filter((t) => t.revokedAt);
+    revokedCount.textContent = `Show revoked (${revoked.length})`;
+    showRevoked.parentElement.hidden = revoked.length === 0;
     tokens.replaceChildren(
       ...rowsOr(
-        list.map((t) =>
-          h(
-            'tr',
-            {},
-            h('td', {}, t.name),
-            h('td', { class: 'nowrap' }, fmtShort(t.createdAt)),
-            h('td', {}, t.revokedAt ? 'revoked' : ago(t.lastUsedAt)),
+        list
+          .filter((t) => showRevoked.checked || !t.revokedAt)
+          .map((t) =>
             h(
-              'td',
+              'tr',
               {},
-              t.revokedAt
-                ? ''
-                : h(
-                    'button',
-                    {
-                      class: 'danger small',
-                      onclick: action(async () => {
-                        if (
-                          !confirm(`Revoke the token “${t.name}”? Anything using it stops working.`)
-                        )
-                          return;
-                        await api(`/api-tokens/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
-                        await load();
-                      }),
-                    },
-                    'Revoke',
-                  ),
+              h('td', {}, t.name),
+              h('td', { class: 'nowrap' }, fmtShort(t.createdAt)),
+              h('td', {}, t.revokedAt ? 'Revoked' : ago(t.lastUsedAt)),
+              h(
+                'td',
+                {},
+                t.revokedAt
+                  ? ''
+                  : h(
+                      'button',
+                      {
+                        class: 'danger small',
+                        onclick: action(async () => {
+                          if (
+                            !confirm(
+                              `Revoke the token “${t.name}”? Whatever uses it stops working.`,
+                            )
+                          )
+                            return;
+                          await api(`/api-tokens/${encodeURIComponent(t.id)}`, {
+                            method: 'DELETE',
+                          });
+                          await load();
+                        }),
+                      },
+                      'Revoke',
+                    ),
+              ),
             ),
           ),
-        ),
         4,
         'No tokens yet.',
       ),
     );
   };
+  showRevoked.addEventListener('change', () => load().catch((err) => toast(err.message, true)));
+
+  const fact = (label, value, { mono = false, hint } = {}) => [
+    h('dt', {}, label),
+    h(
+      'dd',
+      {},
+      h('span', { class: mono ? 'mono' : '' }, value),
+      hint && h('span', { class: 'small muted' }, ` · ${hint}`),
+    ),
+  ];
 
   main.replaceChildren(
     h('h1', {}, 'Settings'),
@@ -1680,13 +1817,17 @@ async function settingsPage() {
       h(
         'div',
         { class: 'card stack' },
-        h('h2', {}, 'API tokens'),
+        h('h2', {}, 'Homey and other apps'),
         h(
           'p',
-          { class: 'small muted' },
-          'For the Homey app and scripts. Send as ',
-          h('code', {}, 'Authorization: Bearer <token>'),
-          '.',
+          {},
+          'To connect Homey, create a token here. Then enter it in the Panelkeeper app’s settings on Homey, with this address:',
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('code', { class: 'copyable' }, info.publicUrl),
+          copy(info.publicUrl),
         ),
         h(
           'form',
@@ -1697,48 +1838,54 @@ async function settingsPage() {
               const r = await api('/api-tokens', { method: 'POST', body: { name: name.value } });
               name.value = '';
               created.replaceChildren(
-                h('p', { class: 'small' }, 'Copy this token now; it is not shown again:'),
+                h('p', { class: 'notice ok' }, 'Copy this token now; it isn’t shown again.'),
                 h('pre', {}, r.token),
+                h('div', {}, copy(r.token)),
               );
               await load();
             }),
           },
-          name,
-          h('button', { class: 'primary', type: 'submit' }, 'Create token'),
+          h('label', { class: 'grow' }, h('span', {}, 'Token name'), name),
+          h(
+            'button',
+            { class: 'primary', type: 'submit', style: 'align-self: end' },
+            'Create token',
+          ),
         ),
         created,
         table(['Name', 'Created', 'Last used', ''], tokens),
+        h('label', { class: 'check small' }, showRevoked, ' ', revokedCount),
+        h(
+          'p',
+          { class: 'small muted' },
+          'Scripts send a token as ',
+          h('code', {}, 'Authorization: Bearer <token>'),
+          '.',
+        ),
       ),
       h(
         'div',
         { class: 'card' },
-        h('h2', {}, 'Controller'),
+        h('h2', {}, 'About this controller'),
         h(
           'dl',
           { class: 'kv small' },
-          h('dt', {}, 'Version'),
-          h('dd', { class: 'mono' }, info.version),
-          h('dt', {}, 'Protocol'),
-          h('dd', {}, String(info.protocol)),
-          h('dt', {}, 'Public URL'),
-          h('dd', { class: 'mono' }, info.publicUrl),
-          h('dt', {}, 'Agent WebSocket'),
-          h('dd', { class: 'mono' }, info.wsUrl),
-          h('dt', {}, 'Default time zone'),
-          h('dd', {}, info.defaultTimezone),
-          h('dt', {}, 'Updates are signed for'),
-          h('dd', { class: 'mono' }, info.artifactPublicKey),
-          h('dt', {}, 'Android signature checksum'),
-          h(
-            'dd',
-            {},
-            info.androidSignatureChecksum || 'none (upload the Android app on the Updates page)',
+          fact('Version', info.version, { mono: true }),
+          fact('Address', info.publicUrl, { mono: true }),
+          fact('Address for tablets', info.wsUrl, { mono: true }),
+          fact('Time zone for new panels', info.defaultTimezone),
+          fact('Updates must be signed by', info.artifactPublicKey, { mono: true }),
+          fact(
+            'Android app signature',
+            info.androidSignatureChecksum || 'Not yet: upload the Android app on Updates',
+            { mono: Boolean(info.androidSignatureChecksum) },
           ),
+          fact('Protocol version', String(info.protocol)),
         ),
         h(
           'p',
           { class: 'small muted' },
-          'These come from the PK_* environment variables: change them in the controller’s env file (deploy/controller.env) and restart it.',
+          'To change these, edit the controller’s env file (deploy/controller.env) and restart it.',
         ),
       ),
     ),
@@ -1749,15 +1896,19 @@ async function settingsPage() {
 // --------------------------------------------------------------------------- router
 
 let cleanup = null;
+let routedPath = null;
 async function route() {
   if (cleanup) cleanup();
   cleanup = null;
   const path = location.pathname;
+  routedPath = path;
   for (const a of document.querySelectorAll('header nav a')) {
     const href = a.getAttribute('href');
     a.classList.toggle(
       'active',
-      href === '/' ? path === '/' || path.startsWith('/devices/') : path.startsWith(href),
+      href === '/'
+        ? path === '/' || path === '/enroll' || path.startsWith('/devices/')
+        : path.startsWith(href),
     );
   }
   try {
@@ -1779,9 +1930,10 @@ function navigate(path) {
 
 document.addEventListener('click', (ev) => {
   const a = ev.target instanceof Element ? ev.target.closest('a[href^="/"]') : null;
-  if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+  if (!a || a.target || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
   ev.preventDefault();
   navigate(a.getAttribute('href'));
 });
-window.addEventListener('popstate', () => void route());
+// A change of the hash alone (a panel's tabs) is the page's own business.
+window.addEventListener('popstate', () => location.pathname !== routedPath && void route());
 void route();
