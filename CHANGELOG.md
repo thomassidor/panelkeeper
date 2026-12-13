@@ -26,6 +26,9 @@ All notable changes are listed here. The format follows
 - The documentation is checked against the code and brought up to date, with screenshots of the
   admin page, a troubleshooting table in the getting-started guide, and `AGENTS.md` for coding
   agents. The Homey app's settings page names the right place to make a token.
+- Homey: the app is ready for the App Store, with new store and driver images in the brand's
+  colours (tablets showing a dashboard), a store text within Athom's rules, search tags, and a
+  status dot beside the settings page's result.
 - Homey: a touch, a person seen or a page that failed still start Flows when Homey's clock is more
   than a minute off the controller's; they were dropped as old.
 - `pnpm demo`'s tablets show made-up dashboards instead of a test pattern (the simulator's new

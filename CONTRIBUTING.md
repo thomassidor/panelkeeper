@@ -72,7 +72,8 @@ All components share one version. To release one, a maintainer:
    unless `controller/src/version.ts` and a `CHANGELOG.md` heading say that version; then it tests
    the controller image on amd64 and arm64, publishes it, and makes the GitHub Release from the
    changelog.
-4. Publishes the Homey app with `homey app publish`.
+4. Publishes the Homey app with `homey app publish`, after adding what's new for Homey users to
+   `homey-app/.homeychangelog.json` under the version.
 
 By contributing, you agree that your contribution is licensed under the Apache License 2.0
 (`LICENSE`), like the rest of the project.
