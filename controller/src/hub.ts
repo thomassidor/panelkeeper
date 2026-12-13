@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -27,6 +28,12 @@ import { HttpError } from './errors.ts';
 import type { EventBus } from './events.ts';
 import type { Settings } from './settings.ts';
 import type { DeviceRow, Store } from './store.ts';
+
+/** How long a device secret that passed argon2 is accepted by its SHA-256 alone. */
+const KNOWN_SECRET_TTL_MS = 60 * 60_000;
+/** Argon2 checks of device secrets that may run at once, and wait for a turn, before more are refused. */
+const SECRET_CHECKS_RUNNING = 4;
+const SECRET_CHECKS_WAITING = 32;
 
 export interface Logger {
   info(obj: object | string, msg?: string): void;
@@ -64,6 +71,13 @@ export class AgentHub extends EventEmitter {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
   private readonly connections = new Map<string, Connection>();
   private readonly pending = new Map<string, Pending>();
+  /** SHA-256 of secrets that passed argon2, by device; device secrets are long and random. */
+  private readonly knownSecrets = new Map<
+    string,
+    { phc: string; digest: Buffer; expires: number }
+  >();
+  private secretChecks = 0;
+  private readonly secretCheckQueue: (() => void)[] = [];
   private readonly store: Store;
   private readonly bus: EventBus;
   private readonly settings: Settings;
@@ -123,7 +137,38 @@ export class AgentHub extends EventEmitter {
     if (!m) return null;
     const device = this.store.getDevice(m[1]!);
     if (!device || device.revokedAt) return null;
-    return (await verifySecret(m[2]!, device.secretHash)) ? device : null;
+    // Argon2 is slow on purpose, so a known secret skips it and unknown ones take turns: anyone
+    // who knows a device id could otherwise keep the controller busy hashing.
+    const digest = createHash('sha256').update(m[2]!).digest();
+    const known = this.knownSecrets.get(device.id);
+    if (known && known.phc === device.secretHash && known.expires > Date.now()) {
+      if (timingSafeEqual(known.digest, digest)) return device;
+    }
+    if (!(await this.checkSecret(m[2]!, device.secretHash))) return null;
+    this.knownSecrets.set(device.id, {
+      phc: device.secretHash,
+      digest,
+      expires: Date.now() + KNOWN_SECRET_TTL_MS,
+    });
+    return device;
+  }
+
+  /** `verifySecret`, a few at a time; false at once when too many are waiting. */
+  private async checkSecret(secret: string, phc: string): Promise<boolean> {
+    if (this.secretChecks >= SECRET_CHECKS_RUNNING) {
+      if (this.secretCheckQueue.length >= SECRET_CHECKS_WAITING) return false;
+      await new Promise<void>((r) => this.secretCheckQueue.push(r));
+    } else {
+      this.secretChecks++;
+    }
+    try {
+      return await verifySecret(secret, phc);
+    } finally {
+      const next = this.secretCheckQueue.shift();
+      if (next)
+        next(); // hands its turn on
+      else this.secretChecks--;
+    }
   }
 
   private accept(ws: WebSocket, deviceId: string): void {
