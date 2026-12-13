@@ -1,0 +1,70 @@
+"""Tests for build.sh's checks of the settings file; they all run before anything is built."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "build.sh"
+
+GOOD = {
+    "PK_HOSTNAME": "panel-hall",
+    "PK_DEVICE_NAME": '"Hall"',
+    "PK_WIFI_SSID": "example-wifi",
+    "PK_WIFI_PSK": "not-a-real-password",
+    "PK_WIFI_COUNTRY": "DK",
+    "PK_ADMIN_USER": "pkadmin",
+    "PK_ADMIN_SSH_PUBKEY": '"ssh-ed25519 AAAA test"',
+    "PK_CONTROLLER_URL": "https://panelkeeper.example.com",
+    "PK_ENROLLMENT_TOKEN": "pk_enr_test",
+    "PK_TIMEZONE": "Etc/UTC",
+    "PK_KEYBOARD": "us",
+    # Missing on purpose: a settings file that passes every check stops here.
+    "PK_AGENT_TARBALL": "/nonexistent/agent.tar.gz",
+}
+
+
+@unittest.skipIf(os.name == "nt", "build.sh runs in Linux or WSL")
+@unittest.skipUnless(shutil.which("bash") and shutil.which("openssl"), "needs bash and openssl")
+class Settings(unittest.TestCase):
+    def build(self, **changes):
+        """build.sh's error message for GOOD with `changes`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = Path(tmp, "test.env")
+            env.write_text("".join(f"{k}={v}\n" for k, v in {**GOOD, **changes}.items()))
+            r = subprocess.run(
+                ["bash", str(SCRIPT), "--cidata", "--env", str(env), "--out", str(Path(tmp, "out"))],
+                capture_output=True,
+                text=True,
+            )
+        self.assertNotEqual(r.returncode, 0)
+        return r.stderr
+
+    def test_good_settings_pass_the_checks(self):
+        self.assertIn("no agent tarball", self.build())
+
+    def test_time_zones(self):
+        for tz in ["Etc/UTC", "UTC", "Europe/Copenhagen", "America/Argentina/Buenos_Aires", "Etc/GMT+1"]:
+            with self.subTest(tz=tz):
+                self.assertIn("no agent tarball", self.build(PK_TIMEZONE=tz))
+        for tz in ["../../etc/passwd", "Europe/Copenhagen extra", "/Europe/Copenhagen", "Europe//Oslo"]:
+            with self.subTest(tz=tz):
+                self.assertIn("PK_TIMEZONE", self.build(PK_TIMEZONE=f'"{tz}"'))
+
+    @unittest.skipUnless(Path("/usr/share/zoneinfo/Etc/UTC").exists(), "needs the time zone database")
+    def test_a_time_zone_that_does_not_exist(self):
+        self.assertIn("PK_TIMEZONE", self.build(PK_TIMEZONE="Mars/Olympus_Mons"))
+
+    def test_keyboard_layouts(self):
+        for layout in ["us", "dk", "gb", "latam"]:
+            with self.subTest(layout=layout):
+                self.assertIn("no agent tarball", self.build(PK_KEYBOARD=layout))
+        for layout in ["US", "d", "us dk", "us;reboot", "dk(nodeadkeys)"]:
+            with self.subTest(layout=layout):
+                self.assertIn("PK_KEYBOARD", self.build(PK_KEYBOARD=f'"{layout}"'))
+
+
+if __name__ == "__main__":
+    unittest.main()
