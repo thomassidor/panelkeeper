@@ -59,7 +59,7 @@ older update again: any signed version can be installed.
 `pnpm update:tablets` does all of it at once, from what is in your checkout right now, committed
 or not: build, sign, upload, and install on every Linux tablet that is online (`--device <name>`
 picks some). It needs the controller's address (`--controller`, or `PK_CONTROLLER_URL` in
-`deploy/local.env`) and asks once for an API token (admin page → **Settings → API tokens**), which
+`deploy/local.env`) and asks once for an API token (admin page → **Settings → Homey and other apps**), which
 it keeps in `secrets/controller-token`.
 
 Ubuntu's security updates, and Google Chrome's, install themselves (unattended-upgrades); they are

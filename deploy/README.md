@@ -108,8 +108,9 @@ certificate warning.
 ## 3. Check it
 
 1. Open `PK_PUBLIC_URL` and log in.
-2. **Enroll → Linux tablet**, name it `sim`, set the number of tablets to `3`, **Create
-   enrollment**, and copy the `PK_ENROLLMENT_TOKEN` value.
+2. **Panels → Add a panel**, type **Linux tablet**, name it `sim`, under **More options** set
+   **Tablets that may use it** to `3`, **Create setup code**, and copy the `PK_ENROLLMENT_TOKEN`
+   value.
 3. In a checkout of the repo:
    `pnpm sim --controller <PK_PUBLIC_URL> --count 3 --platform linux --enroll <token>`.
 4. Three simulated tablets appear on the **Devices** page, with test-pattern screens. Stop the

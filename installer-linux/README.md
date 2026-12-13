@@ -31,7 +31,8 @@ can't start the install (and the wipe) again.
 
 ## Build a stick (method A, the default)
 
-1. In the admin page: **Enroll → Linux tablet**. Copy the token (single use, valid 24 hours).
+1. In the admin page: **Panels → Add a panel**, type **Linux tablet**. Copy the values it shows
+   (the setup code is single use and works for 24 hours).
 2. Build the agent with its Node runtime (downloads Node 24 from nodejs.org once, checks its SHA-256):
    ```sh
    pnpm --filter @panelkeeper/agent-linux build --fetch-node

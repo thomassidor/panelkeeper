@@ -41,6 +41,7 @@ export default tseslint.config(
           'navigator',
           'fetch',
           'EventSource',
+          'localStorage',
           'Element',
           'confirm',
           'prompt',

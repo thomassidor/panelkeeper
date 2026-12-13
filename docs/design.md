@@ -56,7 +56,9 @@ Every text pair meets 4.5:1 in both themes (the closest is `--ok` on white, 4.6:
 - Panel cards: the screenshot, the status dot with the name and a platform chip, a battery meter and brightness, the URL in mono, then model and agent version. An offline panel's screenshot is greyed, with "Offline · seen …" over it.
 - Toasts are night-coloured in both themes, with a glow dot (red for errors).
 - The live screen sits in a dark frame, like the tablet.
-- **On a phone** (600 px and narrower) the header takes two rows: the mark and Log out, then the four pages side by side, never scrolled out of sight. Pages are one column, labels sit above their controls, tables scroll sideways inside their card, and toasts span the bottom of the screen. Nothing may make a page wider than the screen, down to 320 px.
+- A panel's page: a header with the name, a one-line status and its two actions, then lines for what needs attention (a coloured bar on the left: amber to warn, red for an error, green when done), then tabs (Live · Settings · Activity) underlined in the accent. Settings sections sit in two columns where there is room.
+- Rarely used things wait behind a disclosure ("More options", "Advanced"), not on the page.
+- **On a phone** (600 px and narrower) the header takes two rows: the mark and Log out, then the three pages side by side, never scrolled out of sight. Pages are one column, labels sit above their controls, tables scroll sideways inside their card, and toasts span the bottom of the screen. Nothing may make a page wider than the screen, down to 320 px.
 - Table columns show dates without seconds; the exact time is in the event log and the API.
 
 ## 5. The Homey app
@@ -75,7 +77,9 @@ What the tablet shows when it has no dashboard: while it connects, when the page
 ## 7. Words
 
 - Say what happened, then what to do: "Can't load the dashboard. Trying again in 30 s." The technical cause goes in the event log.
-- *Panel* in all text people see; *device* stays in the API, the protocol and the code.
+- *Panel* in all text people see; *device* stays in the API, the protocol and the code. Likewise *setup code* (an enrollment token), *Add a panel* (enroll) and *Remove* (revoke a device).
+- A label says what it sets, with its unit ("Retry a failed page after (seconds)"); a hint says what it does for you, or is left out. Durations people pick from a list (Never, 30 s, 1 min …) are a select, not a number of seconds.
+- Say whether a change is saved: settings save as they change ("Saved", or "Saved. The panel gets it when it's back online."); a quick action says it isn't saved.
 - Sentence case; units the way people say them ("Brightness · 70%"); no exclamation marks.
 - A confirm names the panel and what happens next: "Reboot Kitchen? It will be back in about a minute."
 
@@ -87,3 +91,4 @@ What the tablet shows when it has no dashboard: while it connects, when the page
 4. **Fonts are bundled, not loaded from Google** (December 2026), because the controller is often on a network without internet access, and the admin page shouldn't call out.
 5. **The admin page is made to work on a phone** (December 2026), because a panel is often looked after from the hallway it hangs in. The layout shrinks with the screen rather than having a separate mobile view, so there is one page to test. A test checks the two CSS habits that once made pages wider than a phone: a bare `1fr` grid track and a `fieldset` without `min-inline-size: 0`.
 6. **`identity.html` is the target, not a record** (December 2026). The proposal page is kept as it was published; where what is built differs from it (wording, the panel screens, the PIN keypad, the admin screens), the build changes to match. Its three open questions are settled by Decisions 1–3. It is left out of Prettier so it stays byte for byte the page it was published as.
+7. **What acts now and what is saved are kept apart** (December 2026). A setting changed from two places, or a button that quietly saves, leaves people unsure what the panel will do after a restart. So saved settings live in one place (a panel's Settings tab) and quick actions say that they aren't saved. See `03-controller.md` Decision 31. This structure and its words (the three-page navigation, *Add a panel*, a panel's tabs) come after `identity.html`, whose admin mock-ups still show the earlier layout: for the admin UI's structure and wording, this Decision and `03-controller.md` §5 win over the mock-ups, which stay the target for the look (Decision 6).

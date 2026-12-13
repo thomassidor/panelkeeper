@@ -69,6 +69,22 @@ describe('admin UI files (docs/design.md)', () => {
     for (const m of fieldsets) expect(m[3], m[2]).toContain('min-inline-size: 0');
   });
 
+  // Adding a panel is the Panels page's own action, not a page of the navigation (docs/03 §5).
+  it('lists three pages in the navigation and still serves Add a panel', async () => {
+    const { headers } = await env.admin();
+    const html = await (await fetch(`${env.url}/`, { headers })).text();
+    const nav = /<nav>(.*?)<\/nav>/.exec(html)?.[1] ?? '';
+    expect([...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['/', 'Panels'],
+      ['/updates', 'Updates'],
+      ['/settings', 'Settings'],
+    ]);
+    for (const path of ['/enroll', '/devices/x', '/updates', '/settings'])
+      expect((await fetch(`${env.url}${path}`, { headers, redirect: 'manual' })).status, path).toBe(
+        200,
+      );
+  });
+
   it('shows the welcome page in the panels’ night colours', async () => {
     const html = await (await fetch(`${env.url}/welcome`)).text();
     expect(html).toContain('<body class="plain night">');

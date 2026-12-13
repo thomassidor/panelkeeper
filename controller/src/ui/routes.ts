@@ -54,7 +54,7 @@ function page(
     );
 }
 
-const SHELL = `<header><a href="/" class="brand"><img src="/ui/mark-night.svg" alt=""><span>Panelkeeper</span></a><nav><a href="/">Panels</a><a href="/enroll">Enroll</a><a href="/updates">Updates</a><a href="/settings">Settings</a></nav><form method="post" action="/logout"><button type="submit">Log out</button></form></header><main id="main"><p class="muted">Loading…</p></main><script type="module" src="/ui/app.js"></script>`;
+const SHELL = `<header><a href="/" class="brand"><img src="/ui/mark-night.svg" alt=""><span>Panelkeeper</span></a><nav><a href="/">Panels</a><a href="/updates">Updates</a><a href="/settings">Settings</a></nav><form method="post" action="/logout"><button type="submit">Log out</button></form></header><main id="main"><p class="muted">Loading…</p></main><script type="module" src="/ui/app.js"></script>`;
 const MARK = `<img src="/ui/mark.svg" alt="">`;
 
 /** Admin UI: login, then a single-page app over /api/v1 (docs/03-controller.md §5). */
