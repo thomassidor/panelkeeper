@@ -7,7 +7,7 @@ Check the current Homey SDK documentation before implementing — in particular 
 ## 1. Settings and connection
 
 - App settings page: controller address (`https://`, or `http://`), API token, and a **Test and save** button. It calls `GET /api/v1/devices` with them and saves them only if that works; then it says how many panels it found.
-- The app holds one long-lived SSE connection to `/api/v1/events` with `Last-Event-ID` resume and backoff (1 s → 60 s).
+- The app holds one long-lived SSE connection to `/api/v1/events` with `Last-Event-ID` resume and backoff (1 s → 60 s). Panel events that arrive more than 60 s after they happened (replayed after a reconnect) start no Flows; their age is measured on the controller's clock, read from the stream's `Date` header, so a Homey whose clock is off doesn't drop them all.
 - A panel that can't be used is unavailable, with one of these messages (`lib/panels.ts`):
   - "Set up Panelkeeper in the app’s settings": no address or token saved yet.
   - "Connecting…": while the app first connects.
@@ -94,4 +94,4 @@ Panelkeeper doesn't draw dashboards. A typical setup points the kiosk URL at a H
 
 12. **The motion alarm is cleared when the panel or the controller restarts** (December 2026): when the panel's agent connects again (`device.online`, also after a restart too short to count as offline) or the controller asks for a `resync`. Person detection starts afresh then, and the "gone" of whoever was there may have been lost; someone still there is seen again in the first picture. A dropped connection that loses no events leaves the alarm as it is.
 
-13. **The app's look follows `docs/design.md`** (December 2026). `brandColor` stays `#1F4E5F`. The app icon is the one-colour mark and the `panel` driver's icon a different drawing (the tablet with a dashboard on it), as Athom wants them to differ. The driver images are the tablet on white. Athom wants the app images to be a lifestyle photo; until there is one, `assets/images/` holds placeholders in the brand's colours, which the App Store review may refuse.
+13. **The app's look follows `docs/design.md`** (December 2026). `brandColor` stays `#1F4E5F`. The app icon is the one-colour mark and the `panel` driver's icon a different drawing (the tablet with a dashboard on it), as Athom wants them to differ. The driver images are the tablet on white. Athom wants the app images to be a lifestyle photo; until there is one, `assets/images/` holds placeholders in the brand's colours, which the App Store review may refuse. (Since then: the app images are drawn tablets with a dashboard on the brand teal, which Athom's rules allow; `design.md` Decision 8.)

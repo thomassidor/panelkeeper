@@ -9,6 +9,19 @@
   "name": { "en": "Panelkeeper" },
   "description": { "en": "Control your wall tablets" },
   "category": ["appliances"],
+  "tags": {
+    "en": [
+      "tablet",
+      "wall panel",
+      "kiosk",
+      "dashboard",
+      "screen",
+      "camera",
+      "motion",
+      "Android",
+      "Linux"
+    ]
+  },
   "permissions": [],
   "brandColor": "#1F4E5F",
   "images": {

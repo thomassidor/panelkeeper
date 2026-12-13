@@ -1,7 +1,7 @@
 // The app against a real controller with simulated tablets; only Homey itself is fake.
 import { PassThrough } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEnv, until, type TestEnv } from '../../controller/test/helpers.ts';
 import api from '../api.ts';
 import PanelkeeperApp from '../app.ts';
@@ -344,6 +344,21 @@ describe('Flow triggers', () => {
     a.touch();
     await until(() => triggered('touched').length === 1, 3000, 'touched');
     expect(triggered('touched')[0]!.device).toBe(d);
+  });
+
+  it("a touch, though Homey's clock is ten minutes off the controller's", async () => {
+    const now = Date.now.bind(Date);
+    // Only Homey's side reads Date.now(); the controller stamps events with new Date().
+    vi.spyOn(Date, 'now').mockImplementation(() => now() + 10 * 60_000);
+    try {
+      app.panels.configure(app.panels.client!.connection);
+      const a = await started();
+      await paired(a);
+      a.touch();
+      await until(() => triggered('touched').length === 1, 3000, 'touched');
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('a page that does not load, but not one from long ago', async () => {

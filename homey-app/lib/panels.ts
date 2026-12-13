@@ -50,6 +50,8 @@ export class Panels extends EventEmitter<PanelEvents> {
   private stream: AbortController | null = null;
   private down: NodeJS.Timeout | null = null;
   private lastEventId: string | null = null;
+  /** How far the controller's clock is ahead of Homey's, from its last answer's Date header. */
+  private clockOffsetMs = 0;
 
   constructor(log: (message: string) => void) {
     super();
@@ -106,6 +108,9 @@ export class Panels extends EventEmitter<PanelEvents> {
         heard();
         const signal = AbortSignal.any([stopped, silence.signal]);
         const res = await client.events(this.lastEventId, signal);
+        // The header has whole seconds, so a clock less than 2 s off counts as right.
+        const offset = Date.parse(res.headers.get('date') ?? '') - Date.now();
+        this.clockOffsetMs = Math.abs(offset) >= 2000 ? offset : 0;
         // Events that arrive meanwhile wait in the socket.
         await this.refresh(client);
         if (stopped.aborted) return;
@@ -207,8 +212,10 @@ export class Panels extends EventEmitter<PanelEvents> {
         return;
       case 'device.event': {
         if (!panel || typeof data.event !== 'string') return;
-        const age = Date.now() - Date.parse(String(data.ts));
-        if (age < this.timing.staleMs)
+        // On the controller's clock, so a Homey whose clock is off still starts Flows. An event
+        // without a time counts as new.
+        const age = Date.now() + this.clockOffsetMs - Date.parse(String(data.ts));
+        if (!(age >= this.timing.staleMs))
           this.emit('event', id, data.event, (data.data ?? {}) as Record<string, unknown>);
       }
     }
