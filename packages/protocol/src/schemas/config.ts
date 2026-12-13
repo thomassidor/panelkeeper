@@ -18,18 +18,21 @@ export type ScheduleEntry = Static<typeof ScheduleEntry>;
  * that agents still accept configs from an older controller. Agents ignore sections for other platforms and
  * unknown fields.
  */
+/** Timings in seconds stop at a day: Node runs a timer longer than 2^31 ms after 1 ms. */
+const DAY_S = 86_400;
+
 export const DeviceConfig = Type.Object(
   {
     name: Type.String({ minLength: 1 }),
     kiosk: Type.Object({
       url: KioskUrl,
-      reloadOnErrorS: Type.Integer({ minimum: 0 }),
+      reloadOnErrorS: Type.Integer({ minimum: 0, maximum: DAY_S }),
       zoom: Type.Number({ minimum: 0.25, maximum: 5 }),
       userAgentSuffix: Type.String(),
     }),
     display: Type.Object({
       brightness: Percent,
-      screenTimeoutS: Type.Integer({ minimum: 0, description: '0 = never' }),
+      screenTimeoutS: Type.Integer({ minimum: 0, maximum: DAY_S, description: '0 = never' }),
       schedule: Type.Array(ScheduleEntry),
       wakeOnTouch: Type.Boolean(),
       offMode: Type.Union([Type.Literal('black'), Type.Literal('off')]),
@@ -87,7 +90,7 @@ export const DeviceConfig = Type.Object(
       rotation: Type.Union(Rotation),
       chargeLimit: Type.Integer({ minimum: 50, maximum: 100 }),
     }),
-    telemetryIntervalS: Type.Integer({ minimum: 10 }),
+    telemetryIntervalS: Type.Integer({ minimum: 10, maximum: DAY_S }),
   },
   { title: 'DeviceConfig' },
 );

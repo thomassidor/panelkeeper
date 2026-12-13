@@ -166,11 +166,3 @@ export const COMMAND_NAMES = Object.keys(Commands) as CommandName[];
 export function isKnownCommand(name: string): name is CommandName {
   return Object.hasOwn(Commands, name);
 }
-
-/** Commands that may run concurrently with the per-device sequential queue. */
-export const INTERLEAVING_COMMANDS: ReadonlySet<string> = new Set([
-  'screen.stream.start',
-  'screen.stream.stop',
-  'camera.stream.start',
-  'camera.stream.stop',
-]);

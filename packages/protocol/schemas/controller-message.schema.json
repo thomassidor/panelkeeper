@@ -68,6 +68,7 @@
                 },
                 "reloadOnErrorS": {
                   "minimum": 0,
+                  "maximum": 86400,
                   "type": "integer"
                 },
                 "zoom": {
@@ -97,6 +98,7 @@
                 },
                 "screenTimeoutS": {
                   "minimum": 0,
+                  "maximum": 86400,
                   "description": "0 = never",
                   "type": "integer"
                 },
@@ -370,6 +372,7 @@
             },
             "telemetryIntervalS": {
               "minimum": 10,
+              "maximum": 86400,
               "type": "integer"
             }
           }

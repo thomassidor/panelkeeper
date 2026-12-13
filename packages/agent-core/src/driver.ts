@@ -44,8 +44,8 @@ export interface AgentContext {
   readonly state: DeviceState;
   /** Mutates state; a debounced `state.patch` follows. */
   update(fn: (s: DeviceState) => void): void;
-  /** Sends an `event` message (dropped while offline). */
-  event(name: string, data?: Record<string, unknown>): void;
+  /** Sends an `event` message; false if it was dropped because the agent is offline. */
+  event(name: string, data?: Record<string, unknown>): boolean;
   /** The user touched the screen: wakes it (if configured) and resets the screen timeout. */
   touch(): void;
   /** Turns the screen on or off as a command would, and reports it. `why` is for the log. */
