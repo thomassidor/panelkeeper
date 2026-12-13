@@ -1,0 +1,221 @@
+<!doctype html>
+<!--
+  The Homey app's store and driver images. render.sh opens this page in headless Chrome at each
+  size and saves the PNGs (homey-app/README.md, Develop). #app is the store image, #driver the
+  driver image.
+  The dashboards are the made-up ones the demo's tablets show (tools/simulator/screens/).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+      .stage {
+        position: relative;
+        overflow: hidden;
+      }
+      .tablet {
+        position: absolute;
+        background: #0b181d;
+        border-radius: 34px;
+        padding: 26px;
+        box-sizing: border-box;
+      }
+      .tablet .cam {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        width: 7px;
+        height: 7px;
+        margin-left: -3.5px;
+        border-radius: 50%;
+        background: #23343a;
+      }
+      .tablet .screen {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #000 center / cover no-repeat;
+      }
+      /* One glint across the glass, as on the mark. */
+      .tablet .screen::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          115deg,
+          transparent 38%,
+          rgb(255 255 255 / 0.1) 38%,
+          rgb(255 255 255 / 0.1) 47%,
+          transparent 47%
+        );
+      }
+
+      /* ---- the store image: the brand teal, a lit tablet on the wall ---- */
+      #app .stage {
+        width: 1000px;
+        height: 700px;
+        background:
+          radial-gradient(ellipse 70% 80% at 30% 20%, #2c6676 0%, transparent 70%),
+          linear-gradient(160deg, #1f4e5f 0%, #183f4d 60%, #12313c 100%);
+      }
+      #app .glow {
+        position: absolute;
+        left: 170px;
+        top: 70px;
+        width: 760px;
+        height: 520px;
+        border-radius: 50%;
+        background: #7fe7cf;
+        opacity: 0.2;
+        filter: blur(90px);
+      }
+      #app .shelf {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 92px;
+        background: #12313c;
+        box-shadow: 0 -1px 0 rgb(127 231 207 / 0.12);
+      }
+      #app .main {
+        left: 232px;
+        top: 112px;
+        width: 640px;
+        height: 420px;
+        box-shadow:
+          0 40px 60px -20px rgb(0 0 0 / 0.55),
+          0 0 0 1px rgb(127 231 207 / 0.18);
+        transform: perspective(1800px) rotateY(-9deg);
+      }
+      #app .back {
+        left: 40px;
+        top: 214px;
+        width: 330px;
+        height: 216px;
+        border-radius: 20px;
+        padding: 14px;
+        opacity: 0.85;
+        box-shadow: 0 24px 40px -16px rgb(0 0 0 / 0.5);
+        transform: perspective(1200px) rotateY(16deg);
+      }
+      #app .back .cam {
+        top: 4px;
+        width: 5px;
+        height: 5px;
+        margin-left: -2.5px;
+      }
+      #app .back .screen {
+        border-radius: 5px;
+      }
+      #app .back .screen::after {
+        opacity: 0.4;
+      }
+
+      /* ---- the driver image: the tablet on white ---- */
+      #driver .stage {
+        width: 1000px;
+        height: 1000px;
+        background: #fff;
+      }
+      #driver .main {
+        left: 80px;
+        top: 230px;
+        width: 840px;
+        height: 550px;
+        border-radius: 46px;
+        padding: 34px;
+        box-shadow:
+          0 50px 70px -40px rgb(11 24 29 / 0.55),
+          0 2px 0 1px #1d2c32 inset;
+      }
+      #driver .main .cam {
+        top: 13px;
+        width: 9px;
+        height: 9px;
+        margin-left: -4.5px;
+      }
+      #driver .main .screen {
+        border-radius: 10px;
+      }
+      #driver .shadow {
+        position: absolute;
+        left: 170px;
+        right: 170px;
+        top: 805px;
+        height: 40px;
+        border-radius: 50%;
+        background: rgb(11 24 29 / 0.16);
+        filter: blur(18px);
+      }
+      /* The small driver image is 75 px: a thicker frame so it still reads as a tablet. */
+      #driver.tiny .main {
+        left: 40px;
+        top: 200px;
+        width: 920px;
+        height: 600px;
+        border-radius: 70px;
+        padding: 58px;
+      }
+      #driver.tiny .main .cam {
+        top: 20px;
+        width: 18px;
+        height: 18px;
+        margin-left: -9px;
+      }
+      #driver.tiny .shadow {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <template id="app">
+      <div class="stage">
+        <div class="glow"></div>
+        <div class="shelf"></div>
+        <div class="tablet back">
+          <span class="cam"></span>
+          <div
+            class="screen"
+            style="background-image: url(../../tools/simulator/screens/hallway.jpg)"
+          ></div>
+        </div>
+        <div class="tablet main">
+          <span class="cam"></span>
+          <div
+            class="screen"
+            style="background-image: url(../../tools/simulator/screens/kitchen.jpg)"
+          ></div>
+        </div>
+      </div>
+    </template>
+    <template id="driver">
+      <div class="stage">
+        <div class="shadow"></div>
+        <div class="tablet main">
+          <span class="cam"></span>
+          <div
+            class="screen"
+            style="background-image: url(../../tools/simulator/screens/kitchen.jpg)"
+          ></div>
+        </div>
+      </div>
+    </template>
+    <script>
+      // #app or #driver; #driver-tiny for the 75 px driver image. The drawing is 1000 px wide.
+      const [name, flag] = (location.hash.slice(1) || 'app').split('-');
+      const root = document.createElement('div');
+      root.id = name;
+      if (flag === 'tiny') root.className = 'tiny';
+      root.append(document.getElementById(name).content.cloneNode(true));
+      document.body.append(root);
+    </script>
+  </body>
+</html>
