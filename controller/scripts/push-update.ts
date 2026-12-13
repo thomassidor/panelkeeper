@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { UPDATE_HEADER_MAX_BYTES, decodeUpdateHeader } from '@panelkeeper/protocol';
 
-interface Device {
+export interface Device {
   id: string;
   name: string;
   platform: string;
@@ -25,6 +25,54 @@ class ApiError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+export type Platform = 'linux' | 'android';
+const PLATFORMS: Platform[] = ['linux', 'android'];
+const platformName = (p: string) => (p === 'android' ? 'Android' : 'Linux');
+
+/**
+ * Which platforms to build an update for, and which tablets of each to install it on (none named
+ * means every one that is online). Without names, every platform with a tablet online, or those in
+ * `only`; with names, the platforms of those tablets, online or not.
+ */
+export function choosePlatforms(
+  devices: Device[],
+  opts: { names?: string[]; only?: Platform[] } = {},
+): { platform: Platform; names: string[] }[] {
+  const { names = [], only = PLATFORMS } = opts;
+  if (names.length) {
+    const named = names.map((name) => {
+      const found = devices.find((d) => d.name.toLowerCase() === name.toLowerCase());
+      if (!found)
+        throw new Error(
+          `no tablet named "${name}" (there is ${devices.map((d) => d.name).join(', ')})`,
+        );
+      if (!only.includes(found.platform as Platform))
+        throw new Error(`${found.name} is an ${platformName(found.platform)} tablet`);
+      return found;
+    });
+    return PLATFORMS.map((platform) => ({
+      platform,
+      names: named.filter((d) => d.platform === platform).map((d) => d.name),
+    })).filter((p) => p.names.length);
+  }
+  const chosen = only.filter((p) => devices.some((d) => d.platform === p && d.online));
+  if (!chosen.length)
+    throw new Error(
+      `no ${only.length === 1 ? `${platformName(only[0]!)} tablet` : 'tablet'} is online`,
+    );
+  return chosen.map((platform) => ({ platform, names: [] }));
+}
+
+/** The controller's tablets, for choosePlatforms. */
+export async function listDevices(controller: string, token: string): Promise<Device[]> {
+  const res = await fetch(`${controller}/api/v1/devices`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) throw new ApiError(401, 'the controller refused the API token');
+  if (!res.ok) throw new ApiError(res.status, `GET /devices: HTTP ${res.status}`);
+  return ((await res.json()) as { devices: Device[] }).devices;
 }
 
 /** Builds of uncommitted changes (`release.ts --allow-dirty`): nobody goes back to those. */
@@ -88,8 +136,7 @@ export async function pushUpdate(opts: {
   } else {
     for (const d of all) if (!d.online) log(`${d.name}: skipped (offline)`);
   }
-  if (!targets.length)
-    throw new Error(`no ${header.platform === 'android' ? 'Android' : 'Linux'} tablet is online`);
+  if (!targets.length) throw new Error(`no ${platformName(header.platform)} tablet is online`);
 
   log(`uploading ${header.version} (${Math.ceil(file.length / 1e6)} MB)`);
   let artifact: Artifact | undefined;

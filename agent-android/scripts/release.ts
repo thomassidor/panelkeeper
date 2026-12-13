@@ -1,15 +1,18 @@
-// pnpm release:android
+// pnpm release:android [--out <file>]
 //
 // Builds the Android app, signed with agent-android/secrets/release.jks (pnpm android-key), and
 // signs it as an update with secrets/signing.key (pnpm signing-key), as
-// agent-android/dist/panelkeeper-android-<version>.pkupdate. Upload that file on the Updates page.
+// agent-android/dist/panelkeeper-android-<version>.pkupdate (or --out). Upload that file on the
+// Updates page, or let pnpm update:tablets do it all.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { writeUpdateFile } from '../../agent-linux/scripts/sign.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const { values } = parseArgs({ options: { out: { type: 'string' } } });
 const fail = (msg: string): never => {
   console.error(`release: ${msg}`);
   process.exit(1);
@@ -40,7 +43,9 @@ const { versionCode, versionName: version, outputFile } = built.elements[0]!;
 if (versionCode <= 1) fail('no git history here, so no version code; release from a git clone');
 if (version.endsWith('-dirty')) fail('there are uncommitted changes; commit them first');
 
-mkdirSync(join(root, 'dist'), { recursive: true });
-const out = join(root, 'dist', `panelkeeper-android-${version}.pkupdate`);
+const out = values.out
+  ? resolve(values.out)
+  : join(root, 'dist', `panelkeeper-android-${version}.pkupdate`);
+mkdirSync(dirname(out), { recursive: true });
 writeUpdateFile({ artifact: join(apkDir, outputFile), platform: 'android', version, keyFile, out });
 console.log(`signed ${out}`);

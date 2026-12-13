@@ -56,11 +56,14 @@ controller within 60 seconds, or the power goes during the switch, the tablet go
 version before by itself, and **Recent installs** says why. To go back on purpose, install the
 older update again: any signed version can be installed.
 
-`pnpm update:tablets` does all of it at once, from what is in your checkout right now, committed
-or not: build, sign, upload, and install on every Linux tablet that is online (`--device <name>`
-picks some). It needs the controller's address (`--controller`, or `PK_CONTROLLER_URL` in
-`deploy/local.env`) and asks once for an API token (admin page → **Settings → Homey and other apps**), which
-it keeps in `secrets/controller-token`.
+`pnpm update:tablets` does all of it at once, for Linux and Android tablets alike (see below):
+build, sign, upload, and install on every tablet that is online. `--linux` or `--android` keeps to
+one platform; `--device <name>` picks tablets, online or not, and builds only for their platforms.
+The Linux agent is built from what is in your checkout right now, committed or not; the Android app
+needs everything committed. A failing platform doesn't stop the other. It needs the controller's
+address (`--controller`, or `PK_CONTROLLER_URL` in `deploy/local.env`) and asks once for an API
+token (admin page → **Settings → Homey and other apps**), which it keeps in
+`secrets/controller-token`.
 
 Ubuntu's security updates, and Google Chrome's, install themselves (unattended-upgrades); they are
 not part of Panelkeeper's updates.
@@ -73,7 +76,8 @@ pnpm release:android
 
 builds the app, signs it with your Android key, and writes
 `agent-android/dist/panelkeeper-android-<version>.pkupdate`, signed with your update key. It needs a
-git checkout and no uncommitted changes. Upload and install it like a Linux update. The first
+git checkout and no uncommitted changes. Upload and install it like a Linux update, or run
+`pnpm update:tablets --android`, which builds it and installs it on the Android tablets. The first
 upload sets the app's certificate on the controller: the QR codes for new tablets use it, and an
 app signed with another certificate is refused.
 

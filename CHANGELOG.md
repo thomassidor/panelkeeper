@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/); while at 0.x, a minor version may break things.
 
+## [Unreleased]
+
+- The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
+  page and a **Get started** checklist; a panel's page has Live, Settings and Activity tabs, and
+  everything that is saved is on Settings.
+- `update:tablets` updates Android tablets too: it builds and installs for every platform with a
+  tablet online (`--linux` or `--android` keeps to one), and `release:android` takes `--out`.
+
 ## [0.2.0] - 2026-12-13
 
 The first public release.
