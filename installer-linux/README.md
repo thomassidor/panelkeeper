@@ -26,18 +26,28 @@ can't start the install (and the wipe) again.
 - The Ubuntu Server 24.04 ISO (`ubuntu-24.04.x-live-server-amd64.iso`) from
   <https://releases.ubuntu.com/24.04/>
 - A USB stick of 4 GB or more, and balenaEtcher or Rufus
-- Network during the install: it downloads packages and Google Chrome. Wi-Fi from `.env`
-  works if the installer has a driver for the tablet's card; a USB Ethernet adapter always works.
+- Network during the install: it downloads packages and Google Chrome, and checks that
+  `archive.ubuntu.com` (port 80) answers before it erases anything; it also needs `dl.google.com`.
+  A network that only allows a proxy won't do. Wi-Fi from `.env` works if the installer has a
+  driver for the tablet's card; a USB Ethernet adapter always works. If the installer finds no
+  Wi-Fi card at all, it leaves Wi-Fi out of the installed system too.
 
 ## Build a stick (method A, the default)
 
-1. In the admin page: **Panels → Add a panel**, type **Linux tablet**. Copy the values it shows
-   (the setup code is single use and works for 24 hours).
+1. In the admin page: **Panels → Add a panel**, type **Linux tablet**, a name, **Create setup
+   code**. Copy the four `PK_…` values it shows (the setup code is single use and works for 24
+   hours; it is shown only once).
+
+   <img src="../docs/images/add-panel-linux.png" alt="Add a panel for a Linux tablet, with the four PK_ values to copy" width="640">
+
 2. Build the agent with its Node runtime (downloads Node 24 from nodejs.org once, checks its SHA-256):
    ```sh
    pnpm --filter @panelkeeper/agent-linux build --fetch-node
    ```
-3. `cp installer-linux/.env.example installer-linux/.env` and fill it in. One `.env` per tablet.
+3. `cp installer-linux/.env.example installer-linux/.env` and fill it in: the four values from
+   step 1, the tablet's Wi-Fi, a host name, and your SSH public key for the admin account. One
+   `.env` per tablet (`--env <file>` picks another). `build.sh` checks the values and says which
+   one is wrong.
 4. Build the ISO:
    ```sh
    cd installer-linux
@@ -50,8 +60,9 @@ can't start the install (and the wipe) again.
 7. Boot the tablet from the stick, from its firmware's boot menu (F12 on Dell tablets, with a USB
    keyboard).
    After a minute or two a screen asks to confirm: hold a finger on it for 3 seconds. (If it
-   can't get online, the screen says why instead, and nothing is erased.) Then leave
-   it alone until it powers off (10–20 minutes), remove the stick, power on.
+   can't get online or finds no internal disk, the screen says why instead, nothing is erased,
+   and it powers off after 5 minutes.) Then leave it alone until it powers off (10–20 minutes),
+   remove the stick, power on.
 
 ## Method B: stock ISO plus a CIDATA partition
 
@@ -59,7 +70,8 @@ If remastering the ISO fails:
 
 1. `./build.sh --cidata` writes `out/cidata/`.
 2. Flash the **stock** Ubuntu ISO to the stick.
-3. Add a small FAT32 partition labelled `CIDATA` in the free space after it (GNOME Disks, or
+3. Add a FAT32 partition of at least 128 MB labelled `CIDATA` in the free space after it (it
+   holds the agent too; GNOME Disks, or
    `sudo fdisk` + `sudo mkfs.vfat -n CIDATA /dev/sdX3`) and copy the contents of `out/cidata/` onto it.
 4. Boot the tablet from the stick. The installer finds the config, asks
    *"Continue with autoinstall?"*: type `yes`. Then confirm the wipe as in method A.
@@ -67,16 +79,19 @@ If remastering the ISO fails:
 ## Test in a VM first (mandatory)
 
 ```sh
-sudo apt install qemu-system-x86 qemu-utils ovmf xorriso
+sudo apt install qemu-system-x86 qemu-utils ovmf xorriso curl openssh-client python3-yaml
 sudo usermod -aG kvm $USER        # then restart WSL: wsl --shutdown
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --wifi   # over simulated Wi-Fi
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --update # then updates it, also with broken updates
+./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --cancel # nobody confirms: it must power off, disk untouched
 ```
 
 It starts a throwaway controller, builds an installer for it, confirms the wipe by holding a key
-(screenshot of the notice in `out/vm/confirm.png`), installs into a QEMU VM over Ethernet, boots the result and checks that it comes online within 20 minutes. It ends with
-`PASS` and a screenshot in `out/vm/screen.png`. `--keep` leaves the VM running
+(screenshot of the notice in `out/vm/confirm.png`), installs into a QEMU VM over Ethernet, boots
+the result and checks that it comes online, shows the controller's welcome page and can be
+rotated, all within 20 minutes of starting. It ends with `PASS` and a screenshot in
+`out/vm/screen.png`. `--keep` leaves the VM running
 (`ssh -i ~/.cache/panelkeeper-test-vm/ssh_key -p 2222 pkadmin@127.0.0.1`).
 
 Each full run keeps the system it installed. `--saved` (instead of `--iso`) boots a copy of it and
@@ -90,7 +105,7 @@ the installer, so a full run must still pass before an installer goes on a USB s
 | --- | --- |
 | Agent | `panelkeeper-agent.service`, user `panelkeeper`, `/opt/panelkeeper/current` → `releases/<version>` (bundled `node` + `agent.mjs`) |
 | Kiosk | `panelkeeper-kiosk.service`, user `kiosk`, `sway` + Google Chrome on tty1 (config written by `/opt/panelkeeper/bin/kiosk-config` at each start); DevTools on 127.0.0.1:9222 only |
-| Updater | `panelkeeper-update.path` → `panelkeeper-update.service`, root, `/opt/panelkeeper/lib/update.py`; the last outcome is in `/var/lib/panelkeeper-updater/result.json` |
+| Updater | `panelkeeper-update.path` → `panelkeeper-update.service`, root, `/opt/panelkeeper/lib/update.py`; the last outcome is in `/var/lib/panelkeeper-updater/result.json`. `panelkeeper-update-recover.service` finishes or undoes a switch the power cut short |
 | Power saving | `panelkeeper-power.service`, root, `/opt/panelkeeper/lib/power.py`; to turn parts off, see [Decision 20](../docs/04-agent-linux.md#decisions) |
 | Status page | <http://127.0.0.1:8471> (local only), shown until the controller sends a URL |
 | Credentials | `/etc/panelkeeper/device.json` (mode 600) |

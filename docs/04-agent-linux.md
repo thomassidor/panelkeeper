@@ -12,7 +12,7 @@ Ubuntu autoinstall (Subiquity) with a NoCloud datasource:
 - `installer-linux/build.sh` reads `installer-linux/.env` and renders `autoinstall.yaml` from `autoinstall.yaml.tmpl`.
 - Two supported delivery methods (document both, default to A):
   - **A. Remastered ISO:** `build.sh --iso ubuntu-24.04.x-live-server-amd64.iso` produces `panelkeeper-installer.iso` with `autoinstall.yaml` at the ISO root and the GRUB entry set to `autoinstall` with a short timeout. Use `xorriso`; no root needed. Flash it with balenaEtcher or Rufus.
-  - **B. Second partition:** write the stock ISO, then a small FAT partition labelled `CIDATA` containing `user-data` and `meta-data`. Fallback if remastering fails.
+  - **B. Second partition:** `build.sh --cidata` writes `out/cidata/`. Write the stock ISO, then add a FAT partition labelled `CIDATA` and copy `out/cidata/` onto it: `user-data`, `meta-data` and the `panelkeeper/` payload, which holds the agent tarball (about 64 MB). So make the partition at least about 100 MB. Fallback if remastering fails.
 - `build.sh` refuses to run if any required `.env` value is missing and never echoes secrets.
 
 ### `.env` (gitignored; `.env.example` committed)
@@ -32,29 +32,32 @@ PK_AGENT_TARBALL=../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz   # bund
 ```
 
 ### What autoinstall does
-1. Network: `wifis` in netplan for `PK_WIFI_SSID`; Ethernet via DHCP also enabled (fallback adapter).
-2. Storage: whole-disk, LVM off, ext4. **Wipes the internal disk** — README must say so in bold. Before anything touches a disk, the installer asks for a confirmation (Decision 13).
+1. Network: `wifis` in netplan for `PK_WIFI_SSID`; Ethernet via DHCP also enabled (fallback adapter). Before it offers to erase anything, the installer gets online itself (`network-up.py`, Decision 15) and needs to reach `archive.ubuntu.com` on port 80 within 90 seconds. Later, `setup-target.sh` also needs `dl.google.com` for Chrome. If the machine has no Wi-Fi card at install time, the Wi-Fi entry is dropped, so the installed system has no Wi-Fi config (Decision 3).
+2. Storage: whole-disk, LVM off, ext4. **Wipes the internal disk** — README must say so in bold. Before anything touches a disk, the installer asks for a confirmation (Decision 13). If it can't install (no internet, no internal disk), it shows why and powers off after at most 5 minutes, with nothing erased.
 3. Identity: `PK_ADMIN_USER` with SSH key only (no password login over SSH); a random console password printed nowhere (recovery = reinstall).
 4. `ssh: install-server: true`, `allow-pw: false`.
-5. Packages: `sway ffmpeg i965-va-driver intel-media-va-driver v4l-utils iw wpasupplicant polkitd unattended-upgrades curl jq` (sway replaced `cage wlr-randr`, Decision 26), plus a Chromium build and Node.js 24 LTS (both discussed below).
-   - Chromium on Ubuntu 24.04 is a snap. Prefer the **bundled Node runtime + Chromium from a non-snap source** (Debian bookworm `chromium` package via pinned repo, or Google Chrome `.deb`): whichever runs reliably as a kiosk with `--remote-debugging-port`. Decision 1 records the choice.
-   - Node.js comes bundled in the agent tarball (Decision 2).
-6. `late-commands`: copy the agent tarball from the install media to `/opt/panelkeeper/releases/<version>`, create `current` symlink, write `/etc/panelkeeper/bootstrap.json` `{controllerUrl, enrollmentToken, name}` (mode 600), enable systemd units.
+5. Packages: `sway ffmpeg i965-va-driver intel-media-va-driver v4l-utils iw wpasupplicant polkitd unattended-upgrades curl jq` (sway replaced `cage wlr-randr`, Decision 26).
+   - Google Chrome stable comes from Google's apt repo, which `setup-target.sh` adds (Decision 1).
+   - Node.js 24 LTS comes bundled in the agent tarball (Decision 2).
+6. `late-commands`: copy the payload (the `panelkeeper/` folder: agent tarball, `bootstrap.json`, admin user name, `setup-target.sh` and the installer's own scripts) from the install media to `/opt/panelkeeper/install`, then run `setup-target.sh` in the new system. It creates the users, installs Chrome, unpacks the agent to `/opt/panelkeeper/releases/<version>`, creates the `current` symlink, copies the tarball's `rootfs/` system files into place, writes `/etc/panelkeeper/bootstrap.json` `{controllerUrl, enrollmentToken, name}` (mode 600), and enables `panelkeeper-agent.service`, `panelkeeper-kiosk.service`, `panelkeeper-power.service`, `panelkeeper-update.path` and `panelkeeper-update-recover.service`.
 7. Power: disable suspend/hibernate (`systemd-logind` HandleLidSwitch etc. → ignore; mask sleep targets). `panelkeeper-power.service` saves power while the tablet runs (Decision 20).
-8. Unattended-upgrades for security updates, reboot window taken from config (`updates.osWindow`, default 03:00–05:00).
+8. Unattended-upgrades installs Ubuntu's security updates and Chrome's nightly, and reboots at 03:30 when an update needs it. The time is fixed in `/etc/apt/apt.conf.d/52panelkeeper-unattended-upgrades`; the agent doesn't apply `updates.osWindow` (Decision 9).
 
 ### Testing (mandatory before an installer goes on a real tablet)
-`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a demo controller run by Node in WSL (Decision 10), and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end. `--saved` reuses the system the last full run installed, to try the steps after the install faster; it doesn't count as the test, because it skips the installer.
+`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a demo controller run by Node in WSL (Decision 10), and asserts that the VM enrols and reaches `online` within 20 minutes of the script's start (install and first boot together). It then requires the kiosk to report the controller's `/welcome` page loaded, and turns the screen to rotation 90: the kiosk must come back without restarting again, showing a portrait page. Run headless in CI-like fashion; screenshot the VM console via QMP at the end. `--cancel` checks the other answer: nobody confirms, and the VM must power off by itself with nothing written to its disk. `--wifi` installs over a simulated Wi-Fi network (Decision 15). The host needs `qemu-system-x86 qemu-utils ovmf xorriso python3 openssl ssh-keygen curl` and access to `/dev/kvm`; `--wifi` also needs `python3-yaml`. `--saved` reuses the system the last full run installed, to try the steps after the install faster; it doesn't count as the test, because it skips the installer.
 
 ## Part B — Kiosk stack
 
 ```
 systemd
- ├── panelkeeper-kiosk.service   → sway (generated config) → chrome --kiosk … --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1
+ ├── panelkeeper-kiosk.service   → /opt/panelkeeper/bin/kiosk → sway (generated config) → kiosk-session → google-chrome-stable --kiosk …
  │                                  runs as user `kiosk` on tty1, auto-restarts
- └── panelkeeper-agent.service   → /opt/panelkeeper/current/node /opt/panelkeeper/current/agent.mjs   (user `panelkeeper`, member of video,input,render groups)
+ ├── panelkeeper-agent.service   → /opt/panelkeeper/current/node /opt/panelkeeper/current/agent.mjs   (user `panelkeeper`, member of video,input,render groups)
+ ├── panelkeeper-power.service   → /opt/panelkeeper/lib/power.py at boot (root, Decision 20)
+ ├── panelkeeper-update.path     → panelkeeper-update.service → /opt/panelkeeper/lib/update.py (root, Decision 18)
+ └── panelkeeper-update-recover.service → update.py at boot, before the agent: undoes an update a power cut interrupted
 ```
-- Chromium flags: `--kiosk --noerrdialogs --disable-session-crashed-bubble --disable-infobars --overscroll-history-navigation=0 --disable-pinch --check-for-update-interval=31536000 --user-data-dir=/var/lib/panelkeeper-kiosk/chrome`. Touch must work; verify `--touch-events=enabled` isn't needed.
+- Chrome flags (`kiosk-session`): `--kiosk --ozone-platform=wayland --user-data-dir=/var/lib/panelkeeper-kiosk/chrome --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --force-device-scale-factor=<PK_ZOOM> --noerrdialogs --disable-session-crashed-bubble --disable-infobars --no-first-run --no-default-browser-check --password-store=basic --overscroll-history-navigation=0 --disable-pinch --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000`. Touch works without `--touch-events`.
 - Initial URL: a local status page served by the agent on `127.0.0.1:8471` ("Connecting to controller…", device name, IP). The agent navigates to the configured URL once config arrives.
 - Screen rotation: from config `linux.rotation` (`normal|90|180|270`, turning the picture clockwise), set in sway's config when the kiosk starts, with the touchscreen turned to match (Decision 24). A tablet's accelerometer is ignored in v1.
 
@@ -79,7 +82,12 @@ Node.js 24 LTS, TypeScript, shares `packages/protocol`.
 | `localui` | Status page on 127.0.0.1:8471 | |
 
 ### Wake on touch
-When the screen is "off" (backlight 0 / output off), the agent listens on the touchscreen evdev device (`/dev/input/event*`, read by a `cat` process and parsed by the agent, Decision 17) and turns the screen on on any touch. Emits `event touch`.
+The agent reads the touchscreen's evdev device all the time (`/dev/input/event*`, read by a `cat` process and parsed by the agent, Decision 17). Every touch updates `lastInteractionAt` and emits `event touch` (at most one per 10 s). When the screen is "off" (backlight 0 and the black overlay, Decision 6) and config `display.wakeOnTouch` is true, a touch turns it on; with `wakeOnTouch` false the screen stays off.
+
+### Updates
+The agent downloads an update to `/var/lib/panelkeeper` and leaves a request; the root updater (`/opt/panelkeeper/lib/update.py`, Decision 18) installs it. The updater refuses a package over 1 GB, a version that is already installed, and any update when `/opt/panelkeeper` has less than 600 MB free. It checks the signature, unpacks the release, installs its system files, switches `current` and restarts the agent. It restarts the kiosk only if the release changed or removed a system file. Then the update must pass two checks, or everything is put back and the old version reports `agent.updateFailed`:
+- the new agent must be accepted by the controller within 60 seconds;
+- if the kiosk was restarted, it must still be running, without having restarted again, about 10 seconds after the switch.
 
 ### Battery protection
 On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLimit` (default 80). Report `battery.health` from sysfs if available.
@@ -101,7 +109,8 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
    `--ozone-platform=wayland` and `--remote-debugging-port`, and its repo is in
    unattended-upgrades, so it stays patched. Its profile lives in the `kiosk` user's home,
    `/var/lib/panelkeeper-kiosk/chrome` (Chrome ≥136 only allows remote debugging with a
-   non-default profile anyway).
+   non-default profile anyway). (Since then Chrome runs under sway instead of `cage`, with the
+   same flags: see Decision 26.)
 2. **Node is bundled with the agent.** The tarball holds the official Node 24 linux-x64 binary
    (SHA-256 checked against nodejs.org's `SHASUMS256.txt` at build time), `agent.mjs` (the agent
    and its workspace packages bundled by esbuild) and `VERSION`. No NodeSource, and an agent
@@ -199,7 +208,10 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
       in the repository: the build writes it into the tarball's `rootfs/` from the signing key
       (`pnpm signing-key`), the installer copies it from there, and so does every update.
       `release:linux` refuses a tarball whose key isn't the one it signs with, and the updater
-      refuses a release without a key, because either would lock the tablet out of updates;
+      refuses a release without a key, because either would lock the tablet out of updates
+      (precisely: it refuses a release that has a `rootfs/` without the key. A release with no
+      `rootfs/` at all passes this check, but then counts as dropping every system file, key
+      included. Releases built by `release:linux` always have a `rootfs/`);
     - replaces the system files too. The package is the agent tarball plus
       `installer-linux/rootfs`, so Chrome policies, systemd units and the kiosk scripts update
       the same way. Files that a release no longer has are removed. New Ubuntu packages are not
@@ -217,7 +229,10 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     deleted.
 19. **Versions are `<base>-<commit>`**, e.g. `0.2.0-ba3c5ad` (`agent-linux/src/version.ts` has the
     base), so every build has its own version without a manual bump. `pnpm release:linux`
-    refuses uncommitted changes.
+    refuses uncommitted changes. (Since then `--allow-dirty` lets it build them anyway, as
+    `<base>-<commit>-dirty-<YYYYMMDDHHMMSS>` in UTC, so two such builds still differ.
+    `pnpm update:tablets` always passes `--allow-dirty` and writes
+    `agent-linux/dist/update.pkupdate`.)
 20. **Power saving is a short root script, not TLP or `powertop --auto-tune`.**
     `panelkeeper-power.service` runs `/opt/panelkeeper/lib/power.py` at each boot. Those tools
     also let the touchscreen and other devices sleep, which can break them; this only touches
@@ -250,7 +265,7 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     not after: the controller hangs up if the hello isn't the first message, or takes over 5
     seconds.
 
-22. **Cameras are called "Front camera" and "Rear camera"** where that can be told: from the firmware's `physical_location/panel` on the camera's USB device, else from "rear", "back", "front" or "user" in its name. If a tablet has a rear camera and one other camera, the other is the front one. Otherwise the label is the name up to its colon, with spaces for underscores: UVC names repeat themselves, and V4L2 cuts them at 31 characters (`Integrated_Webcam_8M: Rear Inte`). Labels that are the same get a number.
+22. **Cameras are called "Front camera" and "Rear camera"** where that can be told: from the firmware's `physical_location/panel` on the camera's USB device, else from its name: "rear", "back" or "world" in it means rear, "front" or "user" front. If a tablet has a rear camera and one other camera, the other is the front one. Otherwise the label is the name up to its colon, with spaces for underscores: UVC names repeat themselves, and V4L2 cuts them at 31 characters (`Integrated_Webcam_8M: Rear Inte`). Labels that are the same get a number.
 
 23. **People are looked for on the tablet** (December 2026), with the controller's code (`packages/detect`, see `03-controller.md` Decision 24): two pictures a second, 640 wide, from the shared camera, one thread, about 16 ms a picture on a desktop. The agent reports `camera.detect` when the model loads, and watches the camera that `detection.cameraId` names unless `where` is "controller". It wakes the screen through the core, as a command would, so the state stays right.
     The release carries ONNX Runtime's Linux x64 files in `node_modules/` (47 MB) and the model in `model/`, next to `agent.mjs`; the tarball grew from 46 to 64 MB. The updater and the installer unpack whatever the tarball holds, so neither changed.
