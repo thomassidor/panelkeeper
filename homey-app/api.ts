@@ -19,12 +19,13 @@ export default {
 
   /** The settings page's button: saves the connection if it works. An empty token keeps it. */
   async test({ homey, body }: Request): Promise<{ panels: number }> {
+    const t = (key: string, tags?: object) => homey.__(key, tags);
     const saved: { url: unknown; token: unknown } = {
       url: homey.settings.get('url'),
       token: homey.settings.get('token'),
     };
-    const { url, token } = parseConnection(body?.url, body?.token, saved);
-    const panels = await new ControllerClient({ url, token }).panels();
+    const { url, token } = parseConnection(body?.url, body?.token, saved, t);
+    const panels = await new ControllerClient({ url, token }, t).panels();
     homey.settings.set('url', url);
     homey.settings.set('token', token);
     return { panels: panels.length };

@@ -2,15 +2,35 @@
   {
     "id": "kiosk_url",
     "type": "text",
-    "label": { "en": "Page to show" },
-    "hint": { "en": "The panel shows this page when it starts." },
+    "label": {
+      "en": "Page to show",
+      "nl": "Te tonen pagina",
+      "de": "Angezeigte Seite",
+      "da": "Side, der vises"
+    },
+    "hint": {
+      "en": "The panel shows this page when it starts.",
+      "nl": "Het paneel toont deze pagina als het start.",
+      "de": "Das Panel zeigt diese Seite beim Start.",
+      "da": "Panelet viser denne side, når det starter."
+    },
     "value": ""
   },
   {
     "id": "brightness",
     "type": "number",
-    "label": { "en": "Brightness" },
-    "units": { "en": "%" },
+    "label": {
+      "en": "Brightness",
+      "nl": "Helderheid",
+      "de": "Helligkeit",
+      "da": "Lysstyrke"
+    },
+    "units": {
+      "en": "%",
+      "nl": "%",
+      "de": "%",
+      "da": "%"
+    },
     "min": 0,
     "max": 100,
     "value": 70
@@ -18,65 +38,195 @@
   {
     "id": "off_mode",
     "type": "dropdown",
-    "label": { "en": "When the screen is off" },
+    "label": {
+      "en": "When the screen is off",
+      "nl": "Als het scherm uit is",
+      "de": "Wenn der Bildschirm aus ist",
+      "da": "Når skærmen er slukket"
+    },
     "value": "black",
     "values": [
-      { "id": "black", "label": { "en": "Show black (a touch wakes it)" } },
-      { "id": "off", "label": { "en": "Turn the display off (a touch may not wake it)" } }
+      {
+        "id": "black",
+        "label": {
+          "en": "Show black (a touch wakes it)",
+          "nl": "Zwart tonen (aanraken zet het aan)",
+          "de": "Schwarz zeigen (Berühren weckt ihn)",
+          "da": "Vis sort (et tryk vækker den)"
+        }
+      },
+      {
+        "id": "off",
+        "label": {
+          "en": "Turn the display off (a touch may not wake it)",
+          "nl": "Het scherm uitzetten (aanraken zet het misschien niet aan)",
+          "de": "Das Display ausschalten (Berühren weckt es vielleicht nicht)",
+          "da": "Sluk skærmen (et tryk vækker den måske ikke)"
+        }
+      }
     ]
   },
   {
     "id": "video_encoder",
     "type": "dropdown",
-    "label": { "en": "Video encoding" },
+    "label": {
+      "en": "Video encoding",
+      "nl": "Videocodering",
+      "de": "Videokodierung",
+      "da": "Videokodning"
+    },
     "hint": {
-      "en": "Where the live video of the cameras is made. Automatic uses the panel if it can, and the controller otherwise."
+      "en": "Where the live video of the cameras is made. Automatic uses the panel if it can, and the controller otherwise.",
+      "nl": "Waar de livevideo van de camera's wordt gemaakt. Automatisch gebruikt het paneel als dat kan, en anders de controller.",
+      "de": "Wo das Live-Video der Kameras erzeugt wird. Automatisch nutzt das Panel, wenn es kann, sonst den Controller.",
+      "da": "Hvor kameraernes livevideo laves. Automatisk bruger panelet, hvis det kan, og ellers controlleren."
     },
     "value": "auto",
     "values": [
-      { "id": "auto", "label": { "en": "Automatic" } },
-      { "id": "tablet", "label": { "en": "On the panel" } },
-      { "id": "controller", "label": { "en": "On the controller" } }
+      {
+        "id": "auto",
+        "label": {
+          "en": "Automatic",
+          "nl": "Automatisch",
+          "de": "Automatisch",
+          "da": "Automatisk"
+        }
+      },
+      {
+        "id": "tablet",
+        "label": {
+          "en": "On the panel",
+          "nl": "Op het paneel",
+          "de": "Auf dem Panel",
+          "da": "På panelet"
+        }
+      },
+      {
+        "id": "controller",
+        "label": {
+          "en": "On the controller",
+          "nl": "Op de controller",
+          "de": "Auf dem Controller",
+          "da": "På controlleren"
+        }
+      }
     ]
   },
   {
     "type": "group",
-    "label": { "en": "Person detection" },
+    "label": {
+      "en": "Person detection",
+      "nl": "Persoonsdetectie",
+      "de": "Personenerkennung",
+      "da": "Personregistrering"
+    },
     "children": [
       {
         "id": "detection_camera",
         "type": "dropdown",
-        "label": { "en": "Watch for people with" },
+        "label": {
+          "en": "Watch for people with",
+          "nl": "Let op personen met",
+          "de": "Nach Personen Ausschau halten mit",
+          "da": "Hold øje med personer med"
+        },
         "hint": {
-          "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone."
+          "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone.",
+          "nl": "De camera blijft aan zolang hij oplet. Als er iemand wordt gezien, gaat het bewegingsalarm aan en starten 'Er is iemand gezien'-Flows; het gaat 10 seconden nadat ze weg zijn weer uit.",
+          "de": "Die Kamera bleibt an, solange sie Ausschau hält. Wird jemand gesehen, geht der Bewegungsalarm an und 'Eine Person wurde gesehen'-Flows starten; er geht 10 Sekunden, nachdem sie weg sind, wieder aus.",
+          "da": "Kameraet er tændt, mens det holder øje. Ses nogen, tænder bevægelsesalarmen, og 'En person blev set'-Flows starter; den slukker 10 sekunder efter, de er gået."
         },
         "value": "off",
         "values": [
-          { "id": "off", "label": { "en": "Off" } },
-          { "id": "front", "label": { "en": "Front camera" } },
-          { "id": "rear", "label": { "en": "Rear camera" } }
+          {
+            "id": "off",
+            "label": {
+              "en": "Off",
+              "nl": "Uit",
+              "de": "Aus",
+              "da": "Fra"
+            }
+          },
+          {
+            "id": "front",
+            "label": {
+              "en": "Front camera",
+              "nl": "Camera voor",
+              "de": "Frontkamera",
+              "da": "Frontkamera"
+            }
+          },
+          {
+            "id": "rear",
+            "label": {
+              "en": "Rear camera",
+              "nl": "Camera achter",
+              "de": "Rückkamera",
+              "da": "Bagkamera"
+            }
+          }
         ]
       },
       {
         "id": "detection_where",
         "type": "dropdown",
-        "label": { "en": "Detect on" },
+        "label": {
+          "en": "Detect on",
+          "nl": "Detecteren op",
+          "de": "Erkennen auf",
+          "da": "Registrér på"
+        },
         "hint": {
-          "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise."
+          "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise.",
+          "nl": "Waar de beelden van de camera worden bekeken. Automatisch gebruikt het paneel als dat kan, en anders de controller.",
+          "de": "Wo die Bilder der Kamera ausgewertet werden. Automatisch nutzt das Panel, wenn es kann, sonst den Controller.",
+          "da": "Hvor kameraets billeder bliver gennemset. Automatisk bruger panelet, hvis det kan, og ellers controlleren."
         },
         "value": "auto",
         "values": [
-          { "id": "auto", "label": { "en": "Automatic" } },
-          { "id": "tablet", "label": { "en": "The panel" } },
-          { "id": "controller", "label": { "en": "The controller" } }
+          {
+            "id": "auto",
+            "label": {
+              "en": "Automatic",
+              "nl": "Automatisch",
+              "de": "Automatisch",
+              "da": "Automatisk"
+            }
+          },
+          {
+            "id": "tablet",
+            "label": {
+              "en": "The panel",
+              "nl": "Het paneel",
+              "de": "Das Panel",
+              "da": "Panelet"
+            }
+          },
+          {
+            "id": "controller",
+            "label": {
+              "en": "The controller",
+              "nl": "De controller",
+              "de": "Der Controller",
+              "da": "Controlleren"
+            }
+          }
         ]
       },
       {
         "id": "detection_wake",
         "type": "checkbox",
-        "label": { "en": "Turn the screen on for them" },
+        "label": {
+          "en": "Turn the screen on for them",
+          "nl": "Zet het scherm voor ze aan",
+          "de": "Den Bildschirm für sie einschalten",
+          "da": "Tænd skærmen for dem"
+        },
         "hint": {
-          "en": "If the screen is off when someone comes, it turns on, and off again once they're gone."
+          "en": "If the screen is off when someone comes, it turns on, and off again once they're gone.",
+          "nl": "Als het scherm uit is wanneer er iemand komt, gaat het aan, en weer uit als ze weg zijn.",
+          "de": "Ist der Bildschirm aus, wenn jemand kommt, geht er an, und wieder aus, wenn sie weg sind.",
+          "da": "Hvis skærmen er slukket, når nogen kommer, tænder den, og den slukker igen, når de er gået."
         },
         "value": false
       }
@@ -84,33 +234,73 @@
   },
   {
     "type": "group",
-    "label": { "en": "Night" },
+    "label": {
+      "en": "Night",
+      "nl": "Nacht",
+      "de": "Nacht",
+      "da": "Nat"
+    },
     "children": [
       {
         "id": "night_enabled",
         "type": "checkbox",
-        "label": { "en": "Dim at night" },
+        "label": {
+          "en": "Dim at night",
+          "nl": "'s Nachts dimmen",
+          "de": "Nachts dimmen",
+          "da": "Dæmp om natten"
+        },
         "value": false
       },
       {
         "id": "night_from",
         "type": "text",
-        "label": { "en": "From" },
-        "hint": { "en": "For example 23:00" },
+        "label": {
+          "en": "From",
+          "nl": "Van",
+          "de": "Von",
+          "da": "Fra"
+        },
+        "hint": {
+          "en": "For example 23:00",
+          "nl": "Bijvoorbeeld 23:00",
+          "de": "Zum Beispiel 23:00",
+          "da": "For eksempel 23:00"
+        },
         "value": "23:00"
       },
       {
         "id": "night_to",
         "type": "text",
-        "label": { "en": "To" },
-        "hint": { "en": "For example 06:30" },
+        "label": {
+          "en": "To",
+          "nl": "Tot",
+          "de": "Bis",
+          "da": "Til"
+        },
+        "hint": {
+          "en": "For example 06:30",
+          "nl": "Bijvoorbeeld 06:30",
+          "de": "Zum Beispiel 06:30",
+          "da": "For eksempel 06:30"
+        },
         "value": "06:30"
       },
       {
         "id": "night_brightness",
         "type": "number",
-        "label": { "en": "Brightness at night" },
-        "units": { "en": "%" },
+        "label": {
+          "en": "Brightness at night",
+          "nl": "Helderheid 's nachts",
+          "de": "Helligkeit nachts",
+          "da": "Lysstyrke om natten"
+        },
+        "units": {
+          "en": "%",
+          "nl": "%",
+          "de": "%",
+          "da": "%"
+        },
         "min": 0,
         "max": 100,
         "value": 5

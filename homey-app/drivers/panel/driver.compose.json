@@ -1,5 +1,10 @@
 {
-  "name": { "en": "Panel" },
+  "name": {
+    "en": "Panel",
+    "nl": "Paneel",
+    "de": "Panel",
+    "da": "Panel"
+  },
   "class": "other",
   "images": {
     "small": "{{driverAssetsPath}}/images/small.png",
@@ -10,13 +15,53 @@
   "connectivity": ["lan"],
   "capabilities": ["onoff", "dim", "panel_url"],
   "capabilitiesOptions": {
-    "onoff": { "title": { "en": "Screen" } },
-    "dim": { "title": { "en": "Brightness" } },
-    "measure_temperature": { "title": { "en": "Battery temperature" } }
+    "onoff": {
+      "title": {
+        "en": "Screen",
+        "nl": "Scherm",
+        "de": "Bildschirm",
+        "da": "Skærm"
+      }
+    },
+    "dim": {
+      "title": {
+        "en": "Brightness",
+        "nl": "Helderheid",
+        "de": "Helligkeit",
+        "da": "Lysstyrke"
+      }
+    },
+    "measure_temperature": {
+      "title": {
+        "en": "Battery temperature",
+        "nl": "Batterijtemperatuur",
+        "de": "Akkutemperatur",
+        "da": "Batteritemperatur"
+      }
+    },
+    "alarm_generic": {
+      "title": {
+        "en": "Needs attention",
+        "nl": "Vraagt aandacht",
+        "de": "Braucht Aufmerksamkeit",
+        "da": "Kræver opmærksomhed"
+      }
+    }
   },
-  "energy": { "batteries": ["INTERNAL"] },
+  "energy": {
+    "batteries": ["INTERNAL"]
+  },
   "pair": [
-    { "id": "list_devices", "template": "list_devices", "navigation": { "next": "add_devices" } },
-    { "id": "add_devices", "template": "add_devices" }
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
   ]
 }

@@ -58,11 +58,15 @@ describe('capabilities', () => {
       'onoff',
       'dim',
       'panel_url',
+      'alarm_generic',
       'measure_battery',
       'alarm_battery',
       'panel_charging',
     ]);
-    expect(capabilitiesFor(info({ capabilities: ['kiosk'], state: null }))).toEqual(['panel_url']);
+    expect(capabilitiesFor(info({ capabilities: ['kiosk'], state: null }))).toEqual([
+      'panel_url',
+      'alarm_generic',
+    ]);
     const warm = info();
     warm.state!.battery!.temperatureC = 31;
     expect(capabilitiesFor(warm)).toContain('measure_temperature');
@@ -160,7 +164,7 @@ describe('device settings', () => {
       detection: { cameraId: null },
     });
     expect(() => configPatch(chosen, ['detection_camera'], config(), [venue[0]!])).toThrow(
-      /no rear camera/,
+      'error.noRearCamera',
     );
   });
 
@@ -190,6 +194,6 @@ describe('device settings', () => {
 
   it.each(['7:00', '24:00', 'late', ''])('refuse "%s" as a time', (time) => {
     const bad = { ...settings, night_from: time };
-    expect(() => configPatch(bad, ['night_from'], config([night]))).toThrow(/23:00/);
+    expect(() => configPatch(bad, ['night_from'], config([night]))).toThrow('error.time');
   });
 });

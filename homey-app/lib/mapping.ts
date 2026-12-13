@@ -1,4 +1,5 @@
 import type { PanelConfig, PanelInfo, PanelState } from './controller.ts';
+import { Translatable } from './i18n.ts';
 
 type Camera = PanelInfo['cameras'][number];
 
@@ -9,7 +10,7 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
   return [
     ...(can('display.power') ? ['onoff'] : []),
     ...(can('display.brightness') ? ['dim'] : []),
-    ...(can('kiosk') ? ['panel_url'] : []),
+    ...(can('kiosk') ? ['panel_url', 'alarm_generic'] : []),
     ...(battery?.level != null ? ['measure_battery', 'alarm_battery', 'panel_charging'] : []),
     ...(battery?.temperatureC != null ? ['measure_temperature'] : []),
     // A motion sensor once it can see people: on the panel, or on the controller for it.
@@ -27,6 +28,8 @@ export function capabilityValues(
     onoff: screen?.on ?? null,
     dim: screen?.brightness == null ? null : screen.brightness / 100,
     panel_url: kiosk?.url ?? null,
+    // Needs attention: the page failed (an update that failed is added by the device).
+    alarm_generic: kiosk?.loaded == null ? null : kiosk.loaded === false && !!kiosk.lastError,
     measure_battery: level,
     alarm_battery: level === null ? null : level < 15 && battery?.charging !== true,
     panel_charging: battery?.charging ?? null,
@@ -50,7 +53,8 @@ function sideOf(cameras: Camera[], camera: Camera): 'front' | 'rear' {
 function cameraFor(cameras: Camera[], side: unknown): string | null {
   if (side !== 'front' && side !== 'rear') return null;
   const camera = cameras.find((c) => sideOf(cameras, c) === side);
-  if (!camera) throw new Error(`This panel has no ${side} camera.`);
+  if (!camera)
+    throw new Translatable(side === 'front' ? 'error.noFrontCamera' : 'error.noRearCamera');
   return camera.id;
 }
 
@@ -120,5 +124,5 @@ export function configPatch(
 
 function time(value: unknown): string {
   if (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
-  throw new Error('Write the times like 23:00 or 06:30.');
+  throw new Translatable('error.time');
 }

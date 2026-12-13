@@ -1,11 +1,26 @@
 {
   "type": "boolean",
-  "title": { "en": "Charging" },
+  "title": {
+    "en": "Charging",
+    "nl": "Laden",
+    "de": "Lädt",
+    "da": "Oplader"
+  },
   "getable": true,
   "setable": false,
   "uiComponent": "sensor",
   "icon": "/assets/charging.svg",
   "insights": true,
-  "insightsTitleTrue": { "en": "Started charging" },
-  "insightsTitleFalse": { "en": "Stopped charging" }
+  "insightsTitleTrue": {
+    "en": "Started charging",
+    "nl": "Begon met laden",
+    "de": "Laden begonnen",
+    "da": "Begyndte at oplade"
+  },
+  "insightsTitleFalse": {
+    "en": "Stopped charging",
+    "nl": "Stopte met laden",
+    "de": "Laden beendet",
+    "da": "Stoppede med at oplade"
+  }
 }

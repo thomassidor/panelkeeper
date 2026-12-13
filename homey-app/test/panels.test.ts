@@ -46,7 +46,10 @@ async function controller(
 }
 
 const start = (timing: Partial<Panels['timing']> = {}) => {
-  panels = new Panels(() => {});
+  panels = new Panels(
+    () => {},
+    (key) => key,
+  );
   Object.assign(panels.timing, { retryMs: 10, ...timing });
   panels.configure({ url: fake.url, token: 'x' });
 };

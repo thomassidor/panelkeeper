@@ -1,19 +1,78 @@
 {
-  "name": { "en": "Panels" },
-  "devices": { "type": "app", "singular": false },
+  "name": {
+    "en": "Panels",
+    "nl": "Panelen",
+    "de": "Panels",
+    "da": "Paneler"
+  },
+  "devices": {
+    "type": "app",
+    "singular": false
+  },
   "settings": [
     {
-      "id": "show_screen",
-      "type": "checkbox",
-      "title": { "en": "Show each panel's screen" },
-      "hint": {
-        "en": "A picture of what the panel shows, taken every minute while the dashboard is open. Tap it for a new one."
+      "id": "picture",
+      "type": "dropdown",
+      "title": {
+        "en": "Picture",
+        "nl": "Afbeelding",
+        "de": "Bild",
+        "da": "Billede"
       },
-      "value": false
+      "hint": {
+        "en": "A picture of each panel, taken every minute while the dashboard is open. Tap it for a new one.",
+        "nl": "Een afbeelding van elk paneel, elke minuut gemaakt zolang het dashboard open is. Tik erop voor een nieuwe.",
+        "de": "Ein Bild jedes Panels, jede Minute aufgenommen, solange das Dashboard offen ist. Tippe darauf für ein neues.",
+        "da": "Et billede af hvert panel, taget hvert minut, mens dashboardet er åbent. Tryk på det for et nyt."
+      },
+      "value": "none",
+      "values": [
+        {
+          "id": "none",
+          "title": {
+            "en": "None",
+            "nl": "Geen",
+            "de": "Keins",
+            "da": "Intet"
+          }
+        },
+        {
+          "id": "screen",
+          "title": {
+            "en": "The screen",
+            "nl": "Het scherm",
+            "de": "Der Bildschirm",
+            "da": "Skærmen"
+          }
+        },
+        {
+          "id": "camera",
+          "title": {
+            "en": "The camera",
+            "nl": "De camera",
+            "de": "Die Kamera",
+            "da": "Kameraet"
+          }
+        }
+      ]
     }
   ],
   "api": {
-    "status": { "method": "GET", "path": "/" },
-    "screen": { "method": "GET", "path": "/screen/:id" }
+    "status": {
+      "method": "GET",
+      "path": "/"
+    },
+    "screen": {
+      "method": "GET",
+      "path": "/screen/:id"
+    },
+    "camera": {
+      "method": "GET",
+      "path": "/camera/:id"
+    },
+    "control": {
+      "method": "PUT",
+      "path": "/:id"
+    }
   }
 }

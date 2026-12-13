@@ -1,6 +1,6 @@
 import Homey, { type Image } from 'homey';
 import type PanelkeeperApp from '../../app.ts';
-import type { ControllerClient } from '../../lib/controller.ts';
+import type { ControllerClient, PanelInfo } from '../../lib/controller.ts';
 import {
   capabilitiesFor,
   capabilityValues,
@@ -8,6 +8,7 @@ import {
   settingsFromConfig,
   type Settings,
 } from '../../lib/mapping.ts';
+import { translated } from '../../lib/i18n.ts';
 import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
@@ -19,11 +20,16 @@ export interface PanelSummary {
   name: string;
   /** Why it can't be used now (the message Homey shows), or null. */
   problem: string | null;
+  /** When it was last heard from, if the problem is only that it is offline. */
+  offlineSince: string | null;
   screenOn: boolean | null;
   brightness: number | null;
   battery: number | null;
   charging: boolean | null;
   canShowScreen: boolean;
+  canShowCamera: boolean;
+  canTurnOff: boolean;
+  canDim: boolean;
 }
 
 export default class PanelDevice extends Homey.Device {
@@ -33,10 +39,14 @@ export default class PanelDevice extends Homey.Device {
   private readonly listening = new Set<string>();
   private readonly cameras = new Map<string, Image>();
   private readonly videos = new Set<string>();
-  /** The pictures that Flow actions hand out. */
-  private readonly taken = new Map<Source, { image: Image; jpeg: Buffer }>();
+  /** The pictures that Flow actions hand out: one image per source, made once. */
+  private readonly taken = new Map<Source, Promise<{ image: Image; jpeg: Buffer }>>();
   private battery: number | null = null;
   private wakeTimer: NodeJS.Timeout | null = null;
+  /** Until the panel goes back to its own page, after "Show a page for a while". */
+  private showTimer: NodeJS.Timeout | null = null;
+  /** A minute; shorter in tests. */
+  minuteMs = 60_000;
   private saving = false;
   private stopListening: () => void = () => undefined;
 
@@ -78,10 +88,22 @@ export default class PanelDevice extends Homey.Device {
   override onUninit(): void {
     this.stopListening();
     this.stopWaking();
+    this.stopShowing();
   }
 
   override onDeleted(): void {
     this.onUninit();
+  }
+
+  /** The same name in Panelkeeper, so the admin page and Homey agree. */
+  override async onRenamed(name: string): Promise<void> {
+    const trimmed = name.trim().slice(0, 64);
+    if (!trimmed) return;
+    try {
+      await this.client.rename(this.panelId, trimmed);
+    } catch (err) {
+      this.error(err); // Homey renames it anyway; the controller keeps its name
+    }
   }
 
   override async onSettings({
@@ -95,11 +117,9 @@ export default class PanelDevice extends Homey.Device {
     this.saving = true;
     try {
       const panel = this.panels.get(this.panelId);
-      const patch = configPatch(
-        newSettings,
-        changedKeys,
-        await this.client.config(this.panelId),
-        panel?.cameras,
+      const config = await this.client.config(this.panelId);
+      const patch = this.translating(() =>
+        configPatch(newSettings, changedKeys, config, panel?.cameras),
       );
       if (Object.keys(patch).length) await this.client.patchConfig(this.panelId, patch);
     } finally {
@@ -118,8 +138,32 @@ export default class PanelDevice extends Homey.Device {
     return url.toLowerCase().includes(text.trim().toLowerCase());
   }
 
+  isCharging(): boolean {
+    return this.panels.get(this.panelId)?.state?.battery?.charging === true;
+  }
+
   async command(name: string, params: object = {}): Promise<void> {
     await this.client.command(this.panelId, name, params);
+  }
+
+  /** Shows a page; one shown "for a while" no longer goes back. */
+  async showUrl(url: string, persist: boolean): Promise<void> {
+    this.stopShowing();
+    await this.command('kiosk.loadUrl', { url, persist });
+  }
+
+  /** Shows a page, and the panel's own page again after a while. */
+  async showFor(url: string, minutes: number): Promise<void> {
+    await this.showUrl(url, false);
+    this.showTimer = setTimeout(() => {
+      this.showTimer = null;
+      this.showOwnPage().catch((err: unknown) => this.error(err));
+    }, minutes * this.minuteMs);
+  }
+
+  async clearCache(): Promise<void> {
+    await this.command('kiosk.clearCache');
+    await this.command('kiosk.reload', { hard: true });
   }
 
   /** Turns the screen on, and off again after a while if it was off. */
@@ -148,19 +192,23 @@ export default class PanelDevice extends Homey.Device {
     const settings = { ...settingsFromConfig(config, cameras), detection_camera: side };
     await this.client.patchConfig(
       this.panelId,
-      configPatch(settings, ['detection_camera'], config, cameras),
+      this.translating(() => configPatch(settings, ['detection_camera'], config, cameras)),
     );
   }
 
   async takePicture(source: Source): Promise<Image> {
     const jpeg = await this.client.picture(this.panelId, source);
-    let taken = this.taken.get(source);
-    if (!taken) {
-      const created = { image: await this.homey.images.createImage(), jpeg };
-      created.image.setStream((stream) => sendJpeg(stream, created.jpeg));
-      this.taken.set(source, created);
-      taken = created;
+    let made = this.taken.get(source);
+    if (!made) {
+      made = this.homey.images.createImage().then((image) => {
+        const taken = { image, jpeg };
+        image.setStream((stream) => sendJpeg(stream, taken.jpeg));
+        return taken;
+      });
+      made.catch(() => this.taken.delete(source));
+      this.taken.set(source, made);
     }
+    const taken = await made;
     taken.jpeg = jpeg;
     await taken.image.update();
     return taken.image;
@@ -171,32 +219,59 @@ export default class PanelDevice extends Homey.Device {
   summary(): PanelSummary {
     const info = this.panels.get(this.panelId);
     const { screen, battery } = info?.state ?? {};
+    const can = (c: string) => info?.capabilities.includes(c) ?? false;
     return {
       id: this.getId(),
       name: this.getName(),
       problem: this.panels.problem(this.panelId),
+      offlineSince: this.panels.offlineSince(this.panelId),
       screenOn: screen?.on ?? null,
       brightness: screen?.brightness ?? null,
       battery: battery?.level ?? null,
       charging: battery?.charging ?? null,
-      canShowScreen: info?.capabilities.includes('screen.capture') ?? false,
+      canShowScreen: can('screen.capture'),
+      canShowCamera: (info?.cameras.length ?? 0) > 0,
+      canTurnOff: can('display.power'),
+      canDim: can('display.brightness'),
     };
   }
 
-  /** The screen now, small enough for a widget, as a data: URL. */
-  async screenPicture(): Promise<string> {
+  /** The screen or the first camera now, small enough for a widget, as a data: URL. */
+  async widgetPicture(source: Source): Promise<string> {
     const problem = this.panels.problem(this.panelId);
     if (problem) throw new Error(problem);
-    const jpeg = await this.client.picture(this.panelId, 'screen', undefined, 640);
+    const camera = this.panels.get(this.panelId)?.cameras[0]?.id;
+    if (source === 'camera' && !camera) throw new Error(this.homey.__('error.noCamera'));
+    const jpeg = await this.client.picture(this.panelId, source, camera, 640);
     return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  }
+
+  /** The screen on or off, as the Screen switch in Homey does. */
+  async setScreen(on: boolean): Promise<void> {
+    this.stopWaking();
+    await this.command('display.setPower', { on });
+  }
+
+  /** The brightness for now, as dimming in Homey does. */
+  async setBrightness(percent: number): Promise<void> {
+    await this.command('display.setBrightness', { value: Math.round(percent) });
   }
 
   // ---------------------------------------------------------------- keeping up with the panel
 
   private get client(): ControllerClient {
     const { client } = this.panels;
-    if (!client) throw new Error('First set up Panelkeeper in the app’s settings.');
+    if (!client) throw new Error(this.homey.__('error.setupFirst'));
     return client;
+  }
+
+  /** Runs it, with a Translatable error in the user's language. */
+  private translating<T>(run: () => T): T {
+    try {
+      return run();
+    } catch (err) {
+      throw translated(err, (key, tags) => this.homey.__(key, tags));
+    }
   }
 
   /** One thing at a time, in order. */
@@ -213,24 +288,24 @@ export default class PanelDevice extends Homey.Device {
     if (!panel) return;
     // Added when the panel turns out to have them, never removed: that would break Flows.
     for (const c of capabilitiesFor(panel)) if (!this.hasCapability(c)) await this.addCapability(c);
-    this.listen('onoff', async (on: boolean) => {
-      this.stopWaking();
-      await this.command('display.setPower', { on });
-    });
-    this.listen('dim', (dim: number) =>
-      this.command('display.setBrightness', { value: Math.round(dim * 100) }),
-    );
+    this.listen('onoff', (on: boolean) => this.setScreen(on));
+    this.listen('dim', (dim: number) => this.setBrightness(dim * 100));
     if (panel.capabilities.includes('screen.capture'))
-      await this.showCamera('screen', 'Screen', 'screen');
+      await this.showCamera('screen', this.homey.__('camera.screen'), 'screen');
     for (const { id, label } of panel.cameras) {
-      const title = panel.cameras.length === 1 ? 'Camera' : label;
-      // Homey lists every picture and video, so a camera with both would be there twice.
-      if (panel.video) await this.showVideo(`camera-${id}`, title, id);
-      else await this.showCamera(`camera-${id}`, title, 'camera', id);
+      const title = panel.cameras.length === 1 ? this.homey.__('camera.camera') : label;
+      // Homey lists every picture and video, so a camera with both would be there twice; and
+      // a picture can't be taken away, so one that is there stays until the app restarts.
+      if (panel.video && !this.cameras.has(`camera-${id}`))
+        await this.showVideo(`camera-${id}`, title, id);
+      else if (!this.videos.has(`camera-${id}`))
+        await this.showCamera(`camera-${id}`, title, 'camera', id);
     }
 
     if (problem) return;
-    for (const [c, value] of Object.entries(capabilityValues(panel.state))) {
+    const values = capabilityValues(panel.state);
+    if (await this.updateFailed(panel)) values.alarm_generic = true;
+    for (const [c, value] of Object.entries(values)) {
       if (value !== null && this.hasCapability(c) && this.getCapabilityValue(c) !== value)
         await this.setCapabilityValue(c, value);
     }
@@ -286,11 +361,25 @@ export default class PanelDevice extends Homey.Device {
     else if (name === 'kiosk.error')
       this.trigger('page_failed', { error: text(data.message), url: text(data.url) });
     else if (name === 'person') this.onPerson(data);
-    else if (name === 'kiosk.loaded')
+    else if (name === 'kiosk.loaded') {
+      this.trigger('page_loaded', { url: text(data.url), title: text(data.title) });
       this.cameras
         .get('screen')
         ?.update()
         .catch((err: unknown) => this.error(err));
+    } else if (name === 'agent.updateFailed') {
+      const version = this.panels.get(this.panelId)?.agentVersion ?? null;
+      this.trigger('update_failed', { version: text(data.version), error: text(data.error) });
+      this.queue(async () => {
+        await this.setStoreValue('updateFailed', { version });
+        await this.update();
+      });
+    } else if (name === 'agent.updating') {
+      this.queue(async () => {
+        await this.unsetStoreValue('updateFailed');
+        await this.update();
+      });
+    }
   }
 
   /** Someone came or left: the motion sensor follows, and a sighting starts Flows. */
@@ -298,11 +387,11 @@ export default class PanelDevice extends Homey.Device {
     const present = data.present === true;
     if (this.hasCapability('alarm_motion'))
       this.setCapabilityValue('alarm_motion', present).catch((err: unknown) => this.error(err));
-    if (!present) return;
     const cameras = this.panels.get(this.panelId)?.cameras ?? [];
-    const camera = cameras.find((c) => c.id === data.cameraId);
+    const camera = cameras.find((c) => c.id === data.cameraId)?.label ?? text(data.cameraId);
+    if (!present) return this.trigger('person_left', { camera });
     const score = typeof data.score === 'number' ? Math.round(data.score * 100) : 0;
-    this.trigger('person_seen', { camera: camera?.label ?? text(data.cameraId), score });
+    this.trigger('person_seen', { camera, score });
   }
 
   /**
@@ -320,6 +409,28 @@ export default class PanelDevice extends Homey.Device {
       .getDeviceTriggerCard(id)
       .trigger(this, { ...tokens }, { ...state })
       .catch((err: unknown) => this.error(err));
+  }
+
+  private async showOwnPage(): Promise<void> {
+    const { url } = (await this.client.config(this.panelId)).kiosk;
+    if (url) await this.command('kiosk.loadUrl', { url });
+  }
+
+  private stopShowing(): void {
+    if (this.showTimer) clearTimeout(this.showTimer);
+    this.showTimer = null;
+  }
+
+  /**
+   * Whether an update failed since the last one that worked or was tried: kept in the device's
+   * store with the version the panel had then, so it lasts through restarts of the app.
+   */
+  private async updateFailed(panel: PanelInfo): Promise<boolean> {
+    const failed = this.getStoreValue('updateFailed') as { version: string | null } | null;
+    if (!failed) return false;
+    if (panel.agentVersion == null || panel.agentVersion === failed.version) return true;
+    await this.unsetStoreValue('updateFailed'); // it has another version now: one worked
+    return false;
   }
 
   private stopWaking(): void {

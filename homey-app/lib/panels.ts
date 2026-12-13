@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { ControllerClient, type Connection, type PanelInfo } from './controller.ts';
+import type { Translate } from './i18n.ts';
 import { SseParser, type SseEvent } from './sse.ts';
 
 interface PanelEvents {
@@ -49,16 +50,18 @@ export class Panels extends EventEmitter<PanelEvents> {
 
   private readonly panels = new Map<string, Panel>();
   private readonly log: (message: string) => void;
+  private readonly t: Translate;
   private stream: AbortController | null = null;
   private down: NodeJS.Timeout | null = null;
   private lastEventId: string | null = null;
   /** How far the controller's clock is ahead of Homey's, from its last answer's Date header. */
   private clockOffsetMs = 0;
 
-  constructor(log: (message: string) => void) {
+  constructor(log: (message: string) => void, t: Translate) {
     super();
     this.setMaxListeners(0); // one per paired panel
     this.log = log;
+    this.t = t;
   }
 
   get(id: string): PanelInfo | undefined {
@@ -71,12 +74,19 @@ export class Panels extends EventEmitter<PanelEvents> {
 
   /** Why a panel can't be used now, or null if it can. */
   problem(id: string): string | null {
-    if (!this.client) return 'Set up Panelkeeper in the app’s settings';
-    if (this.connected === null) return 'Connecting…';
-    if (!this.connected) return 'Can’t reach the Panelkeeper controller';
+    if (!this.client) return this.t('problem.setup');
+    if (this.connected === null) return this.t('problem.connecting');
+    if (!this.connected) return this.t('problem.unreachable');
     const panel = this.panels.get(id);
-    if (!panel) return 'This panel was removed from Panelkeeper';
-    return panel.online ? null : 'The panel is offline';
+    if (!panel) return this.t('problem.removed');
+    return panel.online ? null : this.t('problem.offline');
+  }
+
+  /** When the controller last heard from a panel, if the trouble is only that it is offline. */
+  offlineSince(id: string): string | null {
+    const panel = this.panels.get(id);
+    if (!this.connected || !panel || panel.online) return null;
+    return panel.info.lastSeenAt ?? null;
   }
 
   /** Connects to this controller from now on; null disconnects. */
@@ -87,7 +97,7 @@ export class Panels extends EventEmitter<PanelEvents> {
     this.down = null;
     this.connected = null;
     this.lastEventId = null;
-    this.client = connection && new ControllerClient(connection);
+    this.client = connection && new ControllerClient(connection, this.t);
     if (this.client) {
       this.stream = new AbortController();
       void this.follow(this.client, this.stream.signal);
@@ -118,7 +128,7 @@ export class Panels extends EventEmitter<PanelEvents> {
         const offset = Date.parse(res.headers.get('date') ?? '') - Date.now();
         this.clockOffsetMs = Math.abs(offset) >= 2000 ? offset : 0;
         // Events that arrive meanwhile wait in the socket.
-        await this.refresh(client);
+        await this.refresh(client, null);
         if (stopped.aborted) return;
         this.isUp();
         opened = Date.now();
@@ -167,8 +177,11 @@ export class Panels extends EventEmitter<PanelEvents> {
     else if (this.connected && !this.down) this.down = setTimeout(give, this.timing.downMs);
   }
 
-  /** Fetches all panels. */
-  private async refresh(client: ControllerClient): Promise<void> {
+  /**
+   * Fetches all panels. Their configs may have changed too: all of them after a (re)connect
+   * (`about` null), else only that panel's, and new ones'.
+   */
+  private async refresh(client: ControllerClient, about: string | null): Promise<void> {
     const infos = await client.panels();
     if (client !== this.client) return;
     for (const [id, p] of this.panels) {
@@ -184,7 +197,7 @@ export class Panels extends EventEmitter<PanelEvents> {
       } else {
         this.panels.set(info.id, { info, online: info.online, absence: null });
       }
-      this.emit('config', info.id);
+      if (!known || about === null || about === info.id) this.emit('config', info.id);
     }
     this.emit('change', null);
   }
@@ -209,11 +222,11 @@ export class Panels extends EventEmitter<PanelEvents> {
         // The agent (re)connected, also after a restart too short to count as offline.
         if (panel) this.emit('restarted', id);
         // It may be new, or report other capabilities than before.
-        await this.refresh(client);
+        await this.refresh(client, id);
         return;
       case 'device.offline':
         if (!panel) return;
-        await this.refresh(client); // also tells a removed panel from one that is only offline
+        await this.refresh(client, id); // also tells a removed panel from one that is only offline
         return;
       case 'device.state':
         if (!panel) return;

@@ -29,6 +29,13 @@ All notable changes are listed here. The format follows
 - Homey: the app is ready for the App Store, with new store and driver images in the brand's
   colours (tablets showing a dashboard), a store text within Athom's rules, search tags, and a
   status dot beside the settings page's result.
+- Homey: the app is in Dutch, German and Danish as well as English.
+- Homey: new Flow cards: *the page loaded*, *no one is seen any more*, *an update failed*, *the
+  panel is charging*, *show a page for some minutes*, *clear the cache and reload*, and on Android
+  *let people leave the kiosk for some minutes*. A **Needs attention** alarm is on while the page
+  fails or after an update failed. A panel renamed in Homey is renamed on the controller.
+- Homey: the Panels widget opens a panel's screen switch and brightness with a tap, says since when
+  an offline panel is offline, and can show the camera instead of the screen.
 - Homey: a **Panels** widget for dashboards shows the panels you pick, each with its status, screen
   and battery, and, if you turn it on, a picture of its screen that refreshes every minute or when
   you tap it.
