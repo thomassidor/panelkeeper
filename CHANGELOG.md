@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows
   that say what to do, the live screen or a camera in one frame, recent events, the screen's
   brightness schedule, and a health verdict per part. Reboot and the other rare actions are under
   **More**. `GET /devices/:id` adds `recentEvents` and `lastPersonAt`.
+- Remote touch on the live screen is off until you turn on **Touch**, so a stray click doesn't press
+  anything on the panel.
 - `update:tablets` updates Android tablets too: it builds and installs for every platform with a
   tablet online (`--linux` or `--android` keeps to one), and `release:android` takes `--out`.
 

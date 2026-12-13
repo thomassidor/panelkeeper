@@ -835,7 +835,7 @@ fieldset.wifi {
   border-radius: 16px;
   padding: 10px;
 }
-.screen-box .close-large {
+.screen-box .large-bar {
   display: none;
 }
 .screen-box.large {
@@ -856,8 +856,9 @@ fieldset.wifi {
   aspect-ratio: auto !important;
   border-radius: 0;
 }
-.screen-box.large .close-large {
-  display: block;
+.screen-box.large .large-bar {
+  display: flex;
+  gap: 0.5rem;
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
@@ -1440,4 +1441,20 @@ details.more-details {
 }
 details.more-details dl {
   margin-top: 0.5rem;
+}
+
+/* Touch: off until asked for; on, it glows like the lit pane. */
+button.touch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+button.touch-toggle[aria-pressed='true'] {
+  background: var(--glow);
+  border-color: var(--glow);
+  color: var(--night);
 }

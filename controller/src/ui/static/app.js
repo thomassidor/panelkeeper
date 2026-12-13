@@ -537,6 +537,8 @@ function icon(paths) {
 const ICON_EDIT = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>';
 const ICON_DOWN = '<path d="m6 9 6 6 6-6"/>';
 const ICON_EXPAND = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+const ICON_TOUCH =
+  '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10"/><path d="M12 9.5a1.5 1.5 0 0 1 3 0V11"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 15a1.5 1.5 0 0 1 2.4-1.8L9 16"/>';
 
 /** When something happened, as a list of recent things says it: the time today, else the day. */
 function fmtWhen(iso) {
@@ -866,15 +868,38 @@ async function devicePage(id) {
   const frameNote = h('span', { class: 'frame-note' }, 'Offline: no live picture');
   // Large view: the picture over the whole window, and the whole display where the browser allows.
   let large = false;
-  const closeLarge = h('button', { class: 'close-large', onclick: () => setLarge(false) }, 'Close');
+  const closeLarge = h('button', { onclick: () => setLarge(false) }, 'Close');
+  // Remote touch is off until asked for, every time the page opens, so a stray click on the
+  // picture doesn't press something on the panel (Decision 33).
+  let touchOn = false;
+  const touchButton = () =>
+    h(
+      'button',
+      {
+        class: 'touch-toggle',
+        type: 'button',
+        title: 'Clicks, drags and typing on the picture go to the panel while this is on',
+        onclick: () => setTouch(!touchOn),
+      },
+      icon(ICON_TOUCH),
+      h('span', {}),
+    );
+  const touchBtns = has('input') ? [touchButton(), touchButton()] : [];
+  const largeBar = h('div', { class: 'large-bar' }, touchBtns[1], closeLarge);
   const screenBox = h(
     'div',
     { class: 'screen-box' },
     screen,
     ...cameras.map((c) => c.img),
     frameNote,
-    closeLarge,
+    largeBar,
   );
+  function setTouch(on) {
+    touchOn = on;
+    syncMedia();
+    if (on && shown === 'screen') screen.focus();
+    else screen.blur();
+  }
   const largeBtn = h(
     'button',
     {
@@ -925,10 +950,18 @@ async function devicePage(id) {
       s.btn.setAttribute('aria-pressed', String(s.id === shown));
       s.btn.disabled = !d.online;
     }
-    const touch = has('input') && shown === 'screen';
-    liveLabel.textContent = !d.online ? 'Not live' : touch ? 'Live · touch on' : 'Live';
+    const canTouch = has('input') && shown === 'screen' && d.online;
+    const touch = canTouch && touchOn;
+    for (const b of touchBtns) {
+      b.hidden = !canTouch;
+      b.setAttribute('aria-pressed', String(touchOn));
+      b.lastChild.textContent = touchOn ? 'Touch on' : 'Touch off';
+    }
+    screen.classList.toggle('remote', touch);
+    screen.tabIndex = touch ? 0 : -1;
+    liveLabel.textContent = d.online ? 'Live' : 'Not live';
     liveLabel.classList.toggle('on', d.online);
-    inputHint.hidden = !(touch && d.online);
+    inputHint.hidden = !touch;
     frameNote.hidden = d.online;
     screenBox.classList.toggle('offline', !d.online);
     largeBtn.hidden = !d.online;
@@ -944,8 +977,6 @@ async function devicePage(id) {
       if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
     });
   if (has('input')) {
-    screen.tabIndex = 0;
-    screen.classList.add('remote');
     screen.draggable = false;
     let chain = Promise.resolve();
     let pendingMove = null;
@@ -985,7 +1016,7 @@ async function devicePage(id) {
     });
     let down = false;
     screen.addEventListener('pointerdown', (ev) => {
-      if (ev.button !== 0) return;
+      if (ev.button !== 0 || !touchOn) return;
       ev.preventDefault();
       screen.focus();
       const p = pointAt(ev);
@@ -1022,6 +1053,7 @@ async function devicePage(id) {
       'PageDown',
     ]);
     screen.addEventListener('keydown', (ev) => {
+      if (!touchOn) return;
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // shortcuts stay in this browser; paste below
       if (named.has(ev.key)) send('input.key', { key: ev.key });
       else if ([...ev.key].length === 1) send('input.key', { text: ev.key });
@@ -1029,6 +1061,7 @@ async function devicePage(id) {
       ev.preventDefault();
     });
     screen.addEventListener('paste', (ev) => {
+      if (!touchOn) return;
       const text = ev.clipboardData?.getData('text') ?? '';
       ev.preventDefault();
       // input.key takes at most 1000 characters at a time.
@@ -2087,7 +2120,7 @@ async function devicePage(id) {
           'div',
           { class: 'picture-bar' },
           sourceSwitch,
-          h('div', { class: 'row' }, liveLabel, largeBtn),
+          h('div', { class: 'row' }, touchBtns[0], liveLabel, largeBtn),
         ),
         screenBox,
         showing,
