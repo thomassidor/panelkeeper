@@ -15,6 +15,10 @@ All notable changes are listed here. The format follows
   **More**. `GET /devices/:id` adds `recentEvents` and `lastPersonAt`.
 - Remote touch on the live screen is off until you turn on **Touch**, so a stray click doesn't press
   anything on the panel.
+- A panel's Settings tab reads as one list: a row per setting with the control on the right, a line
+  on top saying whether the panel has them, *Saved* beside what you just changed, refused fields
+  marked with the reason, the brightness schedule drawn as a day, and remote commands in their own
+  section.
 - `update:tablets` updates Android tablets too: it builds and installs for every platform with a
   tablet online (`--linux` or `--android` keeps to one), and `release:android` takes `--out`.
 
