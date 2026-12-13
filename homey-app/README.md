@@ -41,8 +41,10 @@ Each tablet is a device with:
   (`PK_RTSP_PORT`), otherwise as a picture;
 - a motion sensor (on every panel with a camera) that turns on when the camera sees a person,
   while person detection is on in the device settings;
-- a **Panels** widget for Homey dashboards: the status of the panels you pick, and if you want, a
-  picture of each screen, taken every minute and when you tap it;
+- a **Needs attention** alarm while its page fails to load or after an update failed;
+- a **Panels** widget for Homey dashboards: the status of the panels you pick, a tap for the screen
+  switch and brightness, and if you want a picture of each screen or camera, taken every minute and
+  when you tap it;
 - device settings for the page it shows, its brightness, dimming at night, the screen-off mode,
   where camera video is encoded, and person detection (which camera, where it runs, whether it
   wakes the screen).
@@ -52,12 +54,17 @@ panel that is off shows *The panel is offline*.
 
 Flow cards:
 
-- **When** the panel was touched, went offline or came online, its page failed to load, its battery
-  dropped below a level, or a person was seen.
-- **And** the panel is online, its screen is on, it shows a page whose address contains a text, or
-  person detection is on.
-- **Then** show a page, reload it, set the brightness, turn person detection on or off, and more;
-  a page or brightness can be kept as the tablet's own.
+- **When** the panel was touched, went offline or came online, its page loaded or failed to load,
+  its battery dropped below a level, a person was seen or no one is seen any more, or an update
+  failed.
+- **And** the panel is online, it is charging, its screen is on, it shows a page whose address
+  contains a text, or person detection is on.
+- **Then** show a page (or show one for some minutes), reload it, clear the cache, set the
+  brightness, turn person detection on or off, let people leave the kiosk for a while (Android),
+  and more; a page or brightness can be kept as the tablet's own.
+
+Renaming a panel in Homey renames it on the controller too. The app is in English, Dutch, German
+and Danish: texts in `locales/` and in the compose files, kept complete by `test/i18n.test.ts`.
 
 ## Develop
 

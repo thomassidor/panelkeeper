@@ -192,7 +192,7 @@ describe('a paired tablet', () => {
         run('take_screenshot', d),
         run('take_screenshot', d),
       ]);
-      expect(first!.screenshot).toBe(second!.screenshot);
+      expect(first.screenshot).toBe(second.screenshot);
       expect(created).toHaveBeenCalledTimes(1);
     } finally {
       vi.restoreAllMocks();

@@ -30,14 +30,17 @@ Pair view `list_devices` → `GET /api/v1/devices` → one Homey device per tabl
 | `panel_charging` (custom, boolean, read-only) | `state.battery.charging` |
 | `panel_url` (custom, string, read-only, not shown on the device: Homey does not wrap long text, which breaks the layout) | `state.kiosk.url` |
 | `measure_temperature` | `state.battery.temperatureC` (optional; hide if null) |
+| `alarm_generic`, titled "Needs attention" | On while the page fails to load (`state.kiosk.loaded` false with a `lastError`), and after an `agent.updateFailed` event until an `agent.updating` event or another `agentVersion` (Decision 15). Added to every panel with `kiosk` |
 | `alarm_motion` | The `person` event: on when someone comes, off once nobody has been seen for 10 seconds. Added to every panel with a camera; it only changes while person detection is on in the settings |
 
 Availability: `setUnavailable(<message>)` with the messages in §1, `setAvailable()` once the panel is online and the controller reachable.
 
+Renaming a device in Homey renames the panel in Panelkeeper too (`onRenamed` → `PATCH /devices/:id`, trimmed to the controller's 64 characters). Not the other way round: a name given in Homey stays.
+
 ### Camera images
-- `screen` image, only if the panel reports `screen.capture`: `this.homey.images.createImage()` with `setStream` fetching `GET /devices/:id/screen.jpg`; registered via `setCameraImage('screen', 'Screen', image)`.
+- `screen` image, only if the panel reports `screen.capture`: `this.homey.images.createImage()` with `setStream` fetching `GET /devices/:id/screen.jpg`; registered via `setCameraImage('screen', 'Screen', image)`. Two Flow screenshots at once share the one image made for them.
 - One entry per camera, with id `camera-<cameraId>`, titled "Camera" if the panel has one camera and with the camera's label otherwise.
-- If the controller reports `video` for the panel (it has `PK_RTSP_PORT` set), each camera gets live video only: `this.homey.videos.createVideoRTSP()`, registered with `setCameraVideo`, with the address from `POST /devices/:id/video` (Decision 2). Otherwise each camera gets a picture: `setCameraImage` with `camera.jpg?cameraId=<cameraId>`.
+- If the controller reports `video` for the panel (it has `PK_RTSP_PORT` set), each camera gets live video only: `this.homey.videos.createVideoRTSP()`, registered with `setCameraVideo`, with the address from `POST /devices/:id/video` (Decision 2). Otherwise each camera gets a picture: `setCameraImage` with `camera.jpg?cameraId=<cameraId>`. Homey can't take a picture or video away again, so a camera keeps what it got first until the app restarts, even if the controller turns live video on or off meanwhile.
 
 ### Device settings
 Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode`), where video is encoded (`video_encoder`), person detection (`detection_camera`, `detection_where`, `detection_wake`; Decision 11), and the night: **Dim at night** (`night_enabled`), from, to and brightness (Decision 8). Saved via `PATCH /devices/:id/config` in `onSettings`; `homey-app/drivers/panel/driver.settings.compose.json` defines them.
@@ -47,23 +50,30 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 **Triggers**
 - Panel was touched (`device.event` touch)
 - Panel went offline / came online
+- The page loaded (`kiosk.loaded`; tokens: `url`, and `title`, the page title)
 - Kiosk page failed to load (tokens: `error`, the message, and `url`, the page)
 - Battery dropped below X %
 - A person was seen (tokens: `camera`, and `score`, "Confidence (%)")
+- No one is seen any more (the `person` event with `present: false`; token: `camera`)
+- An update failed (`agent.updateFailed`; tokens: `version`, the one refused, and `error`)
 
 **Conditions**
 - Panel is online
+- Panel is charging (`state.battery.charging`)
 - Panel is showing URL containing …
 - Person detection is / is not on
 
 **Actions**
 - Show URL … (with "keep as default" checkbox → `persist`)
+- Show URL … for N minutes, then the panel's own page (`config.kiosk.url`) again; another page shown meanwhile, from either card, cancels the going back. The timer lives in the app, so a restart of the app forgets it.
 - Reload page
+- Clear the cache and reload the page (`kiosk.clearCache`, then `kiosk.reload { hard: true }`)
 - Set brightness to … % (with persist option)
 - Watch for people with the front camera / the rear camera / no camera (off); the other person detection settings stay
 - Wake screen for N seconds, then restore
 - Take screenshot (returns image token)
 - Take camera snapshot (returns image token)
+- Let people leave the kiosk for N minutes (`kiosk.maintenance`; Android only, others refuse it)
 - Reboot panel
 
 *Turn the screen on/off* and *the screen is on* are Homey's own cards for the `onoff` capability, not the app's (Decision 5).
@@ -73,10 +83,11 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 Panelkeeper doesn't draw dashboards. A typical setup points the kiosk URL at a Homey dashboard, and any Homey dashboard can show the tablets' camera and state through their Homey devices. There is no code dependency on any dashboard app.
 
 ### The Panels widget
-A Homey dashboard widget (`widgets/panels/`, Homey 12.3 or later) shows the panels chosen in Homey's device picker (`devices`, type `app`, several, in the order chosen). Each panel has a row: the status dot (filled and online, or a hollow ring with the message from §1), the name it has in Homey, *Screen on · 70%* or *Screen off*, and the battery (amber under 25 %, red under 15 % unless charging, a bolt while charging).
+A Homey dashboard widget (`widgets/panels/`, Homey 12.3 or later) shows the panels chosen in Homey's device picker (`devices`, type `app`, several, in the order chosen). Each panel has a row: the status dot (filled and online, or a hollow ring with the message from §1, or *Offline since 19:02* from `lastSeenAt`), the name it has in Homey, *Screen on · 70%* or *Screen off*, and the battery (amber under 25 %, red under 15 % unless charging, a bolt while charging).
 
-- Setting **Show each panel's screen** (`show_screen`, off by default): the panels sit two abreast with a picture of the screen in a dark frame, 640 px wide, taken when the widget opens, every minute while it is visible, and when someone taps it. An offline panel's last picture is greyed; without one, and while the screen is off, the pane is unlit (a screen that is off is black, so no picture is taken; one is taken as soon as it comes on). The picture is placed out of the frame's flow, and each panel's grid column is `minmax(0, 1fr)`: in the iOS app (Safari's engine) the picture's own width otherwise widened its column over the next panel.
-- The widget's API: `GET /?ids=<Homey device ids>` gives each panel's status (`PanelSummary` in `drivers/panel/device.ts`); `GET /screen/:id` a picture of its screen as a `data:` URL.
+- A tap on a row opens the panel's controls: the screen switch and the brightness, for now, as the device's own switch and dimming do (`PUT /:id` with `on` or `brightness`). The change shows at once and the real state follows; the list isn't drawn again while a finger is on the slider.
+- Setting **Picture** (`picture`: `none`, `screen` or `camera`, the first camera; `none` by default; the checkbox `show_screen` it replaced counts as `screen`): the panels sit two abreast with a picture in a dark frame, 640 px wide, taken when the widget opens, every minute while it is visible, and when someone taps it. An offline panel's last picture is greyed; without one, and while the screen is off, the pane is unlit (a screen that is off is black, so no picture is taken; one is taken as soon as it comes on). The picture is placed out of the frame's flow, and each panel's grid column is `minmax(0, 1fr)`: in the iOS app (Safari's engine) the picture's own width otherwise widened its column over the next panel.
+- The widget's API: `GET /?ids=<Homey device ids>` gives each panel's status (`PanelSummary` in `drivers/panel/device.ts`); `GET /screen/:id` and `GET /camera/:id` a picture as a `data:` URL; `PUT /:id` turns the screen on or off or sets the brightness.
 - The app sends the realtime event `panels` (at most every 500 ms) when anything about a panel changes; the widget then reads the status again, and also every minute in case an event was missed (Decision 14).
 
 ## 5. Tests
@@ -104,3 +115,7 @@ A Homey dashboard widget (`widgets/panels/`, Homey 12.3 or later) shows the pane
 13. **The app's look follows `docs/design.md`** (December 2026). `brandColor` stays `#1F4E5F`. The app icon is the one-colour mark and the `panel` driver's icon a different drawing (the tablet with a dashboard on it), as Athom wants them to differ. The driver images are the tablet on white. Athom wants the app images to be a lifestyle photo; until there is one, `assets/images/` holds placeholders in the brand's colours, which the App Store review may refuse. (Since then: the app images are drawn tablets with a dashboard on the brand teal, which Athom's rules allow; `design.md` Decision 8.)
 
 14. **The Panels widget is told that something changed, not what** (December 2026). The realtime event carries nothing, and the widget asks for the status of its own panels, so one event serves every widget whatever panels it shows, and a missed event costs at most a minute. Screen pictures are taken only while a widget with them is visible, once a minute, because each one is work for the tablet.
+
+15. **"Needs attention" is one alarm for what someone has to look at** (December 2026): the page failing to load, and an update that failed. `alarm_generic` so dashboards and Flows can show it without a trigger. A failed update is kept in the device's store with the version the panel had then, so it lasts through app restarts; it ends when an update is tried again (`agent.updating`) or the panel reports another version, the sign that one worked.
+
+16. **The app speaks English, Dutch, German and Danish** (December 2026): Homey's largest markets and the maintainer's language. Every text people see is in `locales/<lang>.json` or in the compose files' translation objects, also the code's error messages, which get Homey's `__` (`lib/i18n.ts`). Informal address, as Homey itself uses. The admin page is English only, so its menu names stay English in every language. `test/i18n.test.ts` fails if a text lacks a language or a language changes a `__tag__`, `[[arg]]` or `!{{…}}`.
