@@ -146,10 +146,98 @@ function debounce(fn, ms) {
 
 // --------------------------------------------------------------------------- devices list
 
+const SETUP_HIDDEN = 'panelkeeper.setupHidden';
+
+/**
+ * The steps from nothing to a panel showing a dashboard in Homey, each ticked off from what the
+ * controller already knows. Shown on the Panels page until they are done or hidden.
+ */
+function setupChecklist(devices, info, tokens, drawn) {
+  const first = devices[0];
+  const steps = [
+    {
+      done: Boolean(info.androidSignatureChecksum),
+      title: 'Upload the Android app',
+      text: 'Only for Android tablets: they download it from here while they set up.',
+      href: '/updates',
+      link: 'Go to Updates',
+    },
+    {
+      done: devices.length > 0,
+      title: 'Add your first panel',
+      text: 'Create a setup code and follow the steps for your tablet.',
+      href: '/enroll',
+      link: 'Add a panel',
+    },
+    {
+      done: devices.some((d) => d.state?.kiosk?.url && !/\/welcome$/.test(d.state.kiosk.url)),
+      title: 'Choose what it shows',
+      text: 'Set its start page: a Homey dashboard, Home Assistant or any web page.',
+      href: first ? `/devices/${encodeURIComponent(first.id)}#settings` : null,
+      link: first ? `Open ${first.name}` : null,
+    },
+    {
+      done: tokens.some((t) => !t.revokedAt),
+      title: 'Connect Homey (optional)',
+      text: 'Make a token for the Panelkeeper app on Homey.',
+      href: '/settings',
+      link: 'Go to Settings',
+    },
+  ];
+  if (localStorage.getItem(SETUP_HIDDEN) || steps.slice(1).every((s) => s.done)) return null;
+  // Panels report every few seconds: keep the drawn list, and a click on it, unless a step changed.
+  const key = JSON.stringify(steps.map((s) => [s.done, s.href]));
+  if (drawn?.dataset.key === key) return drawn;
+  const box = h(
+    'section',
+    { class: 'card stack setup', 'data-key': key },
+    h(
+      'div',
+      { class: 'row' },
+      h('h2', { class: 'grow', style: 'margin:0' }, 'Get started'),
+      h(
+        'button',
+        {
+          class: 'small',
+          onclick: () => {
+            localStorage.setItem(SETUP_HIDDEN, '1');
+            box.remove();
+          },
+        },
+        'Hide',
+      ),
+    ),
+    h(
+      'ol',
+      { class: 'checklist' },
+      ...steps.map((s) =>
+        h(
+          'li',
+          { class: s.done ? 'done' : '' },
+          h('span', { class: 'tick', 'aria-label': s.done ? 'Done' : 'To do' }, s.done ? '✓' : ''),
+          h(
+            'div',
+            {},
+            h('strong', {}, s.title),
+            h(
+              'div',
+              { class: 'small muted' },
+              s.text,
+              !s.done && s.href ? [' ', h('a', { href: s.href }, `${s.link} →`)] : null,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return box;
+}
+
 async function devicesPage() {
   document.title = 'Panels · Panelkeeper';
   const grid = h('div', { class: 'grid' });
   const summary = h('span', { class: 'muted small' });
+  const setup = h('div');
   main.replaceChildren(
     h(
       'div',
@@ -157,12 +245,17 @@ async function devicesPage() {
       h('h1', {}, 'Panels', summary),
       h('a', { class: 'button primary', href: '/enroll' }, 'Add a panel'),
     ),
+    setup,
     grid,
   );
   const thumbs = new Map();
+  // What the checklist needs besides the panels; it changes on other pages, so once is enough.
+  const [info, { tokens }] = await Promise.all([api('/info'), api('/api-tokens')]);
 
   const render = async () => {
     const { devices } = await api('/devices');
+    const list = setupChecklist(devices, info, tokens, setup.firstElementChild);
+    if (list !== setup.firstElementChild) setup.replaceChildren(list ?? '');
     const online = devices.filter((d) => d.online).length;
     summary.textContent = devices.length
       ? `${devices.length} ${devices.length === 1 ? 'panel' : 'panels'} · ${online} online`

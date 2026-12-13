@@ -974,3 +974,40 @@ tbody.hide-routine tr[data-routine] {
 table.events td:first-child {
   width: 1%;
 }
+
+/* Get started: the checklist on the Panels page. */
+.setup {
+  margin-bottom: 1rem;
+}
+ol.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+ol.checklist li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+ol.checklist .tick {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+ol.checklist li.done .tick {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--card);
+}
+ol.checklist li.done strong {
+  color: var(--muted);
+  font-weight: 500;
+}
