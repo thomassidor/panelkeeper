@@ -2,7 +2,7 @@
 #   docker build -t panelkeeper/controller .
 # Node runs the TypeScript sources directly (type stripping), so there is no compile step.
 
-FROM node:24-slim AS deps
+FROM node:26-slim AS deps
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=true
 RUN corepack enable
@@ -18,7 +18,7 @@ RUN pnpm install --frozen-lockfile --prod --filter @panelkeeper/controller... \
        find "$d" -mindepth 2 -maxdepth 2 -type d ! -path "$d/linux/$arch" -exec rm -r {} +; \
      done
 
-FROM node:24-slim
+FROM node:26-slim
 # Links the GHCR package to the repo.
 LABEL org.opencontainers.image.source=https://github.com/thomassidor/panelkeeper \
       org.opencontainers.image.description="Panelkeeper controller"
