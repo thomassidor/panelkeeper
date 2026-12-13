@@ -227,8 +227,8 @@ class SimDriver implements AgentDriver {
         temperatureC: b.temperatureC,
       },
       network: {
-        ip: `10.0.30.${100 + this.opts.index}`,
-        ssid: 'IoT',
+        ip: `192.0.2.${100 + this.opts.index}`,
+        ssid: 'Example-Panels',
         rssiDbm: -45 - Math.floor(this.rnd() * 30),
       },
       system: {

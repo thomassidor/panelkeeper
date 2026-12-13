@@ -26,7 +26,7 @@ Response `201`:
 <!-- example: enroll-response -->
 ```json
 { "deviceId": "dev_01JEX5Q4T8M2N6P0R3S7V9W1Y4", "deviceSecret": "q83vEi7wYc2kTn1sR0pLmA==",
-  "artifactPublicKey": "ed25519:MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=",
+  "artifactPublicKey": "ed25519:MCowBQYDK2VwAyEAAUY0V1ofT7rskgOFKwK0HYJTjjmWI1mJjqEox4ToO1E=",
   "wsUrl": "wss://panelkeeper.home.example/agent/ws" }
 ```
 Errors: `401 invalid_token`, `410 token_expired_or_used`. Every non-2xx HTTP response from the controller has this body:
@@ -89,7 +89,7 @@ Sent on connect (full), on any change (patch, debounced 250 ms), and as a full s
   "screen": { "on": true, "brightness": 70 },
   "kiosk": { "url": "https://my.homey.app/dashboard", "title": "Homey", "loaded": true, "lastError": null },
   "battery": { "level": 78, "charging": true, "health": "good", "temperatureC": 31.5 },
-  "network": { "ip": "10.0.30.41", "ssid": "IoT", "rssiDbm": -58 },
+  "network": { "ip": "192.0.2.41", "ssid": "Example-Panels", "rssiDbm": -58 },
   "system": { "uptimeS": 86400, "cpuTempC": 44, "memFreeMb": 812, "storageFreeMb": 20431 },
   "configVersion": 12,
   "lastInteractionAt": "2026-12-07T19:40:12Z" } }

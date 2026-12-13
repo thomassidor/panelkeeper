@@ -424,7 +424,7 @@ footer{padding:28px max(5vw,16px);color:var(--muted);font-size:14px;border-top:1
   </div>
   <div class="panels">
     <figure><div class="frame"><span class="cam"></span><div class="scr"><div class="ks pulse" id="ksConnect">
-      <span class="mk-slot"></span><span class="nm">Hallway</span><span class="st">Connecting to the controller…</span><span class="dt">Tried 3 times. Trying again in 8 s.</span><span class="mn">10.0.40.12 · panelkeeper.example</span>
+      <span class="mk-slot"></span><span class="nm">Hallway</span><span class="st">Connecting to the controller…</span><span class="dt">Tried 3 times. Trying again in 8 s.</span><span class="mn">192.0.2.12 · panelkeeper.example</span>
     </div></div></div><figcaption>Starting up<span>Linux local page (<code>localui.ts</code>) and the Android kiosk's status view. The pane pulses while it connects.</span></figcaption></figure>
     <figure><div class="frame"><span class="cam"></span><div class="scr"><div class="ks" id="ksError">
       <span class="mk-slot"></span><span class="st">Can't load the dashboard</span><span class="mn">dashboard.example/kitchen</span><span class="dt">The server didn't answer. Trying again in 30 s.</span><span class="kbtn">Try now</span>
@@ -582,7 +582,7 @@ const TS = [
   ['Body', '15 / 22 · 400', 'font-size:15px;line-height:22px', 'Shows the page and keeps it there after a restart.'],
   ['Label', '14 / 20 · 500', 'font-size:14px;line-height:20px;font-weight:500;color:var(--muted)', 'Brightness'],
   ['Small', '13 / 18 · 400', 'font-size:13px;line-height:18px;color:var(--muted)', 'Last seen 2 hours ago, at 19:02'],
-  ['Mono', '13 / 18 · 400', 'font:13px/18px var(--mono)', 'pk_enr_7Qm2… · 1.8.2 · 10.0.40.12'],
+  ['Mono', '13 / 18 · 400', 'font:13px/18px var(--mono)', 'pk_enr_7Qm2… · 1.8.2 · 192.0.2.12'],
   ['Panel screen', '9% of width', 'font-size:40px;line-height:1;font-weight:600', 'Hallway']
 ];
 $('#typescale').innerHTML = TS.map(([n, m, st, s]) => `<div><span class="meta">${n}<br>${m}</span><span style="${st}">${s}</span></div>`).join('');
@@ -639,7 +639,7 @@ const detailBody = `<div class="am-top"><h4><span class="dot on"></span>Kitchen 
       <div class="row" style="justify-content:space-between"><span>Screen on</span><span class="switch on"></span></div>
       <div class="row"><button class="btn" type="button" tabindex="-1">${icon('refresh')}Reload</button><button class="btn danger" type="button" tabindex="-1">${icon('power')}Reboot</button></div>
     </div>
-    <div class="card"><h5>State</h5><dl class="kv"><dt>Battery</dt><dd>${batt(100, true)} · 31 °C</dd><dt>Agent</dt><dd class="mono">1.8.2</dd><dt>Address</dt><dd class="mono">10.0.40.21</dd><dt>Model</dt><dd>Galaxy Tab A7 10.4</dd><dt>Online since</dt><dd>20:58</dd></dl></div>
+    <div class="card"><h5>State</h5><dl class="kv"><dt>Battery</dt><dd>${batt(100, true)} · 31 °C</dd><dt>Agent</dt><dd class="mono">1.8.2</dd><dt>Address</dt><dd class="mono">192.0.2.21</dd><dt>Model</dt><dd>Galaxy Tab A7 10.4</dd><dt>Online since</dt><dd>20:58</dd></dl></div>
   </div>
 </div>`;
 $('#adminDetail').innerHTML = browser('/devices/kitchen', 'Panels', detailBody, true, 'dark');

@@ -15,7 +15,7 @@ const status: LocalStatus = {
   name: 'Hallway <3',
   status: 'Connecting to the controller…',
   detail: '',
-  ip: '10.0.40.12',
+  ip: '192.0.2.12',
   controllerUrl: 'https://panelkeeper.example',
 };
 let server: Server;
@@ -72,7 +72,7 @@ describe('the panel’s own pages (docs/design.md §6)', () => {
     expect(html).toContain('Hallway &#60;3');
     expect(html).toContain('<main id="main" class="pulse">');
     expect(html).toContain('background:#0B181D');
-    expect(html).toContain('10.0.40.12');
+    expect(html).toContain('192.0.2.12');
   });
 
   it('shows the mark unlit when something is wrong', async () => {
