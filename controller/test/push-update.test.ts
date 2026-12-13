@@ -2,7 +2,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { encodeUpdateHeader } from '@panelkeeper/protocol';
 import type { FakeAgent } from '@panelkeeper/simulator';
-import { pushUpdate } from '../scripts/push-update.ts';
+import { choosePlatforms, pushUpdate } from '../scripts/push-update.ts';
 import { startEnv, until, type TestEnv } from './helpers.ts';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -116,5 +116,56 @@ describe('pushUpdate', () => {
   it('explains that no tablet is online', async () => {
     await expect(push('0.2.0-abc')).rejects.toThrow(/no Linux tablet is online/);
     expect(versions()).toEqual([]);
+  });
+});
+
+describe('choosePlatforms', () => {
+  const tablets = [
+    { id: '1', name: 'Kitchen', platform: 'linux', online: true },
+    { id: '2', name: 'Hallway', platform: 'android', online: true },
+    { id: '3', name: 'Office', platform: 'linux', online: false },
+    { id: '4', name: 'Bedroom', platform: 'android', online: false },
+  ];
+
+  it('picks every platform with a tablet online, Linux first', () => {
+    expect(choosePlatforms(tablets)).toEqual([
+      { platform: 'linux', names: [] },
+      { platform: 'android', names: [] },
+    ]);
+    expect(choosePlatforms(tablets.filter((t) => t.id !== '2'))).toEqual([
+      { platform: 'linux', names: [] },
+    ]);
+  });
+
+  it('keeps to the platforms asked for', () => {
+    expect(choosePlatforms(tablets, { only: ['android'] })).toEqual([
+      { platform: 'android', names: [] },
+    ]);
+  });
+
+  it('picks the platforms of the named tablets, offline ones too', () => {
+    expect(choosePlatforms(tablets, { names: ['bedroom', 'Kitchen'] })).toEqual([
+      { platform: 'linux', names: ['Kitchen'] },
+      { platform: 'android', names: ['Bedroom'] },
+    ]);
+  });
+
+  it.each([
+    ['an unknown tablet', { names: ['Garage'] }, /no tablet named "Garage".*Kitchen/],
+    [
+      'a named tablet of another platform',
+      { names: ['Hallway'], only: ['linux' as const] },
+      /Hallway is an Android tablet/,
+    ],
+  ])('explains %s', (_what, opts, message) => {
+    expect(() => choosePlatforms(tablets, opts)).toThrow(message);
+  });
+
+  it('explains that no tablet is online', () => {
+    const offline = tablets.filter((t) => !t.online);
+    expect(() => choosePlatforms(offline)).toThrow(/no tablet is online/);
+    expect(() => choosePlatforms(offline, { only: ['linux'] })).toThrow(
+      /no Linux tablet is online/,
+    );
   });
 });
