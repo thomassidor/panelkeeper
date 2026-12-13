@@ -12,18 +12,31 @@ trap 'exit 1' HUP INT TERM
 log() { echo "panelkeeper: $*"; }
 
 log "creating users"
+# Neither is in the input group, which reads every keystroke: sway gets its devices through
+# logind, and the agent reads touchscreens only, by a udev rule (90-panelkeeper.rules).
 id panelkeeper >/dev/null 2>&1 ||
   useradd --system --home-dir /var/lib/panelkeeper --no-create-home --shell /usr/sbin/nologin \
-    --groups video,input,render panelkeeper
+    --groups video,render panelkeeper
 id kiosk >/dev/null 2>&1 ||
   useradd --system --create-home --home-dir /var/lib/panelkeeper-kiosk --shell /usr/sbin/nologin \
-    --groups video,input,render kiosk
+    --groups video,render kiosk
 
 # The admin logs in with an SSH key only and has no usable password, so sudo can't ask for one.
 admin=$(cat "$P/admin-user")
 echo "$admin ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-panelkeeper-admin
 chmod 440 /etc/sudoers.d/90-panelkeeper-admin
 visudo -cf /etc/sudoers.d/90-panelkeeper-admin
+
+# PK_SSH (Decision 36). A payload from before it has no ssh file: SSH stays on.
+ssh=on
+[ ! -f "$P/ssh" ] || ssh=$(cat "$P/ssh")
+log "SSH: $ssh"
+case $ssh in
+  on) ;;
+  lan) install -m 644 "$P/sshd-lan.conf" /etc/ssh/sshd_config.d/10-panelkeeper-lan.conf ;;
+  off) systemctl disable ssh.service ssh.socket 2>/dev/null || true; systemctl mask ssh.service ssh.socket ;;
+  *) echo "panelkeeper: unknown SSH mode '$ssh'" >&2; exit 1 ;;
+esac
 
 log "installing Google Chrome"
 install -d -m 755 /etc/apt/keyrings

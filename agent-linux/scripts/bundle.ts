@@ -15,9 +15,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { BASE_VERSION } from '../src/version.ts';
+import { NODE } from './node-pin.ts';
 import { pemOf } from './update-key.ts';
 
-const NODE_LINE = 'latest-v24.x';
+export { NODE };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const repo = join(root, '..');
 export const dist = join(root, 'dist');
@@ -131,24 +132,40 @@ function onnxRuntime(): void {
   });
 }
 
-/** Downloads the official Node 24 linux-x64 build (once) and checks its SHA-256. */
+export type NodePin = { version: string; sha256: string };
+
+/** The linux-x64 build's file name and download address for a Node release. */
+export function nodeArchive(pin: NodePin): { file: string; url: string } {
+  const file = `node-${pin.version}-linux-x64.tar.gz`;
+  return { file, url: `https://nodejs.org/dist/${pin.version}/${file}` };
+}
+
+/** The linux-x64 build's version and SHA-256 from a nodejs.org `SHASUMS256.txt`. */
+export function nodeFromSums(sums: string): NodePin {
+  for (const line of sums.split('\n')) {
+    const m = /^([0-9a-f]{64})\s+node-(v\d+\.\d+\.\d+)-linux-x64\.tar\.gz$/.exec(line.trim());
+    if (m) return { version: m[2]!, sha256: m[1]! };
+  }
+  throw new Error('linux-x64 build not found in SHASUMS256.txt');
+}
+
+/**
+ * Downloads the pinned Node linux-x64 build (once) and checks it against the pinned SHA-256, so
+ * every build of a commit bundles the same Node.
+ */
 export async function fetchNode(): Promise<string> {
-  const base = `https://nodejs.org/dist/${NODE_LINE}`;
-  const sums = await (await fetch(`${base}/SHASUMS256.txt`)).text();
-  const line = sums.split('\n').find((l) => /node-v[\d.]+-linux-x64\.tar\.gz$/.test(l));
-  if (!line) throw new Error('linux-x64 build not found in SHASUMS256.txt');
-  const [sha, file] = line.trim().split(/\s+/) as [string, string];
+  const { file, url } = nodeArchive(NODE);
   const cacheDir = join(dist, 'cache');
   const archive = join(cacheDir, file);
   mkdirSync(cacheDir, { recursive: true });
   if (!existsSync(archive)) {
-    console.log(`downloading ${base}/${file}`);
-    const res = await fetch(`${base}/${file}`);
+    console.log(`downloading ${url}`);
+    const res = await fetch(url);
     if (!res.ok) throw new Error(`download failed: ${res.status}`);
     writeFileSync(archive, Buffer.from(await res.arrayBuffer()));
   }
   const actual = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  if (actual !== sha) {
+  if (actual !== NODE.sha256) {
     rmSync(archive);
     throw new Error(`checksum mismatch for ${file}`);
   }

@@ -140,18 +140,20 @@ ssh-keygen -q -t ed25519 -N '' -C test-vm -f "$work/ssh_key"
 cat >"$work/test.env" <<ENV
 PK_HOSTNAME=panel-test-vm
 PK_DEVICE_NAME="Test VM"
-PK_WIFI_SSID=no-wifi-in-the-vm
-PK_WIFI_PSK=not-a-real-password
-PK_WIFI_COUNTRY=DK
 PK_ADMIN_USER=pkadmin
 PK_ADMIN_SSH_PUBKEY="$(cat "$work/ssh_key.pub")"
 PK_CONTROLLER_URL=http://10.0.2.2:$port
 PK_ENROLLMENT_TOKEN=$enroll
 PK_TIMEZONE=Europe/Berlin
 PK_KEYBOARD=dk
+PK_SSH=lan
 PK_AGENT_TARBALL=$tarball
 ENV
-"$here/build.sh" --iso "$iso" --env "$work/test.env" --out "$work" >/dev/null
+# Without --wifi, no Wi-Fi settings at all: the installer and the tablet use the cable only.
+if $wifi; then
+  printf '%s\n' PK_WIFI_SSID=no-wifi-in-the-vm PK_WIFI_PSK=not-a-real-password PK_WIFI_COUNTRY=DK >>"$work/test.env"
+fi
+"$here/build.sh" --insecure --iso "$iso" --env "$work/test.env" --out "$work" >/dev/null
 if $wifi; then
   say "adding a simulated Wi-Fi network to the image"
   xorriso -osirrox on -indev "$work/panelkeeper-installer.iso" -extract /autoinstall.yaml "$work/autoinstall.yaml" 2>/dev/null
@@ -182,12 +184,13 @@ qemu() {
     -drive if=pflash,format=raw,file="$work/OVMF_VARS.fd" \
     -drive if=virtio,format=qcow2,file="$work/disk.qcow2" \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
-    -device virtio-vga -display none \
+    -device virtio-vga -display none -device virtio-multitouch-pci \
     -qmp unix:"$work/qmp.sock",server=on,wait=off \
     "$@"
 }
 # qmp screenshot FILE | qmp quit (like a power cut) |
-# qmp hold SECONDS (holds left Shift: harmless if it lands anywhere else)
+# qmp hold SECONDS (holds left Shift: harmless if it lands anywhere else) |
+# qmp keys CHORD... (presses each, e.g. f12 ctrl-shift-i)
 qmp() {
   python3 - "$work/qmp.sock" "$@" <<'PY'
 import json, socket, sys, time
@@ -205,6 +208,10 @@ if sys.argv[2] == "screenshot":
     cmd("screendump", filename=sys.argv[3], format="png")
 elif sys.argv[2] == "quit":
     cmd("quit")
+elif sys.argv[2] == "keys":
+    for chord in sys.argv[3:]:
+        cmd("send-key", keys=[{"type": "qcode", "data": k} for k in chord.split("-")])
+        time.sleep(0.5)
 else:
     key(True); time.sleep(float(sys.argv[3])); key(False)
 PY
@@ -309,6 +316,55 @@ PY
 kiosk_ok || { screenshot "$work/screen.png" || true; die "kiosk not on the configured page (screen: out/vm/screen.png)"; }
 # What Chrome shows, captured through the agent (DevTools), independent of the VM's display.
 api "http://127.0.0.1:$port/api/v1/devices/$online/screen.jpg" -o "$work/page.jpg" && say "page as Chrome renders it: out/vm/page.jpg"
+# PK_SSH=lan (04-agent-linux.md Decision 36): this script logs in from 10.0.2.2, a private
+# address, but sshd must refuse a public one. --saved has whatever the last full run installed.
+if ! $use_saved; then
+  sshd_denies() { vm_ssh "sudo sshd -T -C user=pkadmin,host=test,addr=$1" | grep -qx 'denyusers \*'; }
+  sshd_denies 203.0.113.5 || die "PK_SSH=lan, but sshd takes logins from a public address"
+  sshd_denies 192.168.1.20 && die "PK_SSH=lan, but sshd refuses logins from the LAN"
+  say "SSH only from private addresses"
+fi
+# No user may read every input device (04-agent-linux.md Decision 35): the agent reads the
+# touchscreen through a udev rule, and sway gets it from logind.
+groups=$(vm_ssh 'id -nG kiosk; id -nG panelkeeper' | tr '\n' ' ')
+[[ " $groups " == *" input "* ]] && die "a user is in the input group: $groups"
+touch_log=$(vm_ssh 'sudo journalctl -b -o cat -u panelkeeper-agent | grep -i "touch"' || true)
+grep -Eq '^touchscreen: .*\(event[0-9]+\)$' <<<"$touch_log" || die "the agent didn't open the touchscreen: $touch_log"
+grep -Eq '^touchscreen [^(]*: |touch reader stopped' <<<"$touch_log" && die "the agent's touch reader failed: $touch_log"
+sway_touch=$(vm_ssh 'sudo -u kiosk sh -c "SWAYSOCK=\$(ls /run/user/\$(id -u)/sway-ipc.*.sock | head -n1) swaymsg -r -t get_inputs"' |
+  python3 -c 'import json,sys; print(sum(1 for d in json.load(sys.stdin) if d.get("type") == "touch"))') ||
+  die "couldn't ask sway for its inputs"
+[ "$sway_touch" -ge 1 ] || die "sway has no touchscreen"
+say "no user in the input group; the agent and sway both have the touchscreen"
+# Chrome's policy blocks file:// (04-agent-linux.md Decision 34), and Chrome itself refuses DevTools
+# in the kiosk. The agent's connection on 127.0.0.1:9222 must still work: kiosk_ok and page.jpg
+# went through it, and so does this, which tries a file:// page and goes back.
+blocked=$(vm_ssh '/opt/panelkeeper/current/node --input-type=module -' <<'JS'
+const page = (await (await fetch('http://127.0.0.1:9222/json/list')).json()).find((t) => t.type === 'page');
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+let id = 0;
+const send = (method, params) => new Promise((resolve) => {
+  const mine = ++id;
+  ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id === mine) resolve(m); });
+  ws.send(JSON.stringify({ id: mine, method, params }));
+});
+const tried = await send('Page.navigate', { url: 'file:///etc/hostname' });
+await send('Page.navigate', { url: page.url });
+console.log(tried.result?.errorText ?? JSON.stringify(tried));
+ws.close();
+JS
+) || die "couldn't reach Chrome's DevTools port in the VM"
+[[ $blocked == *ERR_BLOCKED_BY_ADMINISTRATOR* ]] || die "Chrome opened a file:// page: $blocked"
+say "Chrome's policy blocks file:// pages"
+# A DevTools window would be a devtools:// target. OK closes Chrome's "not allowed" notice.
+qmp keys f12 ctrl-shift-i ctrl-shift-j
+sleep 5
+vm_ssh 'curl -fsS -m 5 http://127.0.0.1:9222/json/list' | grep -q '"devtools://' && die "a key opened DevTools in the kiosk"
+qmp keys ret
+say "F12, Ctrl+Shift+I and Ctrl+Shift+J don't open DevTools"
+for _ in $(seq 24); do kiosk_ok && break; sleep 5; done
+kiosk_ok || die "kiosk not back on its page after the file:// test"
 # The VM's display redraws slowly (software rendering), so give it time before the screenshot.
 sleep 30
 screenshot "$work/screen.png" && say "VM display: out/vm/screen.png"

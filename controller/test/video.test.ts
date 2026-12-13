@@ -124,6 +124,38 @@ describe('the RTSP server', () => {
   });
 });
 
+describe('PK_RTSP_ALLOW', () => {
+  const answers = async (rtspAllow: string[]) => {
+    const only = await startEnv({ rtspPort: 0, rtspAllow });
+    try {
+      const port = only.c.video!.port;
+      const socket = connect(port, '127.0.0.1');
+      open.push(socket);
+      socket.on('error', () => undefined);
+      let text = '';
+      socket.on('data', (d) => (text += d.toString('latin1')));
+      socket.write('OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n');
+      await until(
+        () => text.includes('\r\n\r\n') || socket.destroyed,
+        3000,
+        'an answer or a hang-up',
+      );
+      return text.startsWith('RTSP/1.0 200');
+    } finally {
+      await only.close();
+    }
+  };
+
+  it('hangs up on an address it does not list', async () => {
+    expect(await answers(['192.0.2.1', '10.0.0.0/8'])).toBe(false);
+  });
+
+  it('answers one it does, also as a range', async () => {
+    expect(await answers(['192.0.2.1', '127.0.0.0/8'])).toBe(true);
+    expect(await answers(['127.0.0.1'])).toBe(true);
+  });
+});
+
 describe.skipIf(!hasFfmpeg && !process.env.CI)('watching', () => {
   it('plays, and the camera stops afterwards', async () => {
     const a = await started();

@@ -49,8 +49,8 @@ export async function findTouchscreens(proc: string, dev: string) {
 }
 
 /**
- * Reads a touchscreen's evdev node (the agent is in the `input` group) and calls `onTouch` when a
- * finger goes down. Works even when the page has crashed; it doesn't grab the device, so the
+ * Reads a touchscreen's evdev node (a udev rule lets the agent read touchscreens, and nothing
+ * else: Decision 35) and calls `onTouch` when a finger goes down. Works even when the page has crashed; it doesn't grab the device, so the
  * browser still gets every touch.
  *
  * A `cat` process does the reading. Reading the node ourselves would block one of Node's four

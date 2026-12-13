@@ -9,6 +9,17 @@ All notable changes are listed here. The format follows
 - A website: one page on what Panelkeeper is, the admin page, the Homey app, the tablets it runs on,
   the demo and the guides, in `website/`: `pnpm site` to see it, `pnpm deploy:website` to put it on
   your own host.
+- Linux installer: `PK_SSH=lan` allows SSH logins only from private addresses, and `PK_SSH=off`
+  turns SSH off. The default, `on`, works as before.
+- Linux tablets: the kiosk and the agent are no longer in the `input` group, which could read every
+  keystroke; the agent reads the touchscreen only, through a udev rule. Tablets installed before
+  keep the group until you run `sudo gpasswd -d kiosk input && sudo gpasswd -d panelkeeper input`
+  after updating, and restart.
+- Linux tablets: `file://` pages are blocked in the kiosk, so a keyboard at the tablet can't show
+  what is on its disk.
+- Linux tablets: SATA and PCIe link power saving are off by default, because some hardware gets
+  disk or Wi-Fi errors with them. `{"sata": true, "pcie": true}` in `/etc/panelkeeper-power.json`
+  turns them back on.
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
   page and a **Get started** checklist; a panel's page has Overview, Settings and Activity tabs,
   and everything that is saved is on Settings.
@@ -79,6 +90,22 @@ All notable changes are listed here. The format follows
   panels fails, and backs off from a proxy that closes the event stream at once.
 - Docker: the compose file drops all Linux capabilities and sets no-new-privileges; copy those
   lines into your own compose file.
+- Linux: a Bluetooth keyboard's, mouse's or pen's battery is no longer reported as the tablet's
+  battery.
+- Linux: new installs leave out the unused `v4l-utils` and `jq` packages.
+- Linux installer: `build.sh` refuses an `http://` controller address, over which the tablet
+  would send its setup code and credentials unencrypted, unless you pass `--insecure`.
+- Linux: a USB keyboard at the tablet types with the layout chosen at install (`PK_KEYBOARD`), not
+  always US.
+- Linux installer: the Wi-Fi settings are optional. Without them, the installer and the tablet use
+  a network cable only.
+- Linux agent: the bundled Node.js is pinned to one release and its SHA-256, so two builds of a
+  commit bundle the same Node; `pnpm --filter @panelkeeper/agent-linux update-node` moves the pin.
+- Controller: `PK_RTSP_ALLOW` limits who can connect to the live-video (RTSP) port, for example to
+  Homey's address; the controller hangs up on anyone else and logs their address.
+- A fork can build signed tablet updates with GitHub Actions: the **Tablet updates** workflow signs
+  them with keys stored as repository secrets, or with throwaway keys to try it
+  ([docs/updates.md](docs/updates.md)).
 
 ## [0.2.0] - 2026-12-13
 

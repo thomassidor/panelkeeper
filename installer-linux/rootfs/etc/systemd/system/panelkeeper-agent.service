@@ -9,8 +9,9 @@ Wants=panelkeeper-power.service
 [Service]
 User=panelkeeper
 Group=panelkeeper
-# render: to encode video on the graphics chip
-SupplementaryGroups=video input render
+# render: to encode video on the graphics chip. Not input, which reads keyboards too: a udev rule
+# lets it read touchscreens (90-panelkeeper.rules).
+SupplementaryGroups=video render
 ExecStart=/opt/panelkeeper/current/node /opt/panelkeeper/current/agent.mjs
 Restart=always
 RestartSec=3

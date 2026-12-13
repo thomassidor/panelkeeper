@@ -71,6 +71,12 @@ class System:
 
     def reload_udev(self):
         subprocess.run(["udevadm", "control", "--reload"], check=False)
+        # Apply the input rules (who may read the touchscreen) to the devices there now, before
+        # the agent restarts. The other rules only act when a device is added.
+        subprocess.run(
+            ["udevadm", "trigger", "--action=change", "--subsystem-match=input"], check=False
+        )
+        subprocess.run(["udevadm", "settle", "--timeout=10"], check=False)
 
     def free_bytes(self, path):
         return shutil.disk_usage(path).free

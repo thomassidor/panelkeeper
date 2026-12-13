@@ -101,3 +101,40 @@ Android installs the update in the background.
 > emulator (`agent-android/README.md`, the emulator test with `UPDATE=`). That test updates one
 > debug build of your checkout to another, so it checks the code, not the release file: install a
 > new release on one tablet before the others.
+
+## Building updates with GitHub Actions
+
+If you keep a fork of Panelkeeper on GitHub, its **Tablet updates** workflow can build and sign
+updates there instead of on your computer. It signs with your keys, so first add them to your fork
+as repository secrets (**Settings → Secrets and variables → Actions**), from the checkout where you
+made them. With the GitHub CLI:
+
+```sh
+gh secret set PK_SIGNING_KEY < secrets/signing.key
+# Only for Android tablets:
+base64 -w0 agent-android/secrets/release.jks | gh secret set PK_ANDROID_KEYSTORE
+gh secret set PK_ANDROID_KEYSTORE_PROPERTIES < agent-android/keystore.properties
+```
+
+(On Windows, without `base64`: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("agent-android\secrets\release.jks")) | gh secret set PK_ANDROID_KEYSTORE`
+in PowerShell.)
+
+Then, in the fork's **Actions** tab, pick **Tablet updates → Run workflow**, or run
+`gh workflow run tablet-updates.yml -f platform=both` (or `linux` or `android`). It builds the
+commit at the tip of the branch you pick, versioned as a build of that commit on your computer
+would be. When it is done, download the `.pkupdate` files from the run (**Artifacts**, or
+`gh run download`) and upload them on the **Updates** page. The run's summary shows the public half
+of the key it signed with, which must match the controller's `PK_ARTIFACT_PUBLIC_KEY`. To try the
+workflow before you add any secrets, tick **Use throwaway keys**: it builds with keys made for that
+run, which no tablet or controller accepts.
+
+Before you do this, consider:
+
+- Anyone who can push to the fork or run its workflows can sign updates that your tablets install.
+  Keep it a repository only you can write to.
+- Your keys are then also stored by GitHub, besides your backup. Keep the backup: GitHub never
+  shows a secret again.
+- The updates themselves aren't secret. Anyone who can see the fork can download them, which
+  gives them nothing they couldn't build from the code.
+- It only builds updates. A Linux installer still has to be built on your computer (from a tarball
+  built with your key), as in [installer-linux/README.md](../installer-linux/README.md).

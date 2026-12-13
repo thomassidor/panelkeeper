@@ -8,7 +8,7 @@ fails on the first package that isn't on the stick, after it has erased the disk
 
 1. installs wpa_supplicant from the packages on the stick;
 2. gives the Wi-Fi interface its real name in /autoinstall.yaml (netplan needs it by name), or
-   drops Wi-Fi if there is no card;
+   drops Wi-Fi if there is no card (without Wi-Fi in the settings, it uses the cable only);
 3. wraps `netplan apply`, which Subiquity runs again later, so that it returns only once there is
    a default route;
 4. applies the network config and checks that the Ubuntu package server answers.
@@ -77,6 +77,8 @@ def wifi_cards(sys_net="/sys/class/net"):
 def use_wifi_card(doc, cards):
     """Renames the "wlan0" placeholder to the first real card, or drops Wi-Fi without one."""
     net = doc.get("autoinstall", doc)["network"]
+    if "wifis" not in net:
+        return net  # no Wi-Fi in the settings: a network cable only
     if cards:
         net["wifis"] = {cards[0]: net["wifis"].pop("wlan0")}
     else:
@@ -120,12 +122,15 @@ def online():
 
 
 def explain(cards, ssid, wifi_log, has_route):
-    """A short reason for a person, from what wpa_supplicant logged."""
+    """A short reason for a person, from what wpa_supplicant logged. `ssid` is None when the
+    settings have no Wi-Fi."""
     if has_route:
         return (
             "The network works, but the internet can't be reached\n"
             f"  ({PACKAGE_SERVER[0]}). Check DNS and the firewall for this network."
         )
+    if ssid is None:
+        return "No network cable is connected, and no Wi-Fi is set up (PK_WIFI_SSID in .env)."
     if not cards:
         return "No Wi-Fi card was found, and no network cable is connected."
     if "WRONG_KEY" in wifi_log or "pre-shared key may be incorrect" in wifi_log:
@@ -138,14 +143,15 @@ def explain(cards, ssid, wifi_log, has_route):
 
 
 def main():
+    with open(AUTOINSTALL) as f:
+        doc = yaml.safe_load(f)
+    wanted = "wifis" in doc.get("autoinstall", doc)["network"]
     cards = wifi_cards()
-    log(f"Wi-Fi cards: {', '.join(cards) or 'none'}")
-    if cards:
+    log(f"Wi-Fi cards: {', '.join(cards) or 'none'}; Wi-Fi in the settings: {'yes' if wanted else 'no'}")
+    if cards and wanted:
         install_wpa_supplicant()
         unblock_radios()
 
-    with open(AUTOINSTALL) as f:
-        doc = yaml.safe_load(f)
     net = use_wifi_card(doc, cards)
     with open(AUTOINSTALL, "w") as f:
         yaml.safe_dump(doc, f, sort_keys=False)
@@ -164,7 +170,9 @@ def main():
         time.sleep(2)
 
     card = cards[0] if cards else ""
-    ssid = next(iter(net["wifis"][card]["access-points"])) if cards else ""
+    ssid = None  # no Wi-Fi in the settings
+    if wanted:
+        ssid = next(iter(net["wifis"][card]["access-points"])) if cards else ""
     wifi_log = subprocess.run(
         ["journalctl", "-b", "--no-pager", "-o", "cat", "-u", f"netplan-wpa-{card}.service"],
         capture_output=True, text=True, check=False,

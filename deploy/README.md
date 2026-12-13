@@ -111,7 +111,9 @@ certificate warning.
 - Homey connects straight to the container's RTSP port, 8554, for live video, at the host name in
   `PK_PUBLIC_URL`. So that name must lead to the Docker host itself (not only to a proxy on
   another machine), and the port number must be the same inside and outside the container. That
-  video isn't encrypted: allow 8554 only from Homey.
+  video isn't encrypted: allow 8554 only from Homey, in your firewall or with `PK_RTSP_ALLOW`
+  set to Homey's address (the controller hangs up on everyone else and logs their address, which
+  shows what it sees if Docker hides the real one).
 - **Never make 8470 or 8554 reachable from the internet.** Use a VPN to manage the controller from
   away ([SECURITY.md](../SECURITY.md)).
 
@@ -139,6 +141,7 @@ Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md)
 | `PK_TIMEZONE`            | `UTC`                | Time zone new tablets get (IANA name); each tablet's can be changed later                     |
 | `PK_TRUST_PROXY`         | `false`              | Take client addresses from `X-Forwarded-For`: `true` (one proxy), a number of proxies, or their addresses. Only behind a proxy |
 | `PK_RTSP_PORT`           | off                  | Port for live video (RTSP); set in the compose file                                           |
+| `PK_RTSP_ALLOW`          | anyone               | Who may connect to the RTSP port: IP addresses and ranges, e.g. `192.168.1.20, 10.0.0.0/8`    |
 | `PK_PORT`                | `8470`               | HTTP port inside the container                                                                |
 | `PK_HOST`                | `0.0.0.0`            | Address to listen on                                                                          |
 | `PK_DATA_DIR`            | `/data` in the image | Database, uploaded updates, backups                                                           |

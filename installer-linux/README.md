@@ -42,12 +42,14 @@ can't start the install (and the wipe) again.
 
    <img src="../docs/images/add-panel-linux.png" alt="Add a panel for a Linux tablet, with the four PK_ values to copy" width="640">
 
-2. Build the agent with its Node runtime (downloads Node 24 from nodejs.org once, checks its SHA-256):
+2. Build the agent with its Node runtime (downloads the pinned Node 24 release from nodejs.org once,
+   checks its SHA-256):
    ```sh
    pnpm --filter @panelkeeper/agent-linux build --fetch-node
    ```
 3. `cp installer-linux/.env.example installer-linux/.env` and fill it in: the four values from
-   step 1, the tablet's Wi-Fi, a host name, and your SSH public key for the admin account. One
+   step 1, the tablet's Wi-Fi (leave it out for a tablet on a network cable only), a host name, and
+   your SSH public key for the admin account. One
    `.env` per tablet (`--env <file>` picks another). `build.sh` checks the values and says which
    one is wrong.
 4. Build the ISO:
@@ -55,8 +57,8 @@ can't start the install (and the wipe) again.
    cd installer-linux
    ./build.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso
    ```
-   This writes `out/panelkeeper-installer.iso`. It contains the Wi-Fi key and the enrollment
-   token, so keep it private and delete it when the tablet is enrolled.
+   This writes `out/panelkeeper-installer.iso`. It contains the enrollment token and the Wi-Fi
+   key, if any, so keep it private and delete it when the tablet is enrolled.
 5. Before the first stick with a new build, run the VM test (below).
 6. Flash `out/panelkeeper-installer.iso` with balenaEtcher or Rufus (DD mode).
 7. Boot the tablet from the stick, from its firmware's boot menu (F12 on Dell tablets, with a USB
@@ -106,7 +108,7 @@ the installer, so a full run must still pass before an installer goes on a USB s
 | What | Where |
 | --- | --- |
 | Agent | `panelkeeper-agent.service`, user `panelkeeper`, `/opt/panelkeeper/current` → `releases/<version>` (bundled `node` + `agent.mjs`) |
-| Kiosk | `panelkeeper-kiosk.service`, user `kiosk`, `sway` + Google Chrome on tty1 (config written by `/opt/panelkeeper/bin/kiosk-config` at each start); DevTools on 127.0.0.1:9222 only |
+| Kiosk | `panelkeeper-kiosk.service`, user `kiosk`, `sway` + Google Chrome on tty1 (config written by `/opt/panelkeeper/bin/kiosk-config` at each start, with the keyboard layout from `/etc/default/keyboard`); DevTools on 127.0.0.1:9222 only |
 | Updater | `panelkeeper-update.path` → `panelkeeper-update.service`, root, `/opt/panelkeeper/lib/update.py`; the last outcome is in `/var/lib/panelkeeper-updater/result.json`. `panelkeeper-update-recover.service` finishes or undoes a switch the power cut short |
 | Power saving | `panelkeeper-power.service`, root, `/opt/panelkeeper/lib/power.py`; to turn parts off, see [Decision 20](../docs/04-agent-linux.md#decisions) |
 | Status page | <http://127.0.0.1:8471> (local only), shown until the controller sends a URL |
@@ -115,7 +117,10 @@ the installer, so a full run must still pass before an installer goes on a USB s
 | Logs | `journalctl -u panelkeeper-agent -u panelkeeper-kiosk -u panelkeeper-update -u panelkeeper-power` |
 
 SSH in as `PK_ADMIN_USER` with your key (no passwords); `sudo` works without one. There is no
-console password: if the key is lost, reinstall. Security updates and Chrome updates install
+console password: if the key is lost, reinstall. `PK_SSH=lan` in `.env` allows SSH only from
+private addresses (your LAN), and `PK_SSH=off` turns it off: then a tablet that goes wrong can
+only be fixed by reinstalling, unless it runs remote commands as root
+([Decision 36](../docs/04-agent-linux.md#decisions)). Security updates and Chrome updates install
 nightly, with a reboot at 03:30 when one needs it. Sleep is disabled, and the power and suspend
 keys do nothing.
 

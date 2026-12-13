@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
-import { createServer, type AddressInfo, type Socket } from 'node:net';
+import { BlockList, createServer, isIPv4, type AddressInfo, type Socket } from 'node:net';
 import {
   Packetizer,
   parametersOf,
@@ -55,6 +55,8 @@ export class VideoServer {
   private readonly settings: Settings;
   private readonly log: Logger;
   private readonly server = createServer((socket) => this.accept(socket));
+  /** Who may connect (PK_RTSP_ALLOW); null: anyone. */
+  private readonly allowed: BlockList | null = null;
 
   constructor(relay: MediaRelay, store: Store, settings: Settings, log: Logger) {
     this.relay = relay;
@@ -62,6 +64,30 @@ export class VideoServer {
     this.settings = settings;
     this.log = log;
     this.server.maxConnections = MAX_CONNECTIONS;
+    if (settings.rtspAllow.length) {
+      this.allowed = new BlockList();
+      for (const entry of settings.rtspAllow) {
+        const [address, bits] = entry.split('/') as [string, string | undefined];
+        const family = isIPv4(address) ? 'ipv4' : 'ipv6';
+        if (bits === undefined) this.allowed.addAddress(address, family);
+        else this.allowed.addSubnet(address, Number(bits), family);
+      }
+    }
+  }
+
+  /** The port it listens on. */
+  get port(): number {
+    return (this.server.address() as AddressInfo).port;
+  }
+
+  /** Whether `address` may connect: anyone, unless PK_RTSP_ALLOW lists who may. */
+  private allows(address: string | undefined): boolean {
+    if (!this.allowed) return true;
+    if (!address) return false;
+    // An IPv4 client of a server listening on "::" shows as ::ffff:192.0.2.1.
+    const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+    if (v4) return this.allowed.check(v4, 'ipv4');
+    return this.allowed.check(address, isIPv4(address) ? 'ipv4' : 'ipv6');
   }
 
   async listen(): Promise<void> {
@@ -81,8 +107,7 @@ export class VideoServer {
     for (const [id, t] of this.tickets) if (t.expires < now) this.tickets.delete(id);
     const id = randomBytes(32).toString('base64url');
     this.tickets.set(id, { deviceId, cameraId, actor, expires: now + TICKET_MS });
-    const { port } = this.server.address() as AddressInfo;
-    return `rtsp://${new URL(this.settings.publicUrl).hostname}:${port}/${id}`;
+    return `rtsp://${new URL(this.settings.publicUrl).hostname}:${this.port}/${id}`;
   }
 
   private ticket(id: string): Ticket | null {
@@ -138,6 +163,14 @@ export class VideoServer {
   }
 
   private accept(socket: Socket): void {
+    if (!this.allows(socket.remoteAddress)) {
+      this.log.warn(
+        { address: socket.remoteAddress },
+        'RTSP connection refused: not in PK_RTSP_ALLOW',
+      );
+      socket.destroy();
+      return;
+    }
     this.sockets.add(socket);
     socket.setNoDelay(true);
     socket.setKeepAlive(true, 30_000);
