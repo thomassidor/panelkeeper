@@ -271,7 +271,11 @@ describe('admin login', () => {
   it('checks one password at a time, waiting longer after each wrong one', async () => {
     const a = await auth(50);
     const started = Date.now();
-    const wrong = await Promise.all([a.login('guess 1'), a.login('guess 2'), a.login('guess 3')]);
+    const wrong = await Promise.all([
+      a.login('guess 1', 'a'),
+      a.login('guess 2', 'b'),
+      a.login('guess 3', 'c'),
+    ]);
     expect(wrong).toEqual([{ failed: 'wrong' }, { failed: 'wrong' }, { failed: 'wrong' }]);
     expect(Date.now() - started).toBeGreaterThanOrEqual(50 + 100 + 200);
 
@@ -283,9 +287,20 @@ describe('admin login', () => {
 
   it('refuses logins beyond the queue outright', async () => {
     const a = await auth(1);
-    const results = await Promise.all(Array.from({ length: 10 }, () => a.login('guess')));
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => a.login('guess', `10.0.0.${i}`)),
+    );
     expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(2);
     expect(await a.login('the right one')).toHaveProperty('session');
+  });
+
+  it("doesn't let one address fill the queue and lock the admin out", async () => {
+    const a = await auth(1);
+    const attacker = Array.from({ length: 10 }, () => a.login('guess', '10.6.6.6'));
+    const admin = a.login('the right one', '10.0.0.1');
+    const results = await Promise.all(attacker);
+    expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(8);
+    expect(await admin).toHaveProperty('session');
   });
 
   it('tells the browser when logins are busy', async () => {
