@@ -6,7 +6,8 @@
   "description": "Panelkeeper agent for Linux kiosk tablets (Ubuntu, sway + Chrome)",
   "scripts": {
     "build": "node --conditions=panelkeeper-source scripts/build.ts",
-    "dev": "node --conditions=panelkeeper-source src/main.ts"
+    "dev": "node --conditions=panelkeeper-source src/main.ts",
+    "update-node": "node --conditions=panelkeeper-source scripts/update-node.ts"
   },
   "dependencies": {
     "@panelkeeper/agent-core": "workspace:*",

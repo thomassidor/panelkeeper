@@ -50,11 +50,14 @@ class YamlStrings(unittest.TestCase):
         self.assertEqual(render.yaml_str("😀"), '"\\U0001f600"')
 
 
+WIRED = {k: v for k, v in ENV.items() if "_WIFI_" not in k}
+
+
 class Rendering(unittest.TestCase):
-    def run_script(self):
+    def run_script(self, values=ENV):
         with tempfile.TemporaryDirectory() as d:
             user_data, bootstrap = Path(d, "user-data"), Path(d, "bootstrap.json")
-            env = {**{k: v for k, v in os.environ.items() if not k.startswith("PKR_")}, **ENV}
+            env = {**{k: v for k, v in os.environ.items() if not k.startswith("PKR_")}, **values}
             subprocess.run([sys.executable, SCRIPT, TEMPLATE, user_data, bootstrap],
                            env=env, check=True)
             return user_data.read_text(encoding="utf-8"), json.loads(
@@ -73,6 +76,16 @@ class Rendering(unittest.TestCase):
         text, _ = self.run_script()
         self.assertNotIn("correct horse", text)
         self.assertIn(render.values(ENV)["PK_WIFI_PSK_HEX"], text)
+
+    def test_without_wifi_only_the_wired_network(self):
+        text, bootstrap = self.run_script(WIRED)
+        self.assertNotIn("{{PK_", text)
+        for loader in LOADERS:
+            doc = yaml.load(text, Loader=loader)["autoinstall"]
+            self.assertNotIn("wifis", doc["network"])
+            self.assertEqual(doc["network"]["ethernets"]["wired"]["dhcp4"], True)
+            self.assertEqual(doc["storage"]["layout"]["name"], "direct")
+        self.assertEqual(bootstrap["enrollmentToken"], "pk_enr_abc")
 
     def test_the_bootstrap_file(self):
         _, bootstrap = self.run_script()

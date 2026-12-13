@@ -96,6 +96,16 @@ describe('telemetry', () => {
     expect(get('class/power_supply/BAT0/charge_control_end_threshold')).toBe('80');
   });
 
+  it("ignores a peripheral's battery, such as a Bluetooth keyboard's", async () => {
+    put('class/power_supply/hid-keyboard-battery/type', 'Battery');
+    put('class/power_supply/hid-keyboard-battery/scope', 'Device');
+    put('class/power_supply/hid-keyboard-battery/capacity', 40);
+    expect(await findBattery(root)).toBeNull();
+    put('class/power_supply/BAT1/type', 'Battery');
+    put('class/power_supply/BAT1/scope', 'System');
+    expect(await findBattery(root)).toMatch(/BAT1$/);
+  });
+
   it('reads CPU temperature, memory and uptime', async () => {
     put('class/thermal/thermal_zone0/type', 'acpitz');
     put('class/thermal/thermal_zone0/temp', 61000);

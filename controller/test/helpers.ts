@@ -32,6 +32,7 @@ export async function startEnv(
     port: 0,
     host: '127.0.0.1',
     rtspPort: null,
+    rtspAllow: [],
     adminPasswordHash: await hashSecret(ADMIN_PASSWORD),
     allowInsecureHttp: true,
     trustProxy: false,

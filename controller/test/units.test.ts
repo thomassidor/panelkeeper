@@ -185,6 +185,30 @@ describe('settings', () => {
     expect(trust('172.18.0.0/16, 127.0.0.1')).toBe('172.18.0.0/16, 127.0.0.1');
     expect(() => trust('yes please')).toThrow(/PK_TRUST_PROXY/);
   });
+
+  it('lets anyone watch live video unless told which addresses may', () => {
+    const allow = (PK_RTSP_ALLOW?: string) =>
+      settingsFromEnv({
+        PK_PUBLIC_URL: 'https://pk.test',
+        PK_ARTIFACT_PUBLIC_KEY: KEY,
+        ...(PK_RTSP_ALLOW === undefined ? {} : { PK_RTSP_ALLOW }),
+      }).rtspAllow;
+    expect(allow()).toEqual([]);
+    expect(allow(' ')).toEqual([]);
+    expect(allow('192.168.1.20, 10.0.0.0/8,fd00::/8')).toEqual([
+      '192.168.1.20',
+      '10.0.0.0/8',
+      'fd00::/8',
+    ]);
+    for (const bad of [
+      'homey.example.com',
+      '10.0.0.0/33',
+      '192.168.1.300',
+      '10.0.0.0/',
+      'fd00::/129',
+    ])
+      expect(() => allow(bad), bad).toThrow(/PK_RTSP_ALLOW/);
+  });
 });
 
 describe('audit log', () => {

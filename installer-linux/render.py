@@ -4,7 +4,8 @@
     render.py TEMPLATE USER_DATA BOOTSTRAP_JSON
 
 The values come from PKR_<KEY> environment variables, the admin password's hash from
-PK_RENDER_ADMIN_HASH, so no secret is ever on a command line.
+PK_RENDER_ADMIN_HASH, so no secret is ever on a command line. Without PKR_PK_WIFI_SSID the
+template's `wifis:` block is left out, and the tablet uses a network cable only.
 """
 
 import hashlib
@@ -40,15 +41,32 @@ def yaml_str(value):
 
 def values(environ):
     v = {k[4:]: val for k, val in environ.items() if k.startswith("PKR_")}
-    # WPA2 PSK = PBKDF2-HMAC-SHA1(passphrase, ssid, 4096, 32 bytes), as wpa_passphrase computes it.
-    v["PK_WIFI_PSK_HEX"] = hashlib.pbkdf2_hmac(
-        "sha1", v["PK_WIFI_PSK"].encode(), v["PK_WIFI_SSID"].encode(), 4096, 32
-    ).hex()
+    if v.get("PK_WIFI_SSID"):
+        # WPA2 PSK = PBKDF2-HMAC-SHA1(passphrase, ssid, 4096, 32 bytes), as wpa_passphrase does.
+        v["PK_WIFI_PSK_HEX"] = hashlib.pbkdf2_hmac(
+            "sha1", v["PK_WIFI_PSK"].encode(), v["PK_WIFI_SSID"].encode(), 4096, 32
+        ).hex()
     v["PK_ADMIN_PASSWORD_HASH"] = environ["PK_RENDER_ADMIN_HASH"]
     return v
 
 
+def without_wifi(template):
+    """The template without its `wifis:` block: that line and the more indented ones under it."""
+    out, depth = [], None
+    for line in template.splitlines(keepends=True):
+        indent = len(line) - len(line.lstrip(" "))
+        if depth is not None and (not line.strip() or indent > depth):
+            continue
+        depth = indent if line.strip() == "wifis:" else None
+        if depth is None:
+            out.append(line)
+    return "".join(out)
+
+
 def render(template, v):
+    if not v.get("PK_WIFI_SSID"):
+        template = without_wifi(template)
+
     def fill(m):
         key = m.group(1)
         if key == "PK_WIFI_PSK":

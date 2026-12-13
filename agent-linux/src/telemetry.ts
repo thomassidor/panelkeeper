@@ -8,10 +8,16 @@ import { list, readAttr, readNumber, writeAttr } from './sysfs.ts';
 
 const run = promisify(execFile);
 
+/**
+ * The tablet's own battery. Supplies with `scope=Device` belong to peripherals (a Bluetooth
+ * keyboard, mouse or pen), not to the tablet.
+ */
 export async function findBattery(sys: string): Promise<string | null> {
   const base = join(sys, 'class/power_supply');
   for (const name of await list(base)) {
-    if ((await readAttr(base, name, 'type')) === 'Battery') return join(base, name);
+    if ((await readAttr(base, name, 'type')) !== 'Battery') continue;
+    if ((await readAttr(base, name, 'scope')) === 'Device') continue;
+    return join(base, name);
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
 
 /** Controller settings, from `PK_*` environment variables (docs/03-controller.md §1). */
@@ -8,6 +9,8 @@ export interface Settings {
   host: string;
   /** Where live video is served (RTSP); null turns it off. */
   rtspPort: number | null;
+  /** The addresses and ranges (CIDR) that may connect to it; empty lets anyone (Decision 37). */
+  rtspAllow: string[];
   /** argon2id PHC string for the admin password. Empty = admin UI login disabled. */
   adminPasswordHash: string;
   /** Allow plain-HTTP public URLs (development only). */
@@ -43,6 +46,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     port: Number(env.PK_PORT ?? 8470),
     host: env.PK_HOST ?? '0.0.0.0',
     rtspPort: env.PK_RTSP_PORT ? Number(env.PK_RTSP_PORT) : null,
+    rtspAllow: addressesFromEnv(env.PK_RTSP_ALLOW),
     adminPasswordHash: env.PK_ADMIN_PASSWORD_HASH ?? '',
     allowInsecureHttp: env.PK_ALLOW_INSECURE_HTTP === 'true',
     trustProxy: trustProxyFromEnv(env.PK_TRUST_PROXY),
@@ -78,6 +82,28 @@ function trustProxyFromEnv(value: string | undefined): boolean | number | string
   throw new Error(
     `PK_TRUST_PROXY must be true, false, a number of proxies, or their addresses: ${v}`,
   );
+}
+
+/** `192.168.1.20, 10.0.0.0/8, fd00::/8`: IP addresses and CIDR ranges, no host names. */
+function addressesFromEnv(value: string | undefined): string[] {
+  const list = (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  for (const entry of list) {
+    const [address = '', bits, ...rest] = entry.split('/');
+    const family = isIP(address);
+    const max = family === 6 ? 128 : 32;
+    const ok =
+      family !== 0 &&
+      rest.length === 0 &&
+      (bits === undefined || (/^\d{1,3}$/.test(bits) && Number(bits) <= max));
+    if (!ok)
+      throw new Error(
+        `PK_RTSP_ALLOW must list IP addresses or ranges, e.g. 192.168.1.20, 10.0.0.0/8: ${entry}`,
+      );
+  }
+  return list;
 }
 
 export function validateSettings(s: Settings): void {

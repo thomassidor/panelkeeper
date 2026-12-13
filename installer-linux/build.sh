@@ -9,6 +9,8 @@
 #
 #   --env FILE   settings file (default: .env next to this script)
 #   --out DIR    where to write (default: out/ next to this script)
+#   --insecure   accept an http:// controller address (a test controller on the LAN only: the
+#                tablet then sends its setup code and credentials unencrypted)
 #
 # Needs: python3, openssl, xorriso (method A). Never prints secrets.
 set -euo pipefail
@@ -17,12 +19,14 @@ env_file=$here/.env
 out=$here/out
 iso=''
 mode=''
+insecure=false
 while [ $# -gt 0 ]; do
   case $1 in
     --iso) iso=${2:?--iso needs a file}; mode=iso; shift 2 ;;
     --cidata) mode=cidata; shift ;;
     --env) env_file=${2:?--env needs a file}; shift 2 ;;
     --out) out=${2:?--out needs a directory}; shift 2 ;;
+    --insecure) insecure=true; shift ;;
     -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -52,8 +56,13 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$env_file"
 
 cfg[PK_AGENT_TARBALL]=${cfg[PK_AGENT_TARBALL]:-../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz}
-required=(PK_HOSTNAME PK_WIFI_SSID PK_WIFI_PSK PK_WIFI_COUNTRY PK_ADMIN_USER PK_ADMIN_SSH_PUBKEY
-  PK_CONTROLLER_URL PK_ENROLLMENT_TOKEN PK_DEVICE_NAME PK_TIMEZONE PK_KEYBOARD)
+required=(PK_HOSTNAME PK_ADMIN_USER PK_ADMIN_SSH_PUBKEY PK_CONTROLLER_URL PK_ENROLLMENT_TOKEN
+  PK_DEVICE_NAME PK_TIMEZONE PK_KEYBOARD)
+# Wi-Fi is all three or none: without it, the tablet uses a network cable only.
+wifi_keys=(PK_WIFI_SSID PK_WIFI_PSK PK_WIFI_COUNTRY)
+wifi=false
+for k in "${wifi_keys[@]}"; do [ -z "${cfg[$k]:-}" ] || wifi=true; done
+! $wifi || required+=("${wifi_keys[@]}")
 missing=()
 for k in "${required[@]}"; do [ -n "${cfg[$k]:-}" ] || missing+=("$k"); done
 [ ${#missing[@]} -eq 0 ] || die "missing in $(basename "$env_file"): ${missing[*]}"
@@ -67,16 +76,19 @@ case ${cfg[PK_ADMIN_USER]} in
 esac
 [[ ${cfg[PK_ADMIN_SSH_PUBKEY]} =~ ^(ssh-|ecdsa-|sk-) ]] || die "PK_ADMIN_SSH_PUBKEY doesn't look like a public key"
 [[ ${cfg[PK_CONTROLLER_URL]} =~ ^https?://[^/]+/?$ ]] || die "PK_CONTROLLER_URL must be like https://panelkeeper.example.com"
+[[ ${cfg[PK_CONTROLLER_URL]} == https://* ]] || $insecure ||
+  die "PK_CONTROLLER_URL is http://, so the tablet would send its setup code and credentials unencrypted; use https://, or pass --insecure for a test controller"
 [[ ${cfg[PK_ENROLLMENT_TOKEN]} == pk_enr_* ]] || die "PK_ENROLLMENT_TOKEN must start with pk_enr_"
-[[ ${cfg[PK_WIFI_COUNTRY]} =~ ^[A-Z]{2}$ ]] || die "PK_WIFI_COUNTRY must be a two-letter country code"
+! $wifi || [[ ${cfg[PK_WIFI_COUNTRY]} =~ ^[A-Z]{2}$ ]] || die "PK_WIFI_COUNTRY must be a two-letter country code"
 # An IANA name, and one this machine knows if it has the time zone database.
 tz=${cfg[PK_TIMEZONE]}
 [[ $tz =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$ ]] && { [ ! -d /usr/share/zoneinfo ] || [ -f "/usr/share/zoneinfo/$tz" ]; } ||
   die "PK_TIMEZONE '$tz' is not a time zone; use a name like Europe/Copenhagen or Etc/UTC"
-# The console keyboard layout only, as autoinstall's keyboard.layout takes it: us, dk, gb, latam …
+# A layout only (no variant), as autoinstall's keyboard.layout takes it: us, dk, gb, latam …
 [[ ${cfg[PK_KEYBOARD]} =~ ^[a-z]{2,8}$ ]] || die "PK_KEYBOARD '${cfg[PK_KEYBOARD]}' is not a keyboard layout; use one like us, gb, de or dk"
-psk_len=${#cfg[PK_WIFI_PSK]}
-[ "$psk_len" -ge 8 ] && [ "$psk_len" -le 63 ] || die "PK_WIFI_PSK must be 8–63 characters (WPA2 passphrase)"
+psk=${cfg[PK_WIFI_PSK]:-}
+psk_len=${#psk}
+! $wifi || { [ "$psk_len" -ge 8 ] && [ "$psk_len" -le 63 ]; } || die "PK_WIFI_PSK must be 8–63 characters (WPA2 passphrase)"
 tarball=${cfg[PK_AGENT_TARBALL]}
 [[ $tarball = /* ]] || tarball=$here/$tarball
 [ -f "$tarball" ] || die "no agent tarball at $tarball; run: pnpm --filter @panelkeeper/agent-linux build --fetch-node"
@@ -149,4 +161,6 @@ xorriso -indev "$iso" -outdev "$target" \
 chmod 600 "$target"
 # "4 GB" sticks hold 3.8 GB or a little more.
 [ "$(stat -c %s "$target")" -le 3800000000 ] || echo "build.sh: warning: the image is too big for a 4 GB stick" >&2
-echo "wrote $target ($(du -h "$target" | cut -f1)). It contains the Wi-Fi key and enrollment token: keep it private."
+secrets="the enrollment token"
+! $wifi || secrets="the Wi-Fi key and $secrets"
+echo "wrote $target ($(du -h "$target" | cut -f1)). It contains $secrets: keep it private."
