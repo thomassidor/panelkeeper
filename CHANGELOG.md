@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- A website: one page on what Panelkeeper is, the admin page, the Homey app, the tablets it runs on,
+  the demo and the guides, in `website/` (`pnpm site` to see it), published by GitHub Pages.
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
   page and a **Get started** checklist; a panel's page has Overview, Settings and Activity tabs,
   and everything that is saved is on Settings.

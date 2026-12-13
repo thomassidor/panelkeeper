@@ -22,6 +22,7 @@ your change touches before you write code.
 | `homey-app/`          | Homey SDK v3 app                                       | [docs/06-homey-app.md](docs/06-homey-app.md)                 |
 | `tools/simulator/`    | Fake tablets; the main integration-test harness        | [docs/01-architecture.md](docs/01-architecture.md)           |
 | `deploy/`             | Compose file, settings template, deployment guides     | [deploy/README.md](deploy/README.md)                         |
+| `website/`            | The project's website (GitHub Pages)                   | [website/README.md](website/README.md)                       |
 
 The look and the words of everything people see: [docs/design.md](docs/design.md).
 
@@ -33,6 +34,7 @@ pnpm demo                         # controller + 3 simulated tablets at http://1
 pnpm check                        # typecheck, lint, format check, all Vitest tests: what CI runs
 pnpm vitest run controller/test/ui.test.ts   # one test file
 pnpm gen:schemas                  # after changing protocol types; CI fails if the schemas are stale
+pnpm site                         # the website at http://127.0.0.1:8480
 pnpm sim --controller <url> --count 3 --platform linux --enroll <token>   # fake tablets against any controller
 ```
 

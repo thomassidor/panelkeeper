@@ -2,6 +2,7 @@ pnpm-lock.yaml
 # Made by the Homey CLI from .homeycompose
 homey-app/app.json
 dist/
+website/_site/
 agent-android/**/build/
 agent-android/.gradle/
 coverage/

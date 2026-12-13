@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Panelkeeper: self-hosted management for wall-mounted tablets</title>
+    <meta
+      name="description"
+      content="Kiosk screens you set up once, then run from a web page and from Homey, on your own network, without a cloud service. Linux and Android tablets, signed updates, Apache 2.0."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#1F4E5F" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Panelkeeper" />
+    <meta
+      property="og:description"
+      content="Self-hosted management for wall-mounted tablets. Linux and Android kiosks, made for Homey, signed updates, no cloud."
+    />
+    <meta property="og:image" content="images/social-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="brand/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/instrument-sans-600.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="fonts/instrument-sans-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="site.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brandline" href="#main" aria-label="Panelkeeper, to the top">
+          <img src="brand/mark-night.svg" width="32" height="32" alt="" />
+          <span>Panelkeeper</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a href="#features">Features</a>
+          <a href="#homey">Homey</a>
+          <a href="#how">How it works</a>
+          <a href="#hardware">Hardware</a>
+          <a href="#start">Get started</a>
+        </nav>
+        <a class="gh" href="https://github.com/thomassidor/panelkeeper">
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero band">
+        <div class="wrap hero-grid">
+          <div class="hero-text">
+            <p class="eyebrow">
+              <span class="dot on" aria-hidden="true"></span> Version 0.2 · open source · Apache 2.0
+            </p>
+            <h1>Wall tablets you set up once, then simply look after.</h1>
+            <p class="lead">
+              Panelkeeper is self-hosted management for wall-mounted tablets. Kiosk screens you run
+              from a web page and from <a href="https://homey.app">Homey</a>, on your own network,
+              without a cloud service.
+            </p>
+            <div class="row">
+              <a class="btn glow" href="#try">Try the demo</a>
+              <a
+                class="btn on-brand"
+                href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md"
+                >Read the guide</a
+              >
+            </div>
+            <ul class="facts" aria-label="At a glance">
+              <li><b>Linux</b> and <b>Android</b> tablets</li>
+              <li>Controller in <b>Docker</b></li>
+              <li>Updates <b>signed by you</b></li>
+            </ul>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="tablet tablet-back">
+              <div class="pane">
+                <img src="images/screens/hallway.jpg" width="1280" height="800" alt="" />
+              </div>
+            </div>
+            <div class="tablet tablet-front">
+              <div class="pane">
+                <img src="images/screens/kitchen.jpg" width="1280" height="800" alt="" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="band">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Everything a wall tablet needs, and nothing it doesn't</h2>
+            <p class="lead">
+              A controller you run at home, a small agent on each tablet, and an app for Homey. The
+              tablet shows your dashboard all day; Panelkeeper keeps it that way.
+            </p>
+          </div>
+          <div class="grid cols-3">
+            <article class="card feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="7" y="2" width="10" height="7" rx="1" />
+                <path d="M5 9h14v8a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z" />
+                <path d="M10 5h.01M14 5h.01" />
+              </svg>
+              <h3>Set up a tablet in minutes</h3>
+              <p>
+                A USB installer turns an x86-64 tablet into a Linux kiosk. An Android tablet sets
+                itself up from a QR code. Either one joins with a one-time setup code.
+              </p>
+            </article>
+            <article class="card feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="14" rx="2" />
+                <path d="M8 22h8M12 18v4" />
+                <circle cx="12" cy="11" r="3" />
+              </svg>
+              <h3>See and control every panel</h3>
+              <p>
+                What it shows, its battery and Wi-Fi, its screen live, with remote touch and keys,
+                and its cameras. Reload a page or show another one from anywhere.
+              </p>
+            </article>
+            <article class="card feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+              </svg>
+              <h3>Brightness that follows the day</h3>
+              <p>
+                A schedule per panel dims it at night and brightens it in the morning. The camera
+                can wake the screen when someone walks up to it.
+              </p>
+            </article>
+            <article class="card feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 11 12 3l9 8" />
+                <path d="M5 9.5V21h14V9.5" />
+                <path d="M9 21v-6h6v6" />
+              </svg>
+              <h3>Made for Homey</h3>
+              <p>
+                Panels become Homey devices with Flow cards, camera pictures or live video, a widget
+                for dashboards, and a motion sensor from person detection on the tablet's camera.
+              </p>
+            </article>
+            <article class="card feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z" />
+                <path d="m8.5 12 2.5 2.5 4.5-5" />
+              </svg>
+              <h3>Updates signed by you</h3>
+              <p>
+                You build and sign the tablets' software and install it from the admin page. A Linux
+                tablet undoes an update that fails by itself.
+              </p>
+            </article>
+            <article class="card feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="11" width="16" height="11" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              <h3>Yours, on your network</h3>
+              <p>
+                No cloud service and no account. Tablets only connect out to your controller and
+                open no network ports, and the admin page works without the internet.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="admin" class="band alt">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>One page for all your panels</h2>
+            <p class="lead">
+              Each panel with its live screen, battery, brightness, the page it shows and its
+              software version. Lit means online.
+            </p>
+          </div>
+          <figure class="browser">
+            <div class="browser-bar" aria-hidden="true">
+              <i></i><i></i><i></i><span>panelkeeper.home.example.com</span>
+            </div>
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="images/panels-dark.png" />
+              <img
+                src="images/panels.png"
+                width="2560"
+                height="960"
+                loading="lazy"
+                alt="The Panels page: four tablets, each with its live screen, battery, brightness, the page it shows and its software version"
+              />
+            </picture>
+          </figure>
+          <div class="shots">
+            <figure>
+              <img
+                class="shot"
+                src="images/panel-overview.png"
+                width="2560"
+                height="1720"
+                loading="lazy"
+                alt="A panel's Overview tab: the live screen with cameras to pick from, the screen's brightness for now and its schedule for the day, and a health verdict per part"
+              />
+              <figcaption>
+                A panel's page: its live screen (or a camera), brightness and schedule, and how each
+                part is doing.
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                class="shot"
+                src="images/phone-overview.png"
+                width="780"
+                height="1396"
+                loading="lazy"
+                alt="The same page on a phone"
+              />
+              <figcaption>It works on a phone too, for the hallway the panel hangs in.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="homey" class="band">
+        <div class="wrap split">
+          <div class="split-text">
+            <p class="eyebrow">The Homey app</p>
+            <h2>Your panels, as Homey devices</h2>
+            <p class="lead">
+              The app talks only to your controller, never to the tablets. Each panel turns up in
+              Homey with its screen, its battery and its cameras.
+            </p>
+            <ul class="ticks">
+              <li>The screen on and off, and its brightness</li>
+              <li>Battery level, low battery and charging</li>
+              <li>The screen as a picture, and each camera as live video</li>
+              <li>A motion sensor that turns on when the camera sees a person</li>
+              <li>A <em>Needs attention</em> alarm while a page fails to load</li>
+              <li>A Panels widget for your Homey dashboards</li>
+            </ul>
+            <div class="flow" aria-label="Flow cards">
+              <div>
+                <b>When</b> a person is seen · the panel was touched · its page failed to load
+              </div>
+              <div><b>And</b> the panel is online · its screen is on · it is charging</div>
+              <div><b>Then</b> show a page · set the brightness · reload it</div>
+            </div>
+            <p class="note">In English, Dutch, German and Danish. Needs Homey Pro.</p>
+          </div>
+          <img
+            class="homey-art"
+            src="images/homey.png"
+            width="1000"
+            height="700"
+            loading="lazy"
+            alt="Two wall tablets on a teal background, each showing a home dashboard"
+          />
+        </div>
+      </section>
+
+      <section id="how" class="band alt">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>How it fits together</h2>
+            <p class="lead">
+              Homey, browsers and tablets only talk to the controller. Nothing talks to a tablet
+              directly, and tablets open no network ports.
+            </p>
+          </div>
+          <figure class="diagram">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="images/architecture-dark.svg" />
+              <img
+                src="images/architecture.svg"
+                width="960"
+                height="330"
+                loading="lazy"
+                alt="The admin page, the Homey app and your scripts talk to the controller over HTTPS. The controller runs in Docker on your network. Linux and Android tablets each open a WebSocket to the controller."
+              />
+            </picture>
+          </figure>
+          <div class="grid cols-3 parts">
+            <div>
+              <h3>The controller</h3>
+              <p>
+                One Docker container on a NAS, a mini PC or a Raspberry Pi. It serves the admin page
+                and a REST API for Homey and your own scripts, and keeps its data in SQLite, backed
+                up as plain files.
+              </p>
+            </div>
+            <div>
+              <h3>The agents</h3>
+              <p>
+                A Node.js agent with Chrome in kiosk mode on Linux; a device-owner app on Android.
+                Each keeps one WebSocket open to the controller and does what it is told.
+              </p>
+            </div>
+            <div>
+              <h3>Person detection</h3>
+              <p>
+                A small model looks for people in the tablet's camera, on the tablet or on the
+                controller, and never in a cloud. It wakes the screen and drives Homey's motion
+                sensor.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="hardware" class="band">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Tablets it runs on</h2>
+            <p class="lead">
+              It runs every day on the two tablets it was built for. Others should work if they meet
+              the requirements; tell us how yours does with a
+              <a href="https://github.com/thomassidor/panelkeeper/issues/new?template=hardware.yml"
+                >hardware report</a
+              >.
+            </p>
+          </div>
+          <div class="grid cols-2">
+            <article class="card hw">
+              <div class="hw-head">
+                <span class="chip">Linux</span
+                ><span class="ok-line"><span class="dot on" aria-hidden="true"></span> Tested</span>
+              </div>
+              <h3>Dell Venue 11 Pro 7130</h3>
+              <p>
+                Ubuntu Server 24.04 from the USB installer. Wi-Fi, touch, backlight, both cameras
+                with hardware H.264, battery level, charging and health.
+              </p>
+              <p class="needs">
+                <b>Any x86-64 tablet with</b> 64-bit UEFI, about 4 GB of RAM and 20 GB of storage,
+                and Wi-Fi that Ubuntu 24.04 knows. Intel graphics for hardware video.
+              </p>
+            </article>
+            <article class="card hw">
+              <div class="hw-head">
+                <span class="chip">Android</span
+                ><span class="ok-line"><span class="dot on" aria-hidden="true"></span> Tested</span>
+              </div>
+              <h3>Samsung Galaxy Tab A7 10.4</h3>
+              <p>
+                Android 12, stock One UI. QR setup, kiosk, screen and brightness, screenshots, both
+                cameras, remote touch and keys, updates.
+              </p>
+              <p class="needs">
+                <b>Any Android 11 tablet or newer</b> on its maker's firmware that can be set up as
+                a fully managed device from a QR code, after a factory reset.
+              </p>
+            </article>
+          </div>
+          <p class="more">
+            <a href="https://github.com/thomassidor/panelkeeper/blob/main/docs/hardware.md"
+              >Requirements and known limits →</a
+            >
+          </p>
+        </div>
+      </section>
+
+      <section id="try" class="band night">
+        <div class="wrap split">
+          <div class="split-text">
+            <h2>Try it in a minute</h2>
+            <p class="lead">
+              The demo runs the real controller with three simulated tablets, in memory. Nothing is
+              saved, and Ctrl+C ends it. You need Node.js 24 and git.
+            </p>
+            <p class="note">
+              Then open <code>http://127.0.0.1:8470</code>; the password is
+              <code>panelkeeper</code>.
+            </p>
+          </div>
+          <div class="term">
+            <div class="term-bar">
+              <span>Terminal</span
+              ><button type="button" class="copy" data-copy="term-code">Copy</button>
+            </div>
+            <pre id="term-code"><code>git clone https://github.com/thomassidor/panelkeeper
+cd panelkeeper
+corepack enable &amp;&amp; pnpm install
+pnpm demo</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="start" class="band">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Put one on your wall</h2>
+            <p class="lead">
+              Plan an hour for the controller and the first tablet. You need a machine on your
+              network that runs Docker, a name for the controller with a trusted HTTPS certificate
+              (it can be one that only works at home), and a computer with git and Node.js 24.
+            </p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md"
+                  >Getting started</a
+                >
+              </h3>
+              <p>From nothing to a tablet on the wall, step by step. Start here.</p>
+            </li>
+            <li>
+              <h3>
+                <a href="https://github.com/thomassidor/panelkeeper/blob/main/deploy/README.md"
+                  >Run the controller</a
+                >
+              </h3>
+              <p>The Docker image, HTTPS, settings and backups, with a guide for a Synology NAS.</p>
+            </li>
+            <li>
+              <h3>
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/installer-linux/README.md"
+                  >Set up the tablets</a
+                >
+              </h3>
+              <p>
+                The Linux USB installer, or the
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/agent-android/README.md"
+                  >Android app</a
+                >
+                from a QR code.
+              </p>
+            </li>
+            <li>
+              <h3>
+                <a href="https://github.com/thomassidor/panelkeeper/blob/main/homey-app/README.md"
+                  >Connect Homey</a
+                >
+              </h3>
+              <p>A token from the admin page, and the panels turn up as devices.</p>
+            </li>
+            <li>
+              <h3>
+                <a href="https://github.com/thomassidor/panelkeeper/blob/main/docs/updates.md"
+                  >Keep them up to date</a
+                >
+              </h3>
+              <p>Your signing keys, and installing updates on the tablets.</p>
+            </li>
+          </ol>
+          <aside class="card status">
+            <span class="badge">0.2</span>
+            <p>
+              <b>The first public release.</b> Expect rough edges, and breaking changes between
+              minor versions while at 0.x. Read
+              <a href="https://github.com/thomassidor/panelkeeper/blob/main/SECURITY.md"
+                >SECURITY.md</a
+              >
+              before you put the controller on a network you share.
+            </p>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <div class="brandline">
+          <img src="brand/mark-night.svg" width="28" height="28" alt="" />
+          <span>Panelkeeper</span>
+        </div>
+        <nav aria-label="Project">
+          <a href="https://github.com/thomassidor/panelkeeper">Source</a>
+          <a href="https://github.com/thomassidor/panelkeeper/releases">Releases</a>
+          <a href="https://github.com/thomassidor/panelkeeper/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/thomassidor/panelkeeper/blob/main/CONTRIBUTING.md"
+            >Contributing</a
+          >
+          <a href="https://github.com/thomassidor/panelkeeper/tree/main/docs">Design</a>
+        </nav>
+        <p class="fine">Apache License 2.0. Not affiliated with Athom; Homey is their trademark.</p>
+      </div>
+    </footer>
+  </body>
+</html>

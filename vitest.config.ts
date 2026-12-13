@@ -20,6 +20,7 @@ export default defineConfig({
       'controller/test/**/*.test.ts',
       'agent-linux/test/**/*.test.ts',
       'homey-app/test/**/*.test.ts',
+      'website/test/**/*.test.ts',
     ],
   },
 });
