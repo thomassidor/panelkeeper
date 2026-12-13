@@ -204,7 +204,8 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     - switches `current`, restarts the agent, and restarts the kiosk if a system file changed;
     - waits up to 60 seconds for the new agent to be accepted by the controller, and checks that
       the kiosk stays up. If not, it restores every file and the old version, which then reports
-      why. If the tablet loses power meanwhile, `panelkeeper-update-recover.service` restores it
+      why. Units that the release dropped, and so disabled and stopped, are enabled and started
+      again if they were before (`trial.json` lists them). If the tablet loses power meanwhile, `panelkeeper-update-recover.service` restores it
       at the next boot, before the agent starts.
 
     It is Python with only what Ubuntu itself installs (`python3`, `openssl`), so no update to
