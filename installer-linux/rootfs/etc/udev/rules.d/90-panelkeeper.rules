@@ -1,3 +1,10 @@
 # Let the agent (group video) set the backlight and the battery charge limit.
 ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/sh -c 'chgrp video /sys%p/brightness /sys%p/bl_power; chmod g+w /sys%p/brightness /sys%p/bl_power'"
 ACTION=="add", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="/bin/sh -c '[ -e /sys%p/charge_control_end_threshold ] && chgrp video /sys%p/charge_control_end_threshold && chmod g+w /sys%p/charge_control_end_threshold || true'"
+
+# Let the agent (group panelkeeper) read touchscreens, to wake the screen on a touch, without the
+# input group, which would let it read keyboards too. Read only: writing to an evdev node injects
+# events. sway gets its devices through logind, whatever their group.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", GROUP="panelkeeper", MODE="0640"
+# The agent also takes a device with "touch" in its name for one (agent-linux/src/touch.ts).
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}!="1", ATTRS{name}=="*[Tt]ouch*", GROUP="panelkeeper", MODE="0640"

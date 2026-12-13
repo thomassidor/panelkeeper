@@ -12,12 +12,14 @@ trap 'exit 1' HUP INT TERM
 log() { echo "panelkeeper: $*"; }
 
 log "creating users"
+# Neither is in the input group, which reads every keystroke: sway gets its devices through
+# logind, and the agent reads touchscreens only, by a udev rule (90-panelkeeper.rules).
 id panelkeeper >/dev/null 2>&1 ||
   useradd --system --home-dir /var/lib/panelkeeper --no-create-home --shell /usr/sbin/nologin \
-    --groups video,input,render panelkeeper
+    --groups video,render panelkeeper
 id kiosk >/dev/null 2>&1 ||
   useradd --system --create-home --home-dir /var/lib/panelkeeper-kiosk --shell /usr/sbin/nologin \
-    --groups video,input,render kiosk
+    --groups video,render kiosk
 
 # The admin logs in with an SSH key only and has no usable password, so sudo can't ask for one.
 admin=$(cat "$P/admin-user")

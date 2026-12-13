@@ -183,7 +183,7 @@ qemu() {
     -drive if=pflash,format=raw,file="$work/OVMF_VARS.fd" \
     -drive if=virtio,format=qcow2,file="$work/disk.qcow2" \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
-    -device virtio-vga -display none \
+    -device virtio-vga -display none -device virtio-multitouch-pci \
     -qmp unix:"$work/qmp.sock",server=on,wait=off \
     "$@"
 }
@@ -310,6 +310,18 @@ PY
 kiosk_ok || { screenshot "$work/screen.png" || true; die "kiosk not on the configured page (screen: out/vm/screen.png)"; }
 # What Chrome shows, captured through the agent (DevTools), independent of the VM's display.
 api "http://127.0.0.1:$port/api/v1/devices/$online/screen.jpg" -o "$work/page.jpg" && say "page as Chrome renders it: out/vm/page.jpg"
+# No user may read every input device (04-agent-linux.md Decision 35): the agent reads the
+# touchscreen through a udev rule, and sway gets it from logind.
+groups=$(vm_ssh 'id -nG kiosk; id -nG panelkeeper' | tr '\n' ' ')
+[[ " $groups " == *" input "* ]] && die "a user is in the input group: $groups"
+touch_log=$(vm_ssh 'sudo journalctl -b -o cat -u panelkeeper-agent | grep -i "touch"' || true)
+grep -Eq '^touchscreen: .*\(event[0-9]+\)$' <<<"$touch_log" || die "the agent didn't open the touchscreen: $touch_log"
+grep -Eq '^touchscreen [^(]*: |touch reader stopped' <<<"$touch_log" && die "the agent's touch reader failed: $touch_log"
+sway_touch=$(vm_ssh 'sudo -u kiosk sh -c "SWAYSOCK=\$(ls /run/user/\$(id -u)/sway-ipc.*.sock | head -n1) swaymsg -r -t get_inputs"' |
+  python3 -c 'import json,sys; print(sum(1 for d in json.load(sys.stdin) if d.get("type") == "touch"))') ||
+  die "couldn't ask sway for its inputs"
+[ "$sway_touch" -ge 1 ] || die "sway has no touchscreen"
+say "no user in the input group; the agent and sway both have the touchscreen"
 # Chrome's policy blocks file:// (04-agent-linux.md Decision 34). DevTools are off in the browser,
 # but the agent's connection on 127.0.0.1:9222 must still work: kiosk_ok and page.jpg went through
 # it, and so does this, which tries a file:// page and goes back.

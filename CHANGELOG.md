@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Linux tablets: the kiosk and the agent are no longer in the `input` group, which could read every
+  keystroke; the agent reads the touchscreen only, through a udev rule. Tablets installed before
+  keep the group until you run `sudo gpasswd -d kiosk input && sudo gpasswd -d panelkeeper input`
+  after updating, and restart.
 - Linux tablets: Chrome's DevTools and `file://` pages are blocked in the kiosk, so a keyboard at
   the tablet can't open them.
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
