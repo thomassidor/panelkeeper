@@ -189,7 +189,8 @@ qemu() {
     "$@"
 }
 # qmp screenshot FILE | qmp quit (like a power cut) |
-# qmp hold SECONDS (holds left Shift: harmless if it lands anywhere else)
+# qmp hold SECONDS (holds left Shift: harmless if it lands anywhere else) |
+# qmp keys CHORD... (presses each, e.g. f12 ctrl-shift-i)
 qmp() {
   python3 - "$work/qmp.sock" "$@" <<'PY'
 import json, socket, sys, time
@@ -207,6 +208,10 @@ if sys.argv[2] == "screenshot":
     cmd("screendump", filename=sys.argv[3], format="png")
 elif sys.argv[2] == "quit":
     cmd("quit")
+elif sys.argv[2] == "keys":
+    for chord in sys.argv[3:]:
+        cmd("send-key", keys=[{"type": "qcode", "data": k} for k in chord.split("-")])
+        time.sleep(0.5)
 else:
     key(True); time.sleep(float(sys.argv[3])); key(False)
 PY
@@ -331,9 +336,9 @@ sway_touch=$(vm_ssh 'sudo -u kiosk sh -c "SWAYSOCK=\$(ls /run/user/\$(id -u)/swa
   die "couldn't ask sway for its inputs"
 [ "$sway_touch" -ge 1 ] || die "sway has no touchscreen"
 say "no user in the input group; the agent and sway both have the touchscreen"
-# Chrome's policy blocks file:// (04-agent-linux.md Decision 34). DevTools are off in the browser,
-# but the agent's connection on 127.0.0.1:9222 must still work: kiosk_ok and page.jpg went through
-# it, and so does this, which tries a file:// page and goes back.
+# Chrome's policy blocks file:// (04-agent-linux.md Decision 34), and Chrome itself refuses DevTools
+# in the kiosk. The agent's connection on 127.0.0.1:9222 must still work: kiosk_ok and page.jpg
+# went through it, and so does this, which tries a file:// page and goes back.
 blocked=$(vm_ssh '/opt/panelkeeper/current/node --input-type=module -' <<'JS'
 const page = (await (await fetch('http://127.0.0.1:9222/json/list')).json()).find((t) => t.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -352,6 +357,12 @@ JS
 ) || die "couldn't reach Chrome's DevTools port in the VM"
 [[ $blocked == *ERR_BLOCKED_BY_ADMINISTRATOR* ]] || die "Chrome opened a file:// page: $blocked"
 say "Chrome's policy blocks file:// pages"
+# A DevTools window would be a devtools:// target. OK closes Chrome's "not allowed" notice.
+qmp keys f12 ctrl-shift-i ctrl-shift-j
+sleep 5
+vm_ssh 'curl -fsS -m 5 http://127.0.0.1:9222/json/list' | grep -q '"devtools://' && die "a key opened DevTools in the kiosk"
+qmp keys ret
+say "F12, Ctrl+Shift+I and Ctrl+Shift+J don't open DevTools"
 for _ in $(seq 24); do kiosk_ok && break; sleep 5; done
 kiosk_ok || die "kiosk not back on its page after the file:// test"
 # The VM's display redraws slowly (software rendering), so give it time before the screenshot.

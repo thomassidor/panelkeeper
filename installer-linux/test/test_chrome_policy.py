@@ -18,10 +18,11 @@ class ChromePolicy(unittest.TestCase):
     def test_translate_is_off(self):
         self.assertIs(policy()["TranslateEnabled"], False)
 
-    def test_devtools_are_off(self):
-        # 2: not available. The agent's own connection on 127.0.0.1:9222 is a command-line
-        # switch, not DevTools in the browser, and the VM test checks it still works.
-        self.assertEqual(policy()["DeveloperToolsAvailability"], 2)
+    def test_leaves_devtools_to_chrome(self):
+        # DeveloperToolsAvailability 2 also hides every page from the agent's connection on
+        # 127.0.0.1:9222, so the kiosk can't be driven. Chrome already refuses DevTools in the
+        # kiosk without it; the VM test presses F12 to check (Decision 34).
+        self.assertNotIn("DeveloperToolsAvailability", policy())
 
     def test_file_urls_are_blocked(self):
         self.assertIn("file://*", policy()["URLBlocklist"])
