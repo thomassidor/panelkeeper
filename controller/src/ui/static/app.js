@@ -345,16 +345,6 @@ async function devicesPage() {
 
 // --------------------------------------------------------------------------- device detail
 
-/** A labelled line on the Live tab: the label in one column, the control in the next. */
-const control = (label, el, hint) =>
-  h(
-    'div',
-    { class: 'control' },
-    h('span', { class: 'small muted' }, label),
-    el,
-    hint && h('span', { class: 'small muted hint' }, hint),
-  );
-
 /** A camera's name, numbered if another has the same. Linux calls one "Name: Nam", cut short. */
 function cameraName(cameras, i) {
   const names = cameras.map((c) => c.label.split(':')[0].trim() || c.id);
@@ -530,10 +520,112 @@ function describeEvent(type, data) {
 }
 
 const TABS = [
-  ['live', 'Live'],
+  ['overview', 'Overview'],
   ['settings', 'Settings'],
   ['activity', 'Activity'],
 ];
+
+/** A small stroke icon; `paths` is fixed markup from this file, never from a device. */
+function icon(paths) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('class', 'icon');
+  s.innerHTML = paths;
+  return s;
+}
+const ICON_EDIT = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>';
+const ICON_DOWN = '<path d="m6 9 6 6 6-6"/>';
+const ICON_EXPAND = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+
+/** When something happened, as a list of recent things says it: the time today, else the day. */
+function fmtWhen(iso) {
+  const t = new Date(iso);
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(t)) / 86_400_000);
+  const time = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (days === 0) return time;
+  if (days === 1) return `Yesterday ${time}`;
+  return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+// The brightness schedule as the agents work it out (packages/protocol/src/schedule.ts).
+const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const fmtMinutes = (m) =>
+  `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+function localMinutes(timeZone) {
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date());
+  } catch {
+    return localMinutes('UTC');
+  }
+  const get = (type) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return get('hour') * 60 + get('minute');
+}
+function inWindow(m, from, to) {
+  const a = toMinutes(from);
+  const b = toMinutes(to);
+  if (a === b) return false;
+  return a < b ? m >= a && m < b : m >= a || m < b;
+}
+const wantedAt = (display, m) =>
+  display.schedule.find((e) => inWindow(m, e.from, e.to))?.brightness ?? display.brightness;
+/** The day cut where the brightness changes: [{ from, to, value }] in minutes, 0 to 1440. */
+function scheduleSegments(display) {
+  const cuts = [
+    ...new Set([0, 1440, ...display.schedule.flatMap((e) => [toMinutes(e.from), toMinutes(e.to)])]),
+  ].sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const value = wantedAt(display, cuts[i]);
+    const last = out.at(-1);
+    if (last && last.value === value) last.to = cuts[i + 1];
+    else out.push({ from: cuts[i], to: cuts[i + 1], value });
+  }
+  return out;
+}
+/** The next time the scheduled brightness changes, within a day: { at, value } or null. */
+function nextChange(display, now) {
+  const current = wantedAt(display, now);
+  let best = null;
+  for (const e of display.schedule)
+    for (const at of [toMinutes(e.from), toMinutes(e.to)]) {
+      const ahead = (at - now + 1440) % 1440 || 1440;
+      const value = wantedAt(display, at);
+      if (value !== current && (!best || ahead < best.ahead)) best = { at, value, ahead };
+    }
+  return best;
+}
+
+/** Commands the admin runs to look at a panel: not worth a line among its recent events. */
+const LOOKING = new Set([
+  'cmd:screen.stream.start',
+  'cmd:camera.stream.start',
+  'cmd:screen.capture',
+  'cmd:camera.snapshot',
+  'cmd:input.touch',
+  'cmd:input.key',
+  'cmd:logs.tail',
+]);
+/** How a recent event is marked: error, warn, ok or muted. */
+function eventTone(type, data) {
+  if (type === 'device.offline') return 'warn';
+  if (type === 'device.online') return 'ok';
+  if (type === 'device.config.applied') return data.ok ? 'ok' : 'error';
+  if (type === 'deployment')
+    return data.status === 'failed' ? 'error' : data.status === 'done' ? 'ok' : 'muted';
+  const x = data.data ?? {};
+  if (data.event === 'kiosk.error' || data.event === 'agent.updateFailed') return 'error';
+  if (data.event === 'agent.log') return x.level === 'error' ? 'error' : 'warn';
+  if (data.event === 'kiosk.loaded') return 'ok';
+  return 'muted';
+}
 
 async function devicePage(id) {
   let d = await api(`/devices/${encodeURIComponent(id)}`);
@@ -541,11 +633,13 @@ async function devicePage(id) {
   const enc = encodeURIComponent(id);
   const cmd = (name, params = {}) =>
     api(`/devices/${enc}/commands`, { method: 'POST', body: { name, params } }).then((r) => {
+      reloadAudit();
       if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
       return r.data;
     });
   const has = (cap) => d.capabilities.includes(cap);
   let configErrors = null; // the settings the panel refused, from the last loadConfig
+  let artifacts = []; // uploaded updates, to tell whether this panel runs the newest
 
   // ------------------------------------------------------------------ header
   const dot = h('span', { class: 'dot' });
@@ -554,7 +648,16 @@ async function devicePage(id) {
   const showName = () =>
     nameBox.replaceChildren(
       title,
-      h('button', { class: 'small', onclick: editName, title: 'Rename this panel' }, 'Rename'),
+      h(
+        'button',
+        {
+          class: 'icon-button',
+          onclick: editName,
+          title: 'Rename',
+          'aria-label': 'Rename this panel',
+        },
+        icon(ICON_EDIT),
+      ),
     );
   function editName() {
     const input = h('input', {
@@ -590,40 +693,105 @@ async function devicePage(id) {
     input.select();
   }
   showName();
-  const statusLine = h('div', { class: 'muted small' });
-  const notices = h('div', { class: 'stack' });
-  const reboot = h(
+  // One line that says whether the panel is all right, then what it is.
+  const verdict = h('strong', { class: 'verdict' });
+  const subline = h('span', { class: 'muted' });
+  const statusLine = h('div', { class: 'status-line' }, verdict, subline);
+  const notices = h('div', { class: 'banners' });
+
+  const reloadBtn = h(
+    'button',
+    { onclick: action(() => cmd('kiosk.reload', {}), 'Page reloaded') },
+    'Reload page',
+  );
+  // More: actions that are rare, or that interrupt the panel.
+  const menuList = h('div', { class: 'menu-list', role: 'menu', hidden: true });
+  const moreBtn = h(
     'button',
     {
-      class: 'danger',
-      disabled: !has('device.reboot'),
-      title: has('device.reboot') ? null : 'This panel can’t be rebooted remotely',
-      onclick: action(async () => {
-        if (confirm(`Reboot ${d.name}? It will be back in about a minute.`))
-          await cmd('device.reboot', {});
-      }, 'Rebooting'),
+      class: 'more',
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      onclick: () => setMenu(menuList.hidden),
     },
-    'Reboot',
+    'More',
+    icon(ICON_DOWN),
   );
+  const menuBox = h('div', { class: 'menu' }, moreBtn, menuList);
+  function setMenu(open) {
+    menuList.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', String(open));
+    if (open) menuList.querySelector('button:not(:disabled)')?.focus();
+  }
+  menuBox.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !menuList.hidden) {
+      setMenu(false);
+      moreBtn.focus();
+    }
+  });
+  const onDocClick = (ev) => !menuBox.contains(ev.target) && setMenu(false);
+  document.addEventListener('click', onDocClick);
+  const menuItem = (text, hint, fn, danger) =>
+    h(
+      'button',
+      {
+        class: `menu-item ${danger ? 'danger' : ''}`,
+        role: 'menuitem',
+        onclick: (ev) => {
+          setMenu(false);
+          return fn(ev);
+        },
+      },
+      h('span', {}, text),
+      hint && h('span', { class: 'small muted' }, hint),
+    );
+  const menuItems = [
+    has('kiosk.maintenance') &&
+      menuItem(
+        'Maintenance mode for 10 min',
+        'Someone at the tablet can use its own settings',
+        action(() => cmd('kiosk.maintenance', { minutes: 10 }), 'Maintenance mode for 10 minutes'),
+      ),
+    has('kiosk') &&
+      menuItem(
+        'Clear the browser cache',
+        null,
+        action(() => cmd('kiosk.clearCache', {}), 'Cache cleared'),
+      ),
+    menuItem(
+      'Restart the Panelkeeper app',
+      'The page goes blank for a few seconds',
+      action(() => cmd('agent.restart', {}), 'Restarting the app'),
+    ),
+    has('device.reboot') && h('hr'),
+    has('device.reboot') &&
+      menuItem(
+        'Reboot the tablet…',
+        'Back in about a minute',
+        action(async () => {
+          if (confirm(`Reboot ${d.name}? It will be back in about a minute.`))
+            await cmd('device.reboot', {});
+        }, 'Rebooting'),
+        true,
+      ),
+  ].filter(Boolean);
+  menuList.replaceChildren(...menuItems);
+
   const header = h(
     'div',
     { class: 'page-head device-head' },
-    h('div', {}, h('h1', {}, dot, nameBox), statusLine),
-    h(
-      'div',
-      { class: 'row' },
-      h(
-        'button',
-        { onclick: action(() => cmd('kiosk.reload', {}), 'Page reloaded') },
-        'Reload page',
-      ),
-      reboot,
-    ),
+    h('div', { class: 'grow' }, h('h1', {}, dot, nameBox), statusLine),
+    h('div', { class: 'row' }, reloadBtn, menuBox),
   );
 
   // ------------------------------------------------------------------ tabs
+  // #live was the first tab's name before it became Overview: old links still land there.
   const tabFromHash = () =>
-    TABS.some(([t]) => `#${t}` === location.hash) ? location.hash.slice(1) : 'live';
+    location.hash === '#live'
+      ? 'overview'
+      : TABS.some(([t]) => `#${t}` === location.hash)
+        ? location.hash.slice(1)
+        : 'overview';
   let tab = tabFromHash();
   const tabLinks = TABS.map(([t, text]) =>
     h('a', { href: `#${t}`, role: 'tab', 'data-tab': t }, text),
@@ -644,10 +812,10 @@ async function devicePage(id) {
   const onHash = () => showTab(tabFromHash());
   window.addEventListener('hashchange', onHash);
 
-  // ------------------------------------------------------------------ live screen and cameras
-  // Each picture keeps its shape before its first frame arrives, so the page below it doesn't
-  // jump: the screen from the size the device reported, a camera at 4:3, and each takes its real
-  // shape from that first frame.
+  // ------------------------------------------------------------------ overview: the picture
+  // One frame shows the screen or one camera, chosen above it. Each picture keeps its shape
+  // before its first frame arrives, so the page below it doesn't jump: the screen from the size
+  // the device reported, a camera at 4:3, and each takes its real shape from that first frame.
   const shape = (img, w, h) => {
     if (w > 0 && h > 0) img.style.aspectRatio = `${w} / ${h}`;
   };
@@ -656,12 +824,67 @@ async function devicePage(id) {
   const screen = h('img', { class: 'screen', alt: 'Screen' });
   shape(screen, d.display?.width ?? 16, d.display?.height ?? 10);
   shapeFromFrame(screen);
-  let screenOn = true;
-  // Large view: the screen over the whole window, and the whole display where the browser allows.
+  const cameras = (has('camera') ? d.cameras : []).map((c, i, all) => {
+    const name = all.length > 1 ? cameraName(all, i) : 'camera';
+    const cam = {
+      id: c.id,
+      name,
+      img: h('img', { class: 'screen', alt: name, title: name, hidden: true }),
+    };
+    shape(cam.img, 4, 3);
+    shapeFromFrame(cam.img);
+    return cam;
+  });
+  let shown = 'screen'; // 'screen' or a camera id
+  const sources = [
+    { id: 'screen', name: 'Screen' },
+    ...cameras.map((c) => ({ id: c.id, name: capitalize(c.name) })),
+  ].map((s) => ({
+    ...s,
+    btn: h(
+      'button',
+      {
+        class: 'seg',
+        type: 'button',
+        onclick: () => {
+          shown = s.id;
+          syncMedia();
+        },
+      },
+      s.name,
+    ),
+  }));
+  const sourceSwitch =
+    sources.length > 1
+      ? h(
+          'div',
+          { class: 'segmented', role: 'group', 'aria-label': 'Show' },
+          ...sources.map((s) => s.btn),
+        )
+      : h('strong', {}, 'Screen');
+  const liveLabel = h('span', { class: 'live small muted' });
+  const frameNote = h('span', { class: 'frame-note' }, 'Offline: no live picture');
+  // Large view: the picture over the whole window, and the whole display where the browser allows.
   let large = false;
   const closeLarge = h('button', { class: 'close-large', onclick: () => setLarge(false) }, 'Close');
-  const screenBox = h('div', { class: 'screen-box' }, screen, closeLarge);
-  const largeBtn = h('button', { onclick: () => setLarge(true) }, 'Large view');
+  const screenBox = h(
+    'div',
+    { class: 'screen-box' },
+    screen,
+    ...cameras.map((c) => c.img),
+    frameNote,
+    closeLarge,
+  );
+  const largeBtn = h(
+    'button',
+    {
+      class: 'icon-button framed',
+      onclick: () => setLarge(true),
+      title: 'Large view',
+      'aria-label': 'Large view',
+    },
+    icon(ICON_EXPAND),
+  );
   function setLarge(on) {
     if (large === on) return;
     large = on;
@@ -675,59 +898,51 @@ async function devicePage(id) {
     if (!document.fullscreenElement) setLarge(false);
   };
   document.addEventListener('fullscreenchange', onFullscreenChange);
-  const screenBtn = h('button', {
-    onclick: () => {
-      screenOn = !screenOn;
-      syncMedia();
-    },
-  });
-  const cameras = (has('camera') ? d.cameras : []).map((c, i, all) => {
-    const name = all.length > 1 ? cameraName(all, i) : 'camera';
-    const cam = {
-      id: c.id,
-      name,
-      on: false,
-      img: h('img', { class: 'screen', alt: name, title: name, hidden: true }),
-    };
-    shape(cam.img, 4, 3);
-    shapeFromFrame(cam.img);
-    cam.btn = h('button', {
-      onclick: () => {
-        cam.on = !cam.on;
-        syncMedia();
-      },
-    });
-    return cam;
-  });
-  // Pictures stream only while the Live tab is in front and the window is visible.
+  const inputHint = h(
+    'p',
+    { class: 'small muted', hidden: true },
+    'Click or drag on the picture to touch the panel; typing and pasting go to it while the picture is selected.',
+  );
+  // Pictures stream only while the Overview is in front and the window is visible.
   function syncMedia() {
-    const visible = document.visibilityState === 'visible' && d.online && tab === 'live';
+    const visible = document.visibilityState === 'visible' && d.online && tab === 'overview';
     const want = (on, img, path) => {
       const src = on && visible ? `/api/v1/devices/${enc}/${path}` : '';
       if ((img.getAttribute('src') ?? '') !== src) {
         if (src) img.src = src;
         else img.removeAttribute('src');
       }
-      img.hidden = !on;
+      img.hidden = !on || !d.online;
     };
-    want(screenOn, screen, `screen.mjpeg?fps=4&maxWidth=${large ? 1920 : 1024}`);
-    largeBtn.hidden = !screenOn;
-    if (!screenOn) setLarge(false);
-    for (const c of cameras) {
-      want(c.on, c.img, `camera.mjpeg?fps=4&maxWidth=640&cameraId=${encodeURIComponent(c.id)}`);
-      c.btn.textContent = `${c.on ? 'Hide' : 'Show'} ${c.name}`;
+    want(shown === 'screen', screen, `screen.mjpeg?fps=4&maxWidth=${large ? 1920 : 1024}`);
+    for (const c of cameras)
+      want(
+        shown === c.id,
+        c.img,
+        `camera.mjpeg?fps=4&maxWidth=${large ? 1280 : 640}&cameraId=${encodeURIComponent(c.id)}`,
+      );
+    for (const s of sources) {
+      s.btn.setAttribute('aria-pressed', String(s.id === shown));
+      s.btn.disabled = !d.online;
     }
-    screenBtn.textContent = screenOn ? 'Hide screen' : 'Show screen';
+    const touch = has('input') && shown === 'screen';
+    liveLabel.textContent = !d.online ? 'Not live' : touch ? 'Live · touch on' : 'Live';
+    liveLabel.classList.toggle('on', d.online);
+    inputHint.hidden = !(touch && d.online);
+    frameNote.hidden = d.online;
+    screenBox.classList.toggle('offline', !d.online);
+    largeBtn.hidden = !d.online;
+    if (!d.online) setLarge(false);
   }
   document.addEventListener('visibilitychange', syncMedia);
 
   // Remote touch and keys on the live screen (protocol Decision 17). Commands go strictly in
-  // order, and a drag sends only its latest point while the previous one is on its way.
-  const inputHint = h(
-    'p',
-    { class: 'small muted', hidden: !has('input') },
-    'Click or drag on the screen to touch the panel. Typing and pasting go to the panel while the screen has focus.',
-  );
+  // order, and a drag sends only its latest point while the previous one is on its way. They
+  // skip cmd(), which reloads the recent history: touches aren't shown there.
+  const sendCmd = (name, params) =>
+    api(`/devices/${enc}/commands`, { method: 'POST', body: { name, params } }).then((r) => {
+      if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    });
   if (has('input')) {
     screen.tabIndex = 0;
     screen.classList.add('remote');
@@ -740,7 +955,7 @@ async function devicePage(id) {
       lastError = Date.now();
     };
     const send = (name, params) => {
-      chain = chain.then(() => cmd(name, params)).catch(failed);
+      chain = chain.then(() => sendCmd(name, params)).catch(failed);
     };
     const sendMove = (point) => {
       if (pendingMove) return void (pendingMove.point = point);
@@ -749,7 +964,7 @@ async function devicePage(id) {
         .then(() => {
           const { point: p } = pendingMove;
           pendingMove = null;
-          return cmd('input.touch', { action: 'move', ...p });
+          return sendCmd('input.touch', { action: 'move', ...p });
         })
         .catch(failed);
     };
@@ -823,24 +1038,137 @@ async function devicePage(id) {
     });
   }
 
-  // ------------------------------------------------------------------ live: status
-  const statusBox = h('dl', { class: 'kv' });
-  // ------------------------------------------------------------------ live: quick actions
-  // Nothing here is saved: the saved start page and brightness are on the Settings tab.
-  const powerBtn = h('button', {
-    onclick: action(async () => {
-      const on = d.state?.screen?.on === false;
-      await cmd('display.setPower', { on });
-      toast(on ? 'Screen on' : 'Screen off');
-    }),
+  // ------------------------------------------------------------------ overview: what it shows
+  // Opening a page once isn't saved; the start page is on the Settings tab.
+  const showTitle = h('div', { class: 'showing-title' });
+  const showUrl = h('div', { class: 'mono small muted break' });
+  const openUrl = h('input', {
+    type: 'url',
+    placeholder: 'https://…',
+    'aria-label': 'Page to open once',
   });
+  const openForm = h(
+    'form',
+    {
+      class: 'stack open-once',
+      hidden: true,
+      onsubmit: action(async (ev) => {
+        ev.preventDefault();
+        if (!openUrl.reportValidity()) return;
+        await cmd('kiosk.loadUrl', { url: openUrl.value });
+        openUrl.value = '';
+        openForm.hidden = true;
+      }, 'Page opened'),
+    },
+    h('div', { class: 'url-row' }, openUrl, h('button', { type: 'submit' }, 'Open')),
+    h(
+      'span',
+      { class: 'small muted' },
+      'Not saved: the panel goes back to its start page when its settings change or it restarts.',
+    ),
+  );
+  const openOnceBtn = h(
+    'button',
+    {
+      class: 'link',
+      type: 'button',
+      onclick: () => {
+        openForm.hidden = !openForm.hidden;
+        if (!openForm.hidden) openUrl.focus();
+      },
+    },
+    'Open another page once',
+  );
+  const showing = h(
+    'div',
+    { class: 'showing' },
+    h('div', { class: 'grow' }, h('div', { class: 'small muted' }, 'Showing'), showTitle, showUrl),
+    h(
+      'div',
+      { class: 'row links' },
+      openOnceBtn,
+      h('a', { href: '#settings' }, 'Change start page'),
+    ),
+  );
+
+  // ------------------------------------------------------------------ overview: recently
+  // The panel's recent events (kept by the controller, Decision 32) and its history from the
+  // audit log, newest first, in words.
+  let recentEvents = d.recentEvents ?? [];
+  let recentAudit = [];
+  const recentList = h('ol', { class: 'recent' });
+  function renderRecent() {
+    const fromEvents = recentEvents.flatMap((e) => {
+      if (e.type === 'deployment') return []; // the audit log has these, also after a restart
+      if (e.type === 'device.config.applied' && e.ok) return []; // the change itself is listed
+      if (e.event === 'person' && e.data?.present !== true) return [];
+      if (e.event === 'agent.log' && !['warn', 'error'].includes(e.data?.level)) return [];
+      const { text, routine } = describeEvent(e.type, e);
+      return routine ? [] : [{ ts: e.ts, text, who: null, tone: eventTone(e.type, e) }];
+    });
+    const fromAudit = recentAudit
+      .filter((e) => !LOOKING.has(e.action))
+      .map((e) => ({
+        ts: e.ts,
+        text: describeAudit(e),
+        who:
+          e.actor === 'controller' || e.actor === 'detection' ? null : `by ${actorLabel(e.actor)}`,
+        tone: e.result?.ok === false ? 'error' : 'accent',
+      }));
+    const items = [...fromEvents, ...fromAudit]
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))
+      .slice(0, 6);
+    recentList.replaceChildren(
+      ...(items.length
+        ? items.map((e) =>
+            h(
+              'li',
+              {},
+              h('span', { class: 'small muted nowrap', title: fmtTime(e.ts) }, fmtWhen(e.ts)),
+              h('span', { class: `mark ${e.tone}` }),
+              h(
+                'span',
+                {},
+                e.text,
+                e.who ? h('span', { class: 'small muted' }, ` ${e.who}`) : null,
+              ),
+            ),
+          )
+        : [h('li', { class: 'empty small muted' }, 'Nothing yet since the controller started.')]),
+    );
+  }
+  const reloadAudit = debounce(async () => {
+    ({ entries: recentAudit } = await api(`/audit?deviceId=${enc}&limit=20`).catch(() => ({
+      entries: recentAudit,
+    })));
+    renderRecent();
+  }, 300);
+
+  // ------------------------------------------------------------------ overview: screen
+  // Nothing here is saved: the saved brightness and schedule are on the Settings tab.
+  const screenLine = h('div', { class: 'small muted' });
+  const knob = h('span');
+  const powerSwitch = h(
+    'button',
+    {
+      class: 'switch',
+      role: 'switch',
+      'aria-label': 'Screen on',
+      onclick: action(async () => {
+        const on = d.state?.screen?.on === false;
+        await cmd('display.setPower', { on });
+        toast(on ? 'Screen on' : 'Screen off');
+      }),
+    },
+    knob,
+  );
   const nowBrightness = h('input', {
     type: 'range',
     min: 0,
     max: 100,
-    'aria-label': 'Brightness for now',
+    'aria-label': 'Brightness now',
   });
-  const nowBrightnessLabel = h('span', { class: 'small', style: 'min-width: 2.5rem' });
+  const nowBrightnessLabel = h('strong', {});
   nowBrightness.addEventListener(
     'input',
     () => (nowBrightnessLabel.textContent = `${nowBrightness.value}%`),
@@ -849,173 +1177,339 @@ async function devicePage(id) {
     'change',
     action(() => cmd('display.setBrightness', { value: Number(nowBrightness.value) })),
   );
-  const openUrl = h('input', {
-    type: 'url',
-    placeholder: 'https://…',
-    'aria-label': 'Page to open',
-  });
-  const openForm = h(
-    'form',
-    {
-      class: 'url-row',
-      onsubmit: action(async (ev) => {
-        ev.preventDefault();
-        if (!openUrl.reportValidity()) return;
-        await cmd('kiosk.loadUrl', { url: openUrl.value });
-        openUrl.value = '';
-      }, 'Page opened'),
-    },
-    openUrl,
-    h('button', { type: 'submit' }, 'Open'),
+  const brightHint = h('div', { class: 'small muted' });
+  const scheduleBox = h('div', { class: 'schedule' });
+  const screenFacts = h('dl', { class: 'kv small' });
+  const screenCard = h(
+    'section',
+    { class: 'card' },
+    h('div', { class: 'card-head' }, h('div', {}, h('h2', {}, 'Screen'), screenLine), powerSwitch),
+    h(
+      'label',
+      { class: 'bright' },
+      h('span', { class: 'small muted' }, 'Brightness now'),
+      nowBrightnessLabel,
+    ),
+    nowBrightness,
+    brightHint,
+    scheduleBox,
+    screenFacts,
+    h('a', { class: 'small more-link', href: '#settings' }, 'Screen settings →'),
   );
-  const quick = h(
-    'div',
-    { class: 'card stack quick' },
-    h('h2', {}, 'Quick actions'),
-    h('div', {}, powerBtn),
-    control(
-      'Brightness for now',
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, nowBrightness), nowBrightnessLabel),
-      'Until the schedule or a setting changes it.',
-    ),
-    control(
-      'Open a page',
-      openForm,
-      'Not saved: the panel goes back to its start page when its settings change or it restarts.',
-    ),
-    has('kiosk.maintenance') &&
-      control(
-        'Maintenance',
-        h(
-          'div',
-          {},
+
+  /** Today's brightness as a bar: each part as bright as the schedule makes it, and now marked. */
+  function drawSchedule(display, now) {
+    if (!display?.schedule?.length) return scheduleBox.replaceChildren();
+    const bar = h('div', { class: 'sched-bar', role: 'img' });
+    const parts = scheduleSegments(display);
+    bar.setAttribute(
+      'aria-label',
+      `Brightness today: ${parts.map((p) => `${p.value}% from ${fmtMinutes(p.from)}`).join(', ')}`,
+    );
+    for (const p of parts) {
+      const part = h('span', {}, (p.to - p.from) / 1440 > 0.1 ? `${p.value}%` : '');
+      part.style.width = `${((p.to - p.from) / 1440) * 100}%`;
+      part.style.setProperty('--level', `${Math.round(12 + (p.value / 100) * 50)}%`);
+      bar.append(part);
+    }
+    const marker = h('i', { title: `Now, ${fmtMinutes(now)}` });
+    marker.style.left = `${(now / 1440) * 100}%`;
+    bar.append(marker);
+    scheduleBox.replaceChildren(
+      h('div', { class: 'small muted' }, 'Brightness today'),
+      bar,
+      h(
+        'div',
+        { class: 'sched-axis small muted' },
+        ...['00', '06', '12', '18', '24'].map((t) => h('span', {}, t)),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ overview: health
+  const healthNote = h('span', { class: 'small muted' });
+  const vitals = h('div', { class: 'vitals' });
+  const detailsBox = h('dl', { class: 'kv small' });
+  const healthCard = h(
+    'section',
+    { class: 'card' },
+    h('div', { class: 'card-head' }, h('h2', {}, 'Health'), healthNote),
+    vitals,
+    h('details', { class: 'more-details' }, h('summary', {}, 'More details'), detailsBox),
+  );
+  const vital = ({ label, value, sub, tone, meter }) => {
+    const bar = meter != null && h('b');
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, meter))}%`;
+    return h(
+      'div',
+      { class: `vital ${tone ?? ''}` },
+      h('div', { class: 'small muted' }, label),
+      h('div', { class: 'vital-value' }, value),
+      bar && h('div', { class: 'meter' }, bar),
+      sub && h('div', { class: 'small muted vital-sub' }, sub),
+    );
+  };
+
+  /** The newest update uploaded for this panel's platform, or null. */
+  const newestUpdate = () =>
+    artifacts
+      .filter((a) => a.platform === d.platform)
+      .sort((x, y) => Date.parse(y.uploadedAt) - Date.parse(x.uploadedAt))[0] ?? null;
+
+  // ------------------------------------------------------------------ the page, from the state
+  let bannersKey = null;
+  function renderState() {
+    const s = d.state ?? {};
+    const cfg = d.config;
+    dot.className = `dot ${d.online ? 'on' : ''}`;
+    dot.title = d.online ? 'Online' : 'Offline';
+
+    // What needs attention: what happened, then what to do (design.md §7).
+    const banner = (tone, heading, text, ...actions) =>
+      h(
+        'div',
+        { class: `banner ${tone}`, role: tone === 'error' ? 'alert' : null },
+        h('span', { class: 'banner-mark', 'aria-hidden': 'true' }, '!'),
+        h('div', { class: 'grow' }, h('strong', {}, heading), h('div', { class: 'small' }, text)),
+        actions.length ? h('div', { class: 'row' }, ...actions) : null,
+      );
+    const list = [];
+    const keys = [];
+    if (s.kiosk?.lastError && d.online) {
+      const retry = cfg?.kiosk?.reloadOnErrorS;
+      keys.push(['page', s.kiosk.lastError, retry]);
+      list.push(
+        banner(
+          'error',
+          'The page isn’t loading',
+          `${s.kiosk.lastError}. ${retry === 0 ? 'It won’t try again by itself.' : retry ? `It tries again every ${fmtDuration(retry)}.` : ''}`,
           h(
             'button',
             {
-              onclick: action(
-                () => cmd('kiosk.maintenance', { minutes: 10 }),
-                'Maintenance mode for 10 minutes',
-              ),
+              class: 'small primary',
+              onclick: action(() => cmd('kiosk.reload', {}), 'Page reloaded'),
             },
-            'Maintenance mode (10 min)',
+            'Reload now',
           ),
+          h('a', { class: 'button small', href: '#settings' }, 'Check the start page'),
         ),
-        'Leaves kiosk mode, so someone at the tablet can use its own settings.',
-      ),
-  );
+      );
+    }
+    if (configErrors) {
+      keys.push(['config', configErrors]);
+      list.push(
+        banner(
+          'error',
+          'The panel refused its settings',
+          configErrors.map((e) => `${e.path} ${e.message}`).join('; '),
+          h('a', { class: 'button small', href: '#settings' }, 'Open Settings'),
+        ),
+      );
+    }
+    const level = s.battery?.level;
+    if (d.online && level != null && level < 25 && s.battery.charging === false) {
+      keys.push(['battery', level]);
+      list.push(
+        banner(
+          'warn',
+          `Battery at ${level}% and not charging`,
+          'Check that the charger is plugged in.',
+        ),
+      );
+    }
+    const problems = list.length;
+    if (!d.online) {
+      keys.unshift(['offline', d.lastSeenAt]);
+      list.unshift(
+        banner(
+          'warn',
+          `${d.name} has been offline since ${fmtWhen(d.lastSeenAt)}`,
+          'Changes you make are saved and reach it when it’s back.',
+        ),
+      );
+    }
+    // Status reports come every few seconds: keep the drawn banners, and a click on one, if
+    // nothing in them changed.
+    const key = JSON.stringify([d.name, keys]);
+    if (key !== bannersKey) {
+      bannersKey = key;
+      notices.replaceChildren(...list);
+    }
 
-  // ------------------------------------------------------------------ activity: details
-  const detailsBox = h('dl', { class: 'kv small' });
-
-  function renderState() {
-    const s = d.state ?? {};
-    dot.className = `dot ${d.online ? 'on' : ''}`;
-    dot.title = d.online ? 'Online' : 'Offline';
-    const batt =
-      s.battery?.level != null
-        ? `Battery ${s.battery.level}%${s.battery.charging ? ', charging' : ''}`
-        : null;
-    statusLine.textContent = [
-      d.online ? 'Online' : `Offline · last seen ${ago(d.lastSeenAt)}`,
+    verdict.className = `verdict ${!d.online ? 'muted' : problems ? 'error' : 'ok'}`;
+    verdict.textContent = !d.online
+      ? 'Offline'
+      : problems
+        ? `${problems} ${problems === 1 ? 'thing needs' : 'things need'} attention`
+        : 'All good';
+    subline.textContent = [
+      d.online ? 'Online' : `Last seen ${ago(d.lastSeenAt)}`,
       platformName(d.platform),
-      batt,
+      d.model,
     ]
       .filter(Boolean)
       .join(' · ');
+    reloadBtn.disabled = !d.online;
+    for (const b of menuItems) if (b.tagName === 'BUTTON') b.disabled = !d.online;
 
-    // What needs attention, in words.
-    const list = [];
-    if (!d.online)
-      list.push(
-        h(
-          'p',
-          { class: 'notice warn' },
-          `${d.name} is offline. Changes you make are saved and reach it when it’s back.`,
-        ),
-      );
-    if (configErrors)
-      list.push(
-        h(
-          'p',
-          { class: 'notice error' },
-          `The panel refused its settings: ${configErrors.map((e) => `${e.path} ${e.message}`).join('; ')}. Fix them on the Settings tab.`,
-        ),
-      );
-    if (s.kiosk?.lastError)
-      list.push(h('p', { class: 'notice error' }, `The page didn’t load: ${s.kiosk.lastError}`));
-    notices.replaceChildren(...list);
+    // What it shows
+    showTitle.textContent = s.kiosk?.lastError
+      ? 'An error page'
+      : s.kiosk?.title || (s.kiosk?.url ? 'Untitled page' : '—');
+    showUrl.textContent = s.kiosk?.url ?? '';
+    openOnceBtn.disabled = !d.online;
+    if (!d.online) openForm.hidden = true;
 
-    // Status
-    const screenText = !s.screen
-      ? '—'
-      : s.screen.on === false
-        ? 'Off'
-        : `${s.screen.on === null ? 'Unknown' : 'On'} · brightness ${pct(s.screen.brightness)}`;
-    const net = s.network;
-    statusBox.replaceChildren(
-      h('dt', {}, 'Showing'),
-      h(
-        'dd',
-        {},
-        s.kiosk?.title ? h('div', {}, s.kiosk.title) : null,
-        h('div', { class: 'mono small' }, s.kiosk?.url ?? '—'),
-        h('a', { class: 'small', href: '#settings' }, 'Change the start page'),
-      ),
-      h('dt', {}, 'Screen'),
-      h('dd', {}, screenText),
-      h('dt', {}, 'Battery'),
-      h('dd', {}, s.battery?.level != null ? battery(s.battery) : '—'),
-      h('dt', {}, 'Wi-Fi'),
-      h(
-        'dd',
-        {},
-        net?.ssid
-          ? `${net.ssid}${net.rssiDbm != null ? ` · ${signal(net.rssiDbm)} (${net.rssiDbm} dBm)` : ''}`
-          : net?.ip
-            ? 'Wired'
-            : '—',
-      ),
-      h('dt', {}, 'Last touched'),
-      h('dd', {}, s.lastInteractionAt ? ago(s.lastInteractionAt) : 'Not since it started'),
-    );
-
-    // Quick actions follow the panel.
-    powerBtn.textContent = s.screen?.on === false ? 'Turn the screen on' : 'Turn the screen off';
+    // Screen
+    const on = s.screen?.on;
+    screenLine.textContent = !d.online
+      ? 'Unknown while offline'
+      : on === false
+        ? `Off (${cfg?.display?.offMode === 'off' ? 'backlight off' : 'black screen'})`
+        : `${on === null || on === undefined ? 'Probably on' : 'On'} · ${pct(s.screen?.brightness)}`;
+    powerSwitch.setAttribute('aria-checked', String(d.online && on !== false));
+    powerSwitch.disabled = !d.online || !has('display.power');
     if (document.activeElement !== nowBrightness && s.screen?.brightness != null) {
       nowBrightness.value = s.screen.brightness;
       nowBrightnessLabel.textContent = `${s.screen.brightness}%`;
     }
+    nowBrightness.disabled = !d.online || !has('display.brightness');
+    const display = cfg?.display;
+    const now = localMinutes(cfg?.timezone ?? 'UTC');
+    if (display) {
+      const wanted = wantedAt(display, now);
+      const next = nextChange(display, now);
+      const nextText = next ? `${next.value}% at ${fmtMinutes(next.at)}` : null;
+      brightHint.textContent = !d.online
+        ? ''
+        : s.screen?.brightness == null || s.screen.brightness === wanted
+          ? next
+            ? `As set. Goes to ${nextText}.`
+            : 'As set.'
+          : next
+            ? `For now, not saved: back to ${wanted}% at the next change, ${nextText}.`
+            : `For now, not saved: the setting is ${wanted}%.`;
+    }
+    drawSchedule(display, now);
+    const timeout = cfg?.display?.screenTimeoutS;
+    const watching = cfg?.detection?.cameraId != null;
+    const facts = [
+      h('dt', {}, 'Turns off'),
+      h(
+        'dd',
+        {},
+        timeout ? `After ${fmtDuration(timeout)} without a touch` : timeout === 0 ? 'Never' : '—',
+      ),
+      h('dt', {}, 'Last touched'),
+      h('dd', {}, s.lastInteractionAt ? ago(s.lastInteractionAt) : 'Not since it started'),
+      watching && h('dt', {}, 'Someone there'),
+      watching &&
+        h('dd', {}, d.lastPersonAt ? ago(d.lastPersonAt) : 'Not since the controller started'),
+    ];
+    screenFacts.replaceChildren(...facts.filter(Boolean));
+
+    // Health: a verdict in words, the number beside it.
+    const net = s.network;
+    const sys = s.system ?? {};
+    const newest = newestUpdate();
+    const tiles = [];
+    if (level != null) {
+      const charging = s.battery.charging;
+      tiles.push({
+        label: 'Battery',
+        value: `${level}%${charging ? ' · Charging' : charging === false ? ' · Not charging' : ''}`,
+        meter: level,
+        tone: level < 15 ? 'error' : level < 25 && !charging ? 'warn' : 'ok',
+        sub:
+          d.platform === 'linux' && cfg?.linux?.chargeLimit < 100
+            ? `Stops charging at ${cfg.linux.chargeLimit}%`
+            : s.battery.health
+              ? `Health: ${s.battery.health}`
+              : null,
+      });
+    }
+    const strength = signal(net?.rssiDbm);
+    if (net?.ssid)
+      tiles.push({
+        label: 'Wi-Fi',
+        value: strength ? capitalize(strength) : 'Connected',
+        tone: strength === 'weak' || strength === 'very weak' ? 'warn' : '',
+        sub: [net.ssid, net.rssiDbm != null ? `${net.rssiDbm} dBm` : null]
+          .filter(Boolean)
+          .join(' · '),
+      });
+    else if (net?.ip) tiles.push({ label: 'Network', value: 'Wired', sub: net.ip });
+    tiles.push(
+      newest && d.agentVersion && newest.version !== d.agentVersion
+        ? {
+            label: 'Software',
+            value: 'Update ready',
+            tone: 'accent',
+            sub: h(
+              'span',
+              {},
+              `${d.agentVersion} → ${newest.version} · `,
+              h('a', { href: '/updates' }, 'Install'),
+            ),
+          }
+        : {
+            label: 'Software',
+            value: newest ? 'Up to date' : (d.agentVersion ?? '—'),
+            sub: newest ? `Panelkeeper ${d.agentVersion}` : 'Panelkeeper app',
+          },
+    );
+    if (sys.storageFreeMb != null)
+      tiles.push({
+        label: 'Storage',
+        value: `${fmtMb(sys.storageFreeMb)} free`,
+        tone: sys.storageFreeMb < 500 ? 'warn' : '',
+        sub: sys.memFreeMb != null ? `Memory ${fmtMb(sys.memFreeMb)} free` : null,
+      });
+    if (sys.cpuTempC != null)
+      tiles.push({
+        label: 'Temperature',
+        value: `${sys.cpuTempC} °C`,
+        tone: sys.cpuTempC >= 80 ? 'warn' : '',
+        sub: sys.cpuTempC >= 80 ? 'Hot' : sys.cpuTempC >= 70 ? 'Warm' : 'Normal',
+      });
+    if (sys.uptimeS != null)
+      tiles.push({
+        label: 'Running for',
+        value: fmtUptime(sys.uptimeS),
+        sub: `Since ${fmtShort(new Date(Date.now() - sys.uptimeS * 1000).toISOString())}`,
+      });
+    vitals.classList.toggle('stale', !d.online);
+    vitals.replaceChildren(...tiles.map(vital));
+    healthNote.textContent = d.online ? '' : 'As last reported';
 
     // Technical details
-    const sys = s.system ?? {};
-    const facts = [
-      ['Model', d.model ?? '—'],
-      ['System', d.os ?? platformName(d.platform)],
-      ['Agent version', d.agentVersion ?? '—', true],
-      ['Panel id', d.id, true],
-      ['IP address', net?.ip ?? '—', true],
-      ['Up for', fmtUptime(sys.uptimeS)],
-      ['CPU temperature', sys.cpuTempC != null ? `${sys.cpuTempC} °C` : '—'],
-      ['Free memory', fmtMb(sys.memFreeMb)],
-      ['Free storage', fmtMb(sys.storageFreeMb)],
-      [
-        'Battery health',
-        [s.battery?.health, s.battery?.temperatureC != null ? `${s.battery.temperatureC} °C` : null]
-          .filter(Boolean)
-          .join(', ') || '—',
-      ],
-      [
-        'Settings version',
-        `v${d.configVersion ?? '?'}, the panel has v${d.appliedConfigVersion ?? '?'}`,
-      ],
-      ['Capabilities', d.capabilities.join(', ') || '—', true],
-    ];
     detailsBox.replaceChildren(
-      ...facts.flatMap(([k, v, mono]) => [
+      ...[
+        ['Model', d.model ?? '—'],
+        ['System', d.os ?? platformName(d.platform)],
+        ['App version', d.agentVersion ?? '—', true],
+        ['IP address', net?.ip ?? '—', true],
+        ['Panel id', d.id, true],
+        [
+          'Battery health',
+          [
+            s.battery?.health,
+            s.battery?.temperatureC != null ? `${s.battery.temperatureC} °C` : null,
+          ]
+            .filter(Boolean)
+            .join(', ') || '—',
+        ],
+        [
+          'Settings version',
+          `v${d.configVersion ?? '?'}, the panel has v${d.appliedConfigVersion ?? '?'}`,
+        ],
+        ['Capabilities', d.capabilities.join(', ') || '—', true],
+      ].flatMap(([k, v, mono]) => [
         h('dt', {}, k),
-        h('dd', { class: mono ? 'mono' : '' }, v),
+        h('dd', { class: mono ? 'mono break' : '' }, v),
       ]),
     );
+    syncMedia();
   }
 
   // ------------------------------------------------------------------ settings
@@ -1551,12 +2045,14 @@ async function devicePage(id) {
       h(
         'tr',
         { 'data-routine': routine ? '' : null },
-        h('td', { class: 'muted nowrap' }, new Date(when).toLocaleTimeString()),
+        h('td', { class: 'muted nowrap', title: fmtTime(when) }, fmtWhen(when)),
         h('td', { class: 'wrap' }, text),
       ),
     );
     while (eventsList.children.length > 100) eventsList.lastChild.remove();
   };
+  // What happened before the page opened, as far as the controller remembers.
+  for (const e of [...recentEvents].reverse()) addEvent(e.ts, describeEvent(e.type, e));
   const logsPre = h('pre', { hidden: true });
   const auditBody = h('tbody');
   const loadAudit = async () => {
@@ -1578,29 +2074,39 @@ async function devicePage(id) {
     );
   };
 
-  panes.live = h(
+  panes.overview = h(
     'div',
-    { class: 'cols' },
+    { class: 'overview' },
     h(
       'div',
-      { class: 'card stack' },
-      screenBox,
-      ...cameras.map((c) => c.img),
+      { class: 'overview-main' },
       h(
-        'div',
-        { class: 'row' },
-        screenBtn,
-        largeBtn,
-        cameras.map((c) => c.btn),
+        'section',
+        { class: 'card' },
+        h(
+          'div',
+          { class: 'picture-bar' },
+          sourceSwitch,
+          h('div', { class: 'row' }, liveLabel, largeBtn),
+        ),
+        screenBox,
+        showing,
+        openForm,
+        inputHint,
       ),
-      inputHint,
+      h(
+        'section',
+        { class: 'card' },
+        h(
+          'div',
+          { class: 'card-head' },
+          h('h2', {}, 'Recently'),
+          h('a', { class: 'small', href: '#activity' }, 'All activity →'),
+        ),
+        recentList,
+      ),
     ),
-    h(
-      'div',
-      { class: 'stack' },
-      h('div', { class: 'card' }, h('h2', {}, 'Status'), statusBox),
-      quick,
-    ),
+    h('div', { class: 'overview-side' }, screenCard, healthCard),
   );
   panes.settings = h(
     'div',
@@ -1616,90 +2122,92 @@ async function devicePage(id) {
   );
   panes.activity = h(
     'div',
-    { class: 'cols' },
+    { class: 'stack' },
     h(
       'div',
-      { class: 'stack' },
+      { class: 'card stack' },
       h(
         'div',
-        { class: 'card stack' },
-        h(
-          'div',
-          { class: 'row' },
-          h('h2', { class: 'grow', style: 'margin:0' }, 'Events'),
-          h('label', { class: 'check small' }, showRoutine, ' Show status reports'),
-        ),
-        eventsEmpty,
-        h('div', { class: 'table-wrap' }, h('table', { class: 'events' }, eventsList)),
+        { class: 'row' },
+        h('h2', { class: 'grow', style: 'margin:0' }, 'Events'),
+        h('label', { class: 'check small' }, showRoutine, ' Show status reports'),
       ),
-      h(
-        'div',
-        { class: 'card' },
-        h('h2', {}, 'History'),
-        table(['When', 'Who', 'What'], auditBody),
-      ),
+      eventsEmpty,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'events' }, eventsList)),
     ),
+    h('div', { class: 'card' }, h('h2', {}, 'History'), table(['When', 'Who', 'What'], auditBody)),
     h(
       'div',
-      { class: 'stack' },
-      h('div', { class: 'card' }, h('h2', {}, 'Technical details'), detailsBox),
+      { class: 'card stack' },
       h(
         'div',
-        { class: 'card stack' },
+        { class: 'row' },
+        h('h2', { class: 'grow', style: 'margin:0' }, 'Panel log'),
         h(
-          'div',
-          { class: 'row' },
-          h('h2', { class: 'grow', style: 'margin:0' }, 'Panel log'),
-          h(
-            'button',
-            {
-              onclick: action(async () => {
-                const r = await cmd('logs.tail', { lines: 200 });
-                logsPre.textContent = r.lines.join('\n');
-                logsPre.hidden = false;
-                logsPre.scrollTop = logsPre.scrollHeight;
-              }),
-            },
-            'Fetch last 200 lines',
-          ),
+          'button',
+          {
+            onclick: action(async () => {
+              const r = await cmd('logs.tail', { lines: 200 });
+              logsPre.textContent = r.lines.join('\n');
+              logsPre.hidden = false;
+              logsPre.scrollTop = logsPre.scrollHeight;
+            }),
+          },
+          'Fetch last 200 lines',
         ),
-        logsPre,
       ),
+      logsPre,
     ),
   );
 
   main.replaceChildren(
     h('p', { class: 'crumb' }, h('a', { href: '/' }, '← Panels')),
     header,
-    notices,
     tabBar,
-    panes.live,
+    notices,
+    panes.overview,
     panes.settings,
     panes.activity,
   );
 
   renderState();
+  renderRecent();
   showTab(tab);
+  reloadAudit();
+  api('/artifacts')
+    .then((r) => {
+      artifacts = r.artifacts;
+      renderState();
+    })
+    .catch(() => {});
   await loadConfig();
 
   const refresh = debounce(async () => {
     d = { ...(await api(`/devices/${enc}`)), config: d.config };
     renderState();
-    syncMedia();
   }, 200);
+  // The time of day moves the schedule's marker and the "ago"s.
+  const clock = setInterval(() => document.visibilityState === 'visible' && renderState(), 60_000);
   const off = onEvent((type, data) => {
     if (type === 'resync') return refresh();
     if (data.deviceId !== id) return;
     addEvent(data.ts ?? new Date().toISOString(), describeEvent(type, data));
+    if (type !== 'device.state') {
+      recentEvents = [{ type, ...data }, ...recentEvents].slice(0, 30);
+      renderRecent();
+      reloadAudit();
+    }
     if (type === 'device.config.applied') loadConfig().catch(() => {});
     refresh();
     if (type !== 'device.state' && tab === 'activity') loadAudit().catch(() => {});
   });
   return () => {
     off();
+    clearInterval(clock);
     window.removeEventListener('hashchange', onHash);
     document.removeEventListener('visibilitychange', syncMedia);
     document.removeEventListener('fullscreenchange', onFullscreenChange);
+    document.removeEventListener('click', onDocClick);
     document.documentElement.style.overflow = '';
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     screen.removeAttribute('src');

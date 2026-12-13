@@ -9,6 +9,10 @@ All notable changes are listed here. The format follows
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
   page and a **Get started** checklist; a panel's page has Live, Settings and Activity tabs, and
   everything that is saved is on Settings.
+- A panel's first tab is now an **Overview**: one line that says whether it is all right, banners
+  that say what to do, the live screen or a camera in one frame, recent events, the screen's
+  brightness schedule, and a health verdict per part. Reboot and the other rare actions are under
+  **More**. `GET /devices/:id` adds `recentEvents` and `lastPersonAt`.
 - `update:tablets` updates Android tablets too: it builds and installs for every platform with a
   tablet online (`--linux` or `--android` keeps to one), and `release:android` takes `--out`.
 

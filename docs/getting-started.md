@@ -60,8 +60,9 @@ tablet**, with the Wi-Fi details, and scan the QR code from the tablet's welcome
 Open the panel in the admin page. Its **Settings** tab sets the start page it shows (a Homey
 dashboard, Home Assistant, any web page), brightness and a night schedule, when the screen turns
 off, which camera watches for people, and more. Changes reach the tablet within seconds, or when it
-comes back online. The **Live** tab shows the tablet's screen live and lets you tap and type on it;
-**Activity** has its events, history and log.
+comes back online. The **Overview** tab says whether it is all right, shows its screen live (tap and type on
+it) or a camera, and has its screen, brightness schedule and health at a glance; **Activity** has its
+events, history and log.
 
 ## 6. Homey
 
