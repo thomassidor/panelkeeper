@@ -68,8 +68,6 @@ export async function buildSite(outDir: string, baseUrl?: string): Promise<void>
     if (served === 'index.html') await writeFile(target, await renderIndex(baseUrl));
     else await copyFile(join(repoRoot, source), target);
   }
-  // GitHub Pages would otherwise run the folder through Jekyll.
-  await writeFile(join(outDir, '.nojekyll'), '');
 }
 
 const types: Record<string, string> = {

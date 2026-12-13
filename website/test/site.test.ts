@@ -63,7 +63,6 @@ describe('the built website', () => {
     await buildSite(out, 'https://example.com/panelkeeper');
     for (const served of Object.keys(siteFiles))
       expect(existsSync(join(out, served)), served).toBe(true);
-    expect(existsSync(join(out, '.nojekyll'))).toBe(true);
     const built = await readFile(join(out, 'index.html'), 'utf8');
     expect(built).toContain('content="https://example.com/panelkeeper/images/social-preview.png"');
     expect(built).toContain('<meta property="og:url" content="https://example.com/panelkeeper/">');

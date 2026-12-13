@@ -17,7 +17,6 @@
 </p>
 
 <p align="center">
-  <a href="https://thomassidor.github.io/panelkeeper/">Website</a> ·
   <a href="#try-it">Try the demo</a> ·
   <a href="docs/getting-started.md">Get started</a> ·
   <a href="docs/hardware.md">Hardware</a> ·
@@ -155,7 +154,7 @@ and the mark's SVG sources in [assets/brand/](assets/brand/).
 | [`packages/detect/`](packages/detect)         | Person detection (YOLOX-Nano on ONNX Runtime)                           |
 | [`tools/simulator/`](tools/simulator)         | Simulated tablets, for development and tests                            |
 | [`deploy/`](deploy)                           | The compose file, settings template and deployment guides               |
-| [`website/`](website)                         | The project's website, published by GitHub Pages                        |
+| [`website/`](website)                         | The project's website                                                   |
 
 ## Contributing
 

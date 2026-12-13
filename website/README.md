@@ -18,6 +18,13 @@ node website/build.ts                       # the published folder, in website/_
   other sites.
 - `test/site.test.ts` checks that every picture, font and section link resolves, and that every
   link into the repo points at a file that exists. A renamed guide fails the test.
-- [.github/workflows/pages.yml](../.github/workflows/pages.yml) publishes it to GitHub Pages on a
-  push to `main` that changes it or a picture it uses (Settings → Pages → Source: GitHub Actions).
-  It is skipped while the repository is private.
+- `pnpm deploy:website` builds it for its real address and runs your own deploy command on the
+  folder. Both are yours, so they go in `deploy/local.env` (gitignored) or the environment:
+
+  ```sh
+  PK_WEBSITE_URL=https://panelkeeper.example.com/
+  PK_WEBSITE_DEPLOY=rsync -a --delete {dir}/ www@example.com:/srv/panelkeeper/
+  ```
+
+  `{dir}` becomes the built folder; `--dry-run` builds it and prints the command. Any host that
+  serves static files will do.

@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true,
     "emitDeclarationOnly": true
   },
-  "include": ["build.ts", "test"]
+  "include": ["build.ts", "deploy.ts", "test"]
 }
