@@ -44,7 +44,7 @@ PK_AGENT_TARBALL=../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz   # bund
 8. Unattended-upgrades for security updates, reboot window taken from config (`updates.osWindow`, default 03:00–05:00).
 
 ### Testing (mandatory before an installer goes on a real tablet)
-`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a demo controller run by Node in WSL (Decision 10), and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end.
+`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a demo controller run by Node in WSL (Decision 10), and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end. `--saved` reuses the system the last full run installed, to try the steps after the install faster; it doesn't count as the test, because it skips the installer.
 
 ## Part B — Kiosk stack
 
