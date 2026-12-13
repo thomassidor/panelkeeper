@@ -1,5 +1,5 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { ClockTime, Nullable, Percent, TimeWindow } from './common.ts';
+import { ClockTime, KioskUrl, Nullable, Percent, TimeWindow } from './common.ts';
 
 /** Turns the picture this many degrees clockwise on the panel; `normal` = as the panel was made. */
 const Rotation = [
@@ -22,7 +22,7 @@ export const DeviceConfig = Type.Object(
   {
     name: Type.String({ minLength: 1 }),
     kiosk: Type.Object({
-      url: Type.String(),
+      url: KioskUrl,
       reloadOnErrorS: Type.Integer({ minimum: 0 }),
       zoom: Type.Number({ minimum: 0.25, maximum: 5 }),
       userAgentSuffix: Type.String(),

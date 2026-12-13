@@ -6,6 +6,10 @@ export const Nullable = <T extends TSchema>(schema: T) => Type.Union([schema, Ty
 export const Timestamp = Type.String({ format: 'date-time', description: 'ISO 8601 UTC' });
 export const Percent = Type.Integer({ minimum: 0, maximum: 100 });
 export const MediaId = Type.String({ pattern: MEDIA_ID_PATTERN });
+/** A page the kiosk may show: http(s) or `about:blank`, never `javascript:`, `file:` or `data:`. */
+export const KioskUrl = Type.String({
+  pattern: '^(?:[Hh][Tt][Tt][Pp][Ss]?://.+|about:blank)$',
+});
 /** "HH:MM", 24-hour, local time in the device's configured timezone. */
 export const ClockTime = Type.String({ pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' });
 export const TimeWindow = Type.Object({ from: ClockTime, to: ClockTime });
