@@ -201,6 +201,21 @@ describe('deployments', () => {
     expect(a.agentVersion).toBe('0.2.0');
   });
 
+  it('lets only the admin deploy a version older than a tablet runs', async () => {
+    const a = await started(); // 0.2.0-sim
+    const older = await uploaded('0.1.9');
+    const res = await deploy(older, [a.deviceId!]);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: { code: 'forbidden' } });
+    const admin = await env.admin();
+    const byAdmin = await env.api('/api/v1/deployments', {
+      method: 'POST',
+      json: { artifactId: older, deviceIds: [a.deviceId!] },
+      ...admin,
+    });
+    expect(byAdmin.status).toBe(201);
+  });
+
   it('queues for an offline device and delivers on reconnect', async () => {
     const a = await started();
     await a.stop();

@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DeviceRow } from '../store.ts';
+import { isOlderVersion } from '../deployments.ts';
 import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
 import type { MediaSource } from '../media.ts';
@@ -472,6 +473,17 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       const d = deviceOr404(id);
       if (d.platform !== artifact.platform)
         throw new HttpError(400, 'invalid_request', `${d.name} is not ${artifact.platform}`);
+      // Going back to an older release can bring back what a newer one fixed (Decision 29).
+      if (
+        actor.kind !== 'admin' &&
+        d.agentVersion &&
+        isOlderVersion(artifact.version, d.agentVersion)
+      )
+        throw new HttpError(
+          403,
+          'forbidden',
+          `${d.name} runs ${d.agentVersion}; only the admin may install the older ${artifact.version}`,
+        );
     }
     const deployments = c.deployments.create(artifact.id, ids);
     for (const d of deployments) {

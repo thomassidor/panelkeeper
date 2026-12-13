@@ -5,6 +5,19 @@ import type { Settings } from './settings.ts';
 import type { DeploymentRow, DeploymentStatus, Store } from './store.ts';
 
 /**
+ * Whether `candidate` is an older release than `current`, by their `major.minor.patch`. Versions
+ * that don't start with one, or that differ only in what follows it (a build), aren't older.
+ */
+export function isOlderVersion(candidate: string, current: string): boolean {
+  const parse = (v: string) => /^(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1).map(Number);
+  const a = parse(candidate);
+  const b = parse(current);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+  return false;
+}
+
+/**
  * Sends updates to devices (docs/02-protocol.md §7). A deployment is `pending` until its device
  * is online, `sent` while the device installs it, and ends as `done`, `failed` or `cancelled`.
  * The version in a device's `hello` is what proves it worked.
