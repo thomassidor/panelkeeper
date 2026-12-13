@@ -15,6 +15,7 @@ import { Store } from './store.ts';
 import { CONTROLLER_BUILD, CONTROLLER_VERSION } from './version.ts';
 import { VideoServer } from './video.ts';
 import { Detection, type DetectionOptions } from './detection.ts';
+import { RecentEvents } from './recent.ts';
 
 export { CONTROLLER_VERSION };
 
@@ -23,6 +24,8 @@ export interface Controller {
   settings: Settings;
   store: Store;
   bus: EventBus;
+  /** Each panel's recent events and when someone was last seen (Decision 32). */
+  recent: RecentEvents;
   hub: AgentHub;
   relay: MediaRelay;
   /** Live video for Homey; null if it is turned off. */
@@ -66,6 +69,7 @@ export function buildController(
 
   const store = new Store(settings.dataDir);
   const bus = new EventBus();
+  const recent = new RecentEvents(bus);
   const hub = new AgentHub(store, bus, settings, app.log);
   const relay = new MediaRelay(hub, settings, app.log);
   const video =
@@ -81,6 +85,7 @@ export function buildController(
     settings,
     store,
     bus,
+    recent,
     hub,
     relay,
     video,

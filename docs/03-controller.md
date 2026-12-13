@@ -33,7 +33,7 @@ Auth: `Authorization: Bearer pk_api_…`, or the admin UI's session cookie. A fe
 | Method & path | Purpose |
 |---|---|
 | `GET /devices` | List devices with online flag, capabilities, latest state |
-| `GET /devices/:id` | One device incl. config and state |
+| `GET /devices/:id` | One device incl. config and state, its `recentEvents` (newest first, in the shape `GET /events` sends them plus `type`) and `lastPersonAt` (Decision 32) |
 | `PATCH /devices/:id` | Rename |
 | `DELETE /devices/:id` | Revoke (closes WS with 4003) |
 | `GET /devices/:id/config` | Desired config + applied version |
