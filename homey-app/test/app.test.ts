@@ -240,13 +240,13 @@ describe('person detection', () => {
     seen();
     await until(() => d.values.get('alarm_motion') === true, 3000, 'motion again');
     Object.assign(env.c.bus, { epoch: 'abcdef01' }); // as after a restart
-    for (const res of env.c.streams) res.destroy();
+    for (const res of env.c.streams.keys()) res.destroy();
     await until(() => d.values.get('alarm_motion') === false, 3000, 'cleared after the controller');
 
     // A dropped connection that loses nothing leaves it alone.
     seen();
     await until(() => d.values.get('alarm_motion') === true, 3000, 'motion a third time');
-    for (const res of env.c.streams) res.destroy();
+    for (const res of env.c.streams.keys()) res.destroy();
     await until(() => env.c.streams.size > 0, 3000, 'reconnected');
     await new Promise((r) => setTimeout(r, 200));
     expect(d.values.get('alarm_motion')).toBe(true);
@@ -485,9 +485,29 @@ describe('the settings page', () => {
     [{ url: 'panelkeeper', token: 'x' }, /https/],
     [{ url: 'http://127.0.0.1:1', token: 'x' }, /reach/],
     [{ url: '', token: '' }, /address/],
+    // The saved token goes only to the address it was saved for.
+    [{ url: 'http://127.0.0.1:1', token: '' }, /token again/],
   ])('refuses %j', async (body, message) => {
     await expect(api.test({ homey, body } as never)).rejects.toThrow(message);
     expect(homey.settings.get('url')).toBe(env.url);
+  });
+
+  it('shows the address, but not the token', async () => {
+    expect(await api.connection({ homey } as never)).toEqual({ url: env.url, tokenSaved: true });
+    homey.settings.set('token', '');
+    expect(await api.connection({ homey } as never)).toEqual({ url: env.url, tokenSaved: false });
+  });
+
+  it('keeps the saved token when none is typed', async () => {
+    await started();
+    expect(await api.test({ homey, body: { url: env.url, token: ' ' } } as never)).toEqual({
+      panels: 1,
+    });
+    expect(homey.settings.get('token')).toBe(env.apiToken);
+    homey.settings.set('token', '');
+    await expect(api.test({ homey, body: { url: env.url, token: '' } } as never)).rejects.toThrow(
+      /Fill in the API token/,
+    );
   });
 });
 

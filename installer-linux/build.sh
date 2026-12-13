@@ -69,6 +69,12 @@ esac
 [[ ${cfg[PK_CONTROLLER_URL]} =~ ^https?://[^/]+/?$ ]] || die "PK_CONTROLLER_URL must be like https://panelkeeper.example.com"
 [[ ${cfg[PK_ENROLLMENT_TOKEN]} == pk_enr_* ]] || die "PK_ENROLLMENT_TOKEN must start with pk_enr_"
 [[ ${cfg[PK_WIFI_COUNTRY]} =~ ^[A-Z]{2}$ ]] || die "PK_WIFI_COUNTRY must be a two-letter country code"
+# An IANA name, and one this machine knows if it has the time zone database.
+tz=${cfg[PK_TIMEZONE]}
+[[ $tz =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$ ]] && { [ ! -d /usr/share/zoneinfo ] || [ -f "/usr/share/zoneinfo/$tz" ]; } ||
+  die "PK_TIMEZONE '$tz' is not a time zone; use a name like Europe/Copenhagen or Etc/UTC"
+# The console keyboard layout only, as autoinstall's keyboard.layout takes it: us, dk, gb, latam …
+[[ ${cfg[PK_KEYBOARD]} =~ ^[a-z]{2,8}$ ]] || die "PK_KEYBOARD '${cfg[PK_KEYBOARD]}' is not a keyboard layout; use one like us, gb, de or dk"
 psk_len=${#cfg[PK_WIFI_PSK]}
 [ "$psk_len" -ge 8 ] && [ "$psk_len" -le 63 ] || die "PK_WIFI_PSK must be 8–63 characters (WPA2 passphrase)"
 tarball=${cfg[PK_AGENT_TARBALL]}

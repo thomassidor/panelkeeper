@@ -17,7 +17,7 @@ Tested on: Samsung Galaxy Tab A7 10.4 (SM-T500, Android 12) on **stock One UI**,
   "android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME": "com.thomassidor.panelkeeper/.admin.AdminReceiver",
   "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION": "https://<controller>/agent/android/provision.apk",
   "android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM": "<base64url sha256 of signing cert>",
-  "android.app.extra.PROVISIONING_WIFI_SSID": "IoT",
+  "android.app.extra.PROVISIONING_WIFI_SSID": "Example-Panels",
   "android.app.extra.PROVISIONING_WIFI_PASSWORD": "…",
   "android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE": "WPA",
   "android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED": false,
@@ -77,19 +77,19 @@ admin/AdminReceiver.kt        DeviceAdminReceiver: onProfileProvisioningComplete
 admin/ProvisioningActivity.kt answers GET_PROVISIONING_MODE and ADMIN_POLICY_COMPLIANCE (QR setup)
 admin/Policies.kt             applies section 2 from config
 kiosk/Kiosk.kt                what the kiosk should show; maintenance mode
-kiosk/KioskActivity.kt        full-screen WebView, immersive, lock task, corner taps
-kiosk/WebViewController.kt    load/reload/clear cache, error page + retry, touch → event
+kiosk/KioskActivity.kt        full-screen WebView, immersive, lock task, corner taps, touch → event
+kiosk/WebViewController.kt    load/reload/clear cache, error page + retry
 kiosk/StatusView.kt           the app's own full-screen views: connecting, a problem, a page that didn't load
 kiosk/PinPad.kt               the maintenance PIN pad
 agent/AgentService.kt         foreground service (type: systemExempted|camera), keeps the process alive
 agent/Panel.kt                the app's single instances; starts the agent
 agent/AndroidDriver.kt        what core's Agent calls to touch the tablet
-agent/Store.kt                encrypted device credentials, last config
+agent/Store.kt                encrypted device credentials, last config, PIN lockout
 agent/Telemetry.kt            BatteryManager, WifiManager, uptime, memory, storage, temps
 media/ScreenCapture.kt        PixelCopy of KioskActivity window → JPEG (no MediaProjection)
 media/CameraStreamer.kt       CameraX ImageAnalysis → JPEG or H.264 frames, auto-stop on keepalive loss
 media/VideoEncoder.kt         camera pictures → H.264, with MediaCodec
-display/DisplayControl.kt     brightness, screen off (DevicePolicyManager.lockNow), wake (activity setTurnScreenOn + wakelock)
+display/DisplayControl.kt     brightness, screen off (DevicePolicyManager.lockNow), wake (wake lock, then the kiosk activity, which has `android:turnScreenOn` in the manifest)
 update/Updater.kt             PackageInstaller session (core's Agent downloads and checks the sha256);
                               UpdateReceiver hears how the install went
 BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the kiosk, which starts the service
@@ -112,7 +112,7 @@ Use `PixelCopy.request(window, bitmap, …)` on the kiosk activity — captures 
 
 ## 5. Tests
 
-- Unit tests (JUnit) are in `core` and need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers and state diffs; `H264Test` keyframe handling; `WordsTest` the plain-words page errors. CI runs them (`./gradlew :core:test`), with ktlint and a debug build.
+- Unit tests (JUnit) are in `core` and need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers and state diffs; `H264Test` keyframe handling; `WordsTest` the plain-words page errors; `PinLockoutTest` the maintenance PIN's lockout; `RunPostedTest` how the app waits for its main thread. CI runs them (`./gradlew :core:test`), with ktlint and a debug build.
 - There are no on-device JUnit tests (Decision 12). `agent-android/scripts/emulator-test.ts` drives a debug build on an emulator through a throwaway controller (`pnpm demo`, enrolled by `dev-provision.sh`) and tries out what the agent does: config, commands, screenshots, cameras, maintenance, reboot. With `UPDATE=` it also installs an update through the controller (Decision 15). It runs by hand, not in CI, and never on a real tablet.
 
 ## 6. Manual setup checklist
@@ -159,3 +159,7 @@ Recorded during M5 (December 2026):
 21. **The app's own screens follow `docs/design.md` §6** (December 2026): connecting, a problem, a page that didn't load, and the maintenance PIN are night-coloured full-screen views (`kiosk/StatusView.kt`, `kiosk/PinPad.kt`) instead of plain text and a system dialog. A page that didn't load says why in plain words (`core/Words.kt`, the same list as the Linux agent's), when it tries again, and has a *Try now* button; `kiosk.error` still carries the WebView's own message. The PIN pad stays open after a wrong PIN and says how many tries are left. The launcher icon is adaptive: the mark on teal, with a one-colour layer for themed icons.
 22. **Maintenance pauses the kiosk's screen policies** (December 2026). A technician in Settings doesn't touch the kiosk, so the agent's `display.screenTimeoutS` would switch the screen off under them: the timeout waits during maintenance and counts from its end. Starting maintenance turns the screen on, and a config that arrives meanwhile (every reconnect resends it) leaves the status bar shown; the end of maintenance applies the config's `android.statusBar`. A `display.setPower` command still works.
 23. **A package that can't be unhidden stays on the list of hidden ones** (December 2026), is reported in `config.applied`, and is tried again with the next config, instead of being forgotten while still hidden. Android's `setApplicationHidden` answers `false` when nothing changed, so the app asks `isApplicationHidden` afterwards instead.
+24. **The agent never follows a redirect from the controller** (December 2026). Its HTTPS check (Decision 13) only sees the first request, and every request carries the setup code or the panel's secret: a 307 from `https://` to `http://` would have sent the setup code on in plain text, which the app allows for kiosk pages. A controller behind a proxy that redirects is given its final address instead.
+25. **Saved secrets that can't be read don't crash the app** (December 2026). A keystore that lost its key, or a damaged value, makes `Store` log it and answer null. Lost credentials show *Set up again* on the panel; the value stays saved, in case the keystore comes back after a restart. Credentials that can't be saved after enrolling leave the agent connected until the app restarts, and the panel says *Panel not saved*: the setup code is spent, so trying again wouldn't help. Before, either one crashed the home app at every start, and a release build can't be factory reset from Settings.
+26. **A setup code saved while the agent is still enrolling replaces the agent** (December 2026), so a corrected one from `dev-provision.sh` takes effect without a restart. An agent that has enrolled keeps going; `SetupActivity` refuses a new setup code then anyway.
+27. **The PIN lockout is kept in the store** (December 2026), so a reboot doesn't give five more tries (Decision 6). It is a wall-clock time, as uptime starts again at boot; if the clock is set back, the lockout still ends at most 5 minutes from then.

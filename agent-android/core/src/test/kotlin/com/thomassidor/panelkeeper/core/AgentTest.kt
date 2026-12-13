@@ -178,6 +178,17 @@ class AgentTest {
         assertEquals(0, server.requestCount)
     }
 
+    // The HTTPS check only sees the first request, and a 307 would send the setup code on.
+    @Test
+    fun `won't follow a redirect when enrolling`() {
+        server.enqueue(MockResponse.Builder().code(307).addHeader("Location", server.url("/elsewhere")).build())
+        server.enqueue(MockResponse.Builder().code(503).build())
+        run(credentials = null, token = "pk_enr_x")
+        assertEquals(Status.ENROLL_FAILED, statuses.next())
+        repeat(2) { assertEquals("/agent/enroll", server.takeRequest(5, TimeUnit.SECONDS)!!.url.encodedPath) }
+        assertTrue(enrolled.isEmpty())
+    }
+
     @Test
     fun `won't connect to a controller without HTTPS`() {
         run(allowPlainHttp = false)

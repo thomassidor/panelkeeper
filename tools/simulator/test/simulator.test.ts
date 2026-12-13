@@ -149,6 +149,22 @@ describe('three simulated agents against the stub controller', () => {
     stub.pushConfig(a1.deviceId!, { timezone: 'Europe/Berlin' });
   });
 
+  it('reports a config it cannot read instead of ignoring it', async () => {
+    const applied = stub.waitFor((m) => m.type === 'config.applied' && m.ok === false);
+    const dev = stub.devices.get(a1.deviceId!)!;
+    // A newer controller may send a value this agent's schema doesn't know.
+    stub.sendRaw(a1.deviceId!, {
+      type: 'config',
+      configVersion: dev.configVersion + 1,
+      config: { ...dev.config, telemetryIntervalS: 'often' },
+    });
+    const { message } = await applied;
+    expect(message).toMatchObject({
+      errors: [expect.objectContaining({ path: '/telemetryIntervalS' })],
+    });
+    expect(ok(await stub.command(a1.deviceId!, 'kiosk.reload', {}))).toEqual({});
+  });
+
   it('round-trips display and kiosk commands', async () => {
     const id = a1.deviceId!;
     const patch = stub.waitFor(
@@ -335,6 +351,28 @@ describe('enrollment errors', () => {
     await expect(makeAgent(12, { enrollmentToken: 'pk_enr_nope' }).enroll()).rejects.toThrow(
       /401 invalid_token/,
     );
+  });
+});
+
+describe('a busy controller', () => {
+  it('is retried with a growing delay, not every second', async () => {
+    const busy = new StubController({ helloTimeoutMs: 500 });
+    busy.addToken('pk_enr_busy', 1);
+    const busyUrl = await busy.listen();
+    const agent = makeAgent(22, { controllerUrl: busyUrl, enrollmentToken: 'pk_enr_busy' });
+    try {
+      busy.busy = true;
+      let closes = 0;
+      agent.on('disconnected', () => closes++);
+      await agent.start();
+      await new Promise((r) => setTimeout(r, 1200));
+      // 50 ms doubling: 50, 100, 200, 400 ms… With the delay reset on every open, ~20.
+      expect(closes).toBeGreaterThan(1);
+      expect(closes).toBeLessThan(8);
+    } finally {
+      await agent.stop();
+      await busy.close();
+    }
   });
 });
 

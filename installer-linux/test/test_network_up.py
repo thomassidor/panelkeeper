@@ -15,7 +15,7 @@ def config():
         "autoinstall": {
             "network": {
                 "ethernets": {"wired": {"match": {"name": "en*"}}},
-                "wifis": {"wlan0": {"access-points": {"IoT": {"password": "ab12"}}}},
+                "wifis": {"wlan0": {"access-points": {"Example-Panels": {"password": "ab12"}}}},
             }
         }
     }
@@ -32,7 +32,7 @@ class WifiCard(unittest.TestCase):
         doc = config()
         network.use_wifi_card(doc, ["wlp1s0"])
         wifis = doc["autoinstall"]["network"]["wifis"]
-        self.assertEqual(wifis, {"wlp1s0": {"access-points": {"IoT": {"password": "ab12"}}}})
+        self.assertEqual(wifis, {"wlp1s0": {"access-points": {"Example-Panels": {"password": "ab12"}}}})
 
     def test_drops_wifi_without_a_card(self):
         doc = config()
@@ -52,7 +52,7 @@ class Explain(unittest.TestCase):
             ([], "", False, "No Wi-Fi card"),
         ):
             with self.subTest(expected):
-                self.assertIn(expected, network.explain(cards, "IoT", log, route))
+                self.assertIn(expected, network.explain(cards, "Example-Panels", log, route))
 
 
 if __name__ == "__main__":

@@ -51,3 +51,18 @@ describe('media relay one-shot frames', () => {
     expect((await shot).jpeg.length).toBe(8);
   });
 });
+
+describe('media relay snapshot cache', () => {
+  it('keeps no picture past its expiry', async () => {
+    const hub = fakeHub();
+    const relay = new MediaRelay(hub as unknown as AgentHub, settings, log);
+    for (let width = 100; width < 110; width++) {
+      const shot = relay.snapshot('dev1', 'screen', { maxWidth: width }, 'test');
+      hub.emit('frame', 'dev1', frame(`w${width}`));
+      hub.answer!({ mediaId: `w${width}` });
+      await shot;
+    }
+    // snapshotCacheMs is 0 here, so only the newest can still be in the cache.
+    expect((relay as unknown as { cache: Map<string, unknown> }).cache.size).toBeLessThanOrEqual(1);
+  });
+});

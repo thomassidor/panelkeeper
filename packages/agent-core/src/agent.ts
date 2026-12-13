@@ -193,7 +193,7 @@ export class AgentCore extends EventEmitter {
     this.lastInteraction = now;
     this.update((s) => (s.lastInteractionAt = new Date(now).toISOString()));
     if (this.state.screen.on === false && this.config?.display.wakeOnTouch) {
-      void this.setPower(true, 'touch');
+      void this.setPower(true, 'touch').catch(() => undefined); // logged in setPower
     }
     if (now - this.lastTouchEventAt >= this.timing.touchThrottleMs) {
       this.lastTouchEventAt = now;
@@ -255,6 +255,8 @@ export class AgentCore extends EventEmitter {
     const { deviceId, deviceSecret, wsUrl } = this.credentials;
     const ws = new WebSocket(wsUrl, {
       headers: { authorization: `Bearer ${deviceId}:${deviceSecret}` },
+      // An upgrade that never gets its answer would otherwise wait for good: no close comes.
+      handshakeTimeout: this.timing.offlineAfterMs,
     });
     this.ws = ws;
     let accepted = false;
@@ -275,7 +277,6 @@ export class AgentCore extends EventEmitter {
     ws.on('open', () => {
       if (this.ws !== ws) return;
       heard();
-      this.attempt = 0;
       this.log(`connected to ${wsUrl}`);
       this.sendHello();
       this.sendFullState();
@@ -294,8 +295,10 @@ export class AgentCore extends EventEmitter {
           ? data
           : Buffer.from(data);
       if (!accepted) {
-        // Being connected proves nothing: a refused device is told so by closing the socket.
+        // Being connected proves nothing: a refused device is told so by closing the socket,
+        // a busy controller with 1013, so the backoff only starts over once it has spoken.
         accepted = true;
+        this.attempt = 0;
         this.emit('accepted');
       }
       this.onText(buf.toString('utf8'));
@@ -374,9 +377,11 @@ export class AgentCore extends EventEmitter {
 
   // ------------------------------------------------------------------ outgoing
 
-  private send(msg: Record<string, unknown> & { type: string }): void {
-    if (this.ws?.readyState !== WebSocket.OPEN) return;
+  /** Whether the message went out: nothing is sent while the socket isn't open. */
+  private send(msg: Record<string, unknown> & { type: string }): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
     this.ws.send(JSON.stringify({ ...envelope(), ...msg }));
+    return true;
   }
 
   private sendHello(): void {
@@ -436,6 +441,15 @@ export class AgentCore extends EventEmitter {
   private onText(raw: string): void {
     const parsed = parseControllerMessage(raw);
     if (!parsed.ok) {
+      // A config with a value this agent doesn't know (from a newer controller) is answered with
+      // config.applied ok:false and its paths, not dropped: the controller would wait forever.
+      const config = unreadableConfig(raw);
+      if (config) {
+        this.enqueue(`config v${config.configVersion}`, () =>
+          this.applyConfig(config.config, config.configVersion, true),
+        );
+        return;
+      }
       this.log(`ignoring invalid message: ${formatIssues(parsed.errors)}`);
       return;
     }
@@ -795,4 +809,15 @@ export class AgentCore extends EventEmitter {
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** A `config` message whose config didn't validate, if that is what `raw` is. */
+function unreadableConfig(raw: string): { config: unknown; configVersion: number } | null {
+  try {
+    const m = JSON.parse(raw) as { type?: unknown; configVersion?: unknown; config?: unknown };
+    if (m.type !== 'config' || !Number.isInteger(m.configVersion) || !('config' in m)) return null;
+    return { config: m.config, configVersion: m.configVersion as number };
+  } catch {
+    return null;
+  }
 }

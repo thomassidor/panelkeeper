@@ -69,6 +69,8 @@ export class LinuxDriver implements AgentDriver {
   private readonly opts: LinuxDriverOptions;
   private display = new Display(null);
   private batteryDir: string | null = null;
+  /** The charge limit last set, so a failed attempt is tried again with the next config. */
+  private chargeLimit: number | null = null;
   private cameras: Camera[] = [];
   private readonly shared = new Map<string, SharedCamera>();
   private encoder: Encoder | null = null;
@@ -192,26 +194,46 @@ export class LinuxDriver implements AgentDriver {
     };
   }
 
+  /**
+   * Each part is tried even when one before it failed, and the charge limit is compared with the
+   * one last set, not the last config's: a failure is tried again with the next config.
+   */
   async applyConfig(cfg: DeviceConfig, previous: DeviceConfig | null): Promise<void> {
-    await this.kiosk.configure({
-      reloadOnErrorS: cfg.kiosk.reloadOnErrorS,
-      userAgentSuffix: cfg.kiosk.userAgentSuffix,
-    });
-    if (previous?.linux.chargeLimit !== cfg.linux.chargeLimit) {
-      if (await applyChargeLimit(this.batteryDir, cfg.linux.chargeLimit)) {
-        this.ctx.log(`battery charge limit set to ${cfg.linux.chargeLimit}%`);
+    const failed: string[] = [];
+    const step = async (what: string, fn: () => Promise<void>) => {
+      try {
+        await fn();
+      } catch (err) {
+        failed.push(`${what}: ${err instanceof Error ? err.message : String(err)}`);
       }
+    };
+    await step('kiosk', () =>
+      this.kiosk.configure({
+        reloadOnErrorS: cfg.kiosk.reloadOnErrorS,
+        userAgentSuffix: cfg.kiosk.userAgentSuffix,
+      }),
+    );
+    if (this.chargeLimit !== cfg.linux.chargeLimit) {
+      await step('charge limit', async () => {
+        if (await applyChargeLimit(this.batteryDir, cfg.linux.chargeLimit)) {
+          this.ctx.log(`battery charge limit set to ${cfg.linux.chargeLimit}%`);
+        }
+        this.chargeLimit = cfg.linux.chargeLimit;
+      });
     }
-    const kioskChanged = await writeKioskEnv(this.opts.paths.state, {
-      rotation: cfg.linux.rotation,
-      zoom: cfg.kiosk.zoom,
+    await step('rotation and zoom', async () => {
+      const kioskChanged = await writeKioskEnv(this.opts.paths.state, {
+        rotation: cfg.linux.rotation,
+        zoom: cfg.kiosk.zoom,
+      });
+      if (kioskChanged && previous) {
+        this.ctx.log('rotation or zoom changed; restarting the kiosk browser');
+        this.screenSize = null;
+        await (this.opts.system?.restartKiosk ?? restartKiosk)();
+      }
     });
-    if (kioskChanged && previous) {
-      this.ctx.log('rotation or zoom changed; restarting the kiosk browser');
-      this.screenSize = null;
-      await (this.opts.system?.restartKiosk ?? restartKiosk)();
-    }
-    await this.detection?.apply(cfg);
+    await step('person detection', async () => this.detection?.apply(cfg));
+    if (failed.length) throw new Error(failed.join('; '));
   }
 
   setBrightness(value: number): Promise<void> {
@@ -296,8 +318,10 @@ export class LinuxDriver implements AgentDriver {
     if (!failure) return;
     const { id, version, error } = failure;
     this.ctx.log(`update to ${version} failed: ${error}`);
-    this.ctx.event('agent.updateFailed', { version, error });
-    await this.opts.updates!.markReported(id);
+    // Offline, it is told on the next connect instead (main.ts calls this when accepted).
+    if (this.ctx.event('agent.updateFailed', { version, error })) {
+      await this.opts.updates!.markReported(id);
+    }
   }
 
   /** Looks again on every connect until it finds one: the graphics may not be ready at boot. */

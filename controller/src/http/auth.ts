@@ -10,7 +10,8 @@ const SESSION_TTL_MS = 30 * 24 * 3_600_000;
 
 /** Who is calling: the admin (browser session) or an API token. Recorded in the audit log. */
 export type Actor =
-  { kind: 'admin'; name: 'admin' } | { kind: 'api'; name: string; tokenId: string };
+  | { kind: 'admin'; name: 'admin'; session: string }
+  | { kind: 'api'; name: string; tokenId: string };
 
 export function actorName(a: Actor): string {
   return a.kind === 'admin' ? 'admin' : `api:${a.name}`;
@@ -115,8 +116,9 @@ export class Auth {
    * Cookie-authenticated requests that change things must come from our own origin (CSRF).
    */
   authenticate(req: FastifyRequest, opts: { adminOnly?: boolean } = {}): Actor {
+    // Only a Bearer header is ours: a proxy's HTTP Basic auth must not hide the session cookie.
     const header = req.headers.authorization;
-    if (header) {
+    if (header && /^Bearer\s/i.test(header)) {
       const m = /^Bearer (pk_api_[A-Za-z0-9_-]+)$/.exec(header);
       const token = m ? this.store.useApiToken(tokenHash(m[1]!)) : null;
       if (!token) throw new HttpError(401, 'unauthorized', 'invalid API token');
@@ -127,7 +129,7 @@ export class Auth {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !this.sameOrigin(req)) {
         throw new HttpError(403, 'forbidden', 'cross-origin request rejected');
       }
-      return { kind: 'admin', name: 'admin' };
+      return { kind: 'admin', name: 'admin', session: readCookie(req, SESSION_COOKIE)! };
     }
     throw new HttpError(401, 'unauthorized', 'missing credentials');
   }

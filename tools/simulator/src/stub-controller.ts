@@ -62,6 +62,8 @@ export class StubController extends EventEmitter {
   readonly devices = new Map<string, StubDevice>();
   /** Messages that failed validation, with the reason. Tests assert this stays empty. */
   readonly invalid: { deviceId: string | null; raw: string; reason: string }[] = [];
+  /** While true, every connection is closed at once with 1013, as a controller that is busy. */
+  busy = false;
   private readonly tokens = new Map<string, number>();
   private readonly pending = new Map<string, PendingCommand>();
   private readonly server: Server;
@@ -141,6 +143,11 @@ export class StubController extends EventEmitter {
 
   keepalive(deviceId: string, streamId: string): void {
     this.sendTo(this.device(deviceId), { type: 'stream.keepalive', streamId });
+  }
+
+  /** Sends a device any message, valid or not, as a controller of another version might. */
+  sendRaw(deviceId: string, message: Record<string, unknown>): void {
+    this.sendTo(this.device(deviceId), message);
   }
 
   /** Revokes a device: closes its socket with 4003 and rejects future connections. */
@@ -261,6 +268,10 @@ export class StubController extends EventEmitter {
   // ------------------------------------------------------------------ WebSocket
 
   private onSocket(ws: WebSocket, req: IncomingMessage): void {
+    if (this.busy) {
+      ws.close(1013, 'busy');
+      return;
+    }
     const auth = /^Bearer ([^:]+):(.+)$/.exec(req.headers.authorization ?? '');
     const dev = auth ? this.devices.get(auth[1]!) : undefined;
     if (!dev || dev.secret !== auth?.[2]) {

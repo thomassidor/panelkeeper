@@ -18,7 +18,7 @@ render = __import__("render")
 
 ENV = {
     "PKR_PK_HOSTNAME": "panel-hallway",
-    "PKR_PK_WIFI_SSID": "Café 😀 \"IoT\"",
+    "PKR_PK_WIFI_SSID": "Café 😀 \"Example-Panels\"",
     "PKR_PK_WIFI_PSK": "correct horse",
     "PKR_PK_WIFI_COUNTRY": "DK",
     "PKR_PK_ADMIN_USER": "pkadmin",
@@ -36,7 +36,7 @@ LOADERS = [yaml.SafeLoader] + ([yaml.CSafeLoader] if hasattr(yaml, "CSafeLoader"
 
 class YamlStrings(unittest.TestCase):
     def test_every_value_reads_back_the_same(self):
-        cases = ["IoT", "Café", "😀 Wi-Fi 🏠", 'quote " and \\ back', "tab\tnew\nline",
+        cases = ["Example-Panels", "Café", "😀 Wi-Fi 🏠", 'quote " and \\ back', "tab\tnew\nline",
                  "del\x7f", "# not a comment", "key: value", "- dash", "${HOME} `x` $(y)",
                  " ﻿", ""]
         for value in cases:
@@ -66,7 +66,7 @@ class Rendering(unittest.TestCase):
             doc = yaml.load(text, Loader=loader)["autoinstall"]
             wifis = doc["network"]["wifis"]
             (aps,) = [w["access-points"] for w in wifis.values()]
-            self.assertEqual(list(aps), ['Café 😀 "IoT"'])
+            self.assertEqual(list(aps), ['Café 😀 "Example-Panels"'])
             self.assertEqual(doc["identity"]["hostname"], "panel-hallway")
 
     def test_writes_the_psk_not_the_passphrase(self):

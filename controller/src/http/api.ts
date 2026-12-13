@@ -13,6 +13,9 @@ import { CONTROLLER_VERSION } from '../version.ts';
 import { agentWsUrl } from '../settings.ts';
 import { actorName, type Actor } from './auth.ts';
 
+/** Bytes an event stream may have waiting for its reader before the controller hangs up. */
+const SSE_MAX_BACKLOG = 4 * 1024 * 1024;
+
 type Req = FastifyRequest<{
   Params: Record<string, string>;
   Querystring: Record<string, string | undefined>;
@@ -290,7 +293,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       connection: 'close',
     });
     ready = true;
-    c.streams.add(res);
+    c.streams.set(res, actor);
     res.on('close', () => {
       closed = true;
       c.streams.delete(res);
@@ -318,7 +321,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
   // ---------------------------------------------------------------- events (SSE)
 
   app.get('/api/v1/events', (req: Req, reply) => {
-    auth(req);
+    const actor = auth(req);
     const res = reply.raw;
     reply.hijack();
     res.writeHead(200, {
@@ -327,8 +330,12 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    const write = (id: string, type: string, data: unknown) =>
-      res.write(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+    const write = (id: string, type: string, data: unknown) => {
+      // A reader that stopped reading would make us hold every event for it. Hang up instead:
+      // it reconnects with Last-Event-ID and catches up from the bus's history, or resyncs.
+      if (res.writableLength > SSE_MAX_BACKLOG) res.destroy();
+      else res.write(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
 
     const lastId = req.headers['last-event-id'];
     if (typeof lastId === 'string' && lastId) {
@@ -344,7 +351,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data }),
     );
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25_000);
-    c.streams.add(res);
+    c.streams.set(res, actor);
     res.on('close', () => {
       c.streams.delete(res);
       clearInterval(heartbeat);
@@ -539,10 +546,16 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
   });
 
   app.delete('/api/v1/deployments/:id', (req: Req, reply) => {
-    auth(req);
+    const actor = auth(req);
     const d = c.store.getDeployment(req.params.id!);
     if (!d) throw new HttpError(404, 'not_found', 'no such deployment');
     c.deployments.cancel(d);
+    c.store.audit({
+      actor: actorName(actor),
+      deviceId: d.deviceId,
+      action: 'deployment.cancel',
+      params: { version: d.version },
+    });
     return reply.code(204).send();
   });
 
@@ -581,6 +594,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     auth(req, true);
     if (!c.store.revokeApiToken(req.params.id!))
       throw new HttpError(404, 'not_found', 'no such token');
+    c.endStreams({ tokenId: req.params.id! });
     c.store.audit({ actor: 'admin', action: 'api-token.revoke', params: { id: req.params.id } });
     return reply.code(204).send();
   });

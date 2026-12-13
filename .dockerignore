@@ -6,6 +6,9 @@
 .github
 docs
 secrets
+**/secrets
 .env
 **/.env
+**/*.env
+installer-linux/out
 .sim-state*.json

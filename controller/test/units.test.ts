@@ -170,6 +170,34 @@ describe('settings', () => {
     );
     expect(settingsFromEnv({ ...url, PK_ARTIFACT_PUBLIC_KEY: KEY }).artifactPublicKey).toBe(KEY);
   });
+
+  it('trusts X-Forwarded-For from as many proxies as it is told, and only those', () => {
+    const trust = (PK_TRUST_PROXY?: string) =>
+      settingsFromEnv({
+        PK_PUBLIC_URL: 'https://pk.test',
+        PK_ARTIFACT_PUBLIC_KEY: KEY,
+        ...(PK_TRUST_PROXY === undefined ? {} : { PK_TRUST_PROXY }),
+      }).trustProxy;
+    expect(trust()).toBe(false);
+    expect(trust('false')).toBe(false);
+    expect(trust('true')).toBe(1); // one proxy: the address it saw, not one a client wrote
+    expect(trust('2')).toBe(2);
+    expect(trust('172.18.0.0/16, 127.0.0.1')).toBe('172.18.0.0/16, 127.0.0.1');
+    expect(() => trust('yes please')).toThrow(/PK_TRUST_PROXY/);
+  });
+});
+
+describe('audit log', () => {
+  it('keeps only the newest entries, and none older than its age limit', () => {
+    const store = new Store(':memory:');
+    for (let i = 0; i < 10; i++) store.audit({ actor: 'admin', action: `a${i}` });
+    store.db
+      .prepare("UPDATE audit_log SET ts = '2000-01-01T00:00:00.000Z' WHERE action = 'a9'")
+      .run();
+    store.pruneAudit(5, 365);
+    expect(store.listAudit().map((e) => e.action)).toEqual(['a8', 'a7', 'a6', 'a5']);
+    store.close();
+  });
 });
 
 describe('database backups', () => {

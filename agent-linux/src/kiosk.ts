@@ -5,11 +5,20 @@ import { errorPageUrl } from './localui.ts';
 import { captureScreen, streamScreen } from './screencast.ts';
 
 /** Injected into every page: reports touches to the agent, and draws the "screen off" overlay. */
-const PAGE_SCRIPT = `(() => {
+/**
+ * The touch reporter runs in an isolated world, where its binding lives: the page shares the
+ * DOM and its events, but can't call `pkTouch` to fake a touch (and wake the screen).
+ */
+const WORLD = 'panelkeeper';
+const TOUCH_SCRIPT = `(() => {
   const report = () => { try { window.pkTouch(''); } catch {} };
   for (const t of ['pointerdown', 'touchstart', 'keydown']) {
     window.addEventListener(t, report, { capture: true, passive: true });
   }
+})();`;
+
+/** The black overlay, in the page's own world, where `setOverlay` evaluates. */
+const PAGE_SCRIPT = `(() => {
   window.__pkOverlay = (on) => {
     let el = document.getElementById('__pk_overlay');
     if (on && !el) {
@@ -58,6 +67,8 @@ export class Kiosk {
   /** The local page shown when the page doesn't load (localui.ts). */
   private readonly errorPage: string;
   private overlay = false;
+  /** Whether our error page is showing, the only page whose `pkRetry` (Try now) counts. */
+  private onErrorPage = false;
   /** The status page covers the configured one: the controller turns the panel away. */
   private statusPage = false;
   private userAgentSuffix = '';
@@ -83,8 +94,9 @@ export class Kiosk {
     this.cdp.on('Page.loadEventFired', () => void this.onLoaded());
     this.cdp.on('Runtime.bindingCalled', (p: { name: string }) => {
       if (p.name === 'pkTouch') this.ctx.touch();
-      // "Try now" on the local error page.
-      if (p.name === 'pkRetry') void this.navigate(this.desiredUrl).catch(() => undefined);
+      // "Try now" on the local error page. Any page can call it, so only that page counts.
+      if (p.name === 'pkRetry' && this.onErrorPage)
+        void this.navigate(this.desiredUrl).catch(() => undefined);
     });
     this.cdp.on('Inspector.targetCrashed', () => this.onError('the page crashed'));
   }
@@ -137,10 +149,15 @@ export class Kiosk {
       await this.cdp.send('Page.enable');
       await this.cdp.send('Runtime.enable');
       await this.cdp.send('Inspector.enable').catch(() => undefined);
-      await this.cdp.send('Runtime.addBinding', { name: 'pkTouch' });
+      await this.cdp.send('Runtime.addBinding', { name: 'pkTouch', executionContextName: WORLD });
       await this.cdp.send('Runtime.addBinding', { name: 'pkRetry' });
+      await this.cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: TOUCH_SCRIPT,
+        worldName: WORLD,
+      });
       await this.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: PAGE_SCRIPT });
       await this.cdp.send('Runtime.evaluate', { expression: PAGE_SCRIPT });
+      await this.reportTouchesNow();
       await this.applyUserAgent();
       this.ctx.log('kiosk browser connected');
       if (this.statusPage) await this.cdp.send('Page.navigate', { url: this.initialUrl });
@@ -148,6 +165,25 @@ export class Kiosk {
     } catch (err) {
       this.ctx.log(`kiosk setup failed: ${String(err)}`);
       this.cdp.close();
+    }
+  }
+
+  /** The page already open when we connect gets the touch reporter too; later ones get it on load. */
+  private async reportTouchesNow(): Promise<void> {
+    try {
+      const { frameTree } = await this.cdp.send<{ frameTree: { frame: { id: string } } }>(
+        'Page.getFrameTree',
+      );
+      const { executionContextId } = await this.cdp.send<{ executionContextId: number }>(
+        'Page.createIsolatedWorld',
+        { frameId: frameTree.frame.id, worldName: WORLD },
+      );
+      await this.cdp.send('Runtime.evaluate', {
+        expression: TOUCH_SCRIPT,
+        contextId: executionContextId,
+      });
+    } catch {
+      // We navigate right after connecting, and the new page gets it then.
     }
   }
 
@@ -219,9 +255,10 @@ export class Kiosk {
         { expression: '({ title: document.title, href: location.href })', returnByValue: true },
       );
       const page = r.result.value;
+      this.onErrorPage = page?.href.startsWith(this.errorPage) ?? false;
       if (this.statusPage) return;
       // Error pages (chrome-error://, and ours) also fire load; keep the error then.
-      if (page?.href.startsWith('chrome-error://') || page?.href.startsWith(this.errorPage)) return;
+      if (page?.href.startsWith('chrome-error://') || this.onErrorPage) return;
       // Chrome opens the status page from its command line, and that load can finish after we
       // navigated elsewhere (we connect as soon as DevTools answers). Go where we meant to.
       if (page?.href === this.initialUrl && this.desiredUrl !== this.initialUrl) {

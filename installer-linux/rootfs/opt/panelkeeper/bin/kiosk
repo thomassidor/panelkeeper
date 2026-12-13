@@ -1,9 +1,27 @@
 #!/bin/sh
 # Started by panelkeeper-kiosk.service as user `kiosk` on tty1: sway with Chrome full-screen.
-# Rotation and zoom come from the device config via kiosk.env, written by the agent.
+# Rotation and zoom come from the device config via kiosk.env, written by the agent. That is
+# another user, so the file is read, never run: only these two keys, and only values of the form
+# they can have. PK_STATE points at another /var/lib/panelkeeper for tests.
 PK_ROTATION=normal
 PK_ZOOM=1
-[ -r /var/lib/panelkeeper/kiosk.env ] && . /var/lib/panelkeeper/kiosk.env
+env_file=${PK_STATE:-/var/lib/panelkeeper}/kiosk.env
+if [ -r "$env_file" ]; then
+  while IFS='=' read -r key value || [ -n "$key" ]; do
+    case "$key" in
+      PK_ROTATION)
+        case "$value" in normal | 90 | 180 | 270) PK_ROTATION=$value ;; esac
+        ;;
+      PK_ZOOM)
+        # A plain decimal number, such as 1 or 1.25.
+        case "$value" in
+          '' | *[!0-9.]* | .* | *. | *.*.*) ;;
+          *) PK_ZOOM=$value ;;
+        esac
+        ;;
+    esac
+  done <"$env_file"
+fi
 export PK_ROTATION PK_ZOOM
 
 # No GPU render node (a VM): use wlroots' software renderer.
@@ -13,5 +31,5 @@ fi
 
 # A fresh config each start, so a rotation change applies when the agent restarts the kiosk.
 config="${XDG_RUNTIME_DIR:-/tmp}/panelkeeper-sway.conf"
-/opt/panelkeeper/bin/kiosk-config >"$config" || exit 1
+"$(dirname "$0")/kiosk-config" >"$config" || exit 1
 exec sway --config "$config"
