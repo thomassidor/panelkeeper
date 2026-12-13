@@ -492,8 +492,17 @@ function describeEvent(type, data) {
     return {
       text: `Update ${data.version} ${DEPLOY_STATUS[data.status] ?? data.status}${data.error ? `: ${data.error}` : ''}`,
     };
-  if (type === 'device.state')
-    return { text: `Status ${JSON.stringify(data.patch)}`, routine: true };
+  if (type === 'device.state') {
+    // A state patch as "screen.brightness 55, configVersion 3".
+    const pairs = [];
+    const walk = (v, path) => {
+      if (v && typeof v === 'object' && !Array.isArray(v))
+        for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k);
+      else pairs.push(`${path} ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    };
+    walk(data.patch ?? {}, '');
+    return { text: `Status: ${pairs.join(', ')}`, routine: true };
+  }
   const x = data.data ?? {};
   switch (data.event) {
     case 'touch':
@@ -2228,50 +2237,228 @@ async function devicePage(id) {
   );
 
   // ------------------------------------------------------------------ activity
-  const eventsList = h('tbody', { class: 'hide-routine' });
-  const eventsEmpty = h(
-    'p',
-    { class: 'small muted' },
-    'What the panel does appears here while this page is open.',
-  );
-  const showRoutine = h('input', { type: 'checkbox' });
-  showRoutine.addEventListener('change', () =>
-    eventsList.classList.toggle('hide-routine', !showRoutine.checked),
-  );
-  const addEvent = (when, { text, routine }) => {
-    if (!routine) eventsEmpty.hidden = true;
-    eventsList.prepend(
-      h(
-        'tr',
-        { 'data-routine': routine ? '' : null },
-        h('td', { class: 'muted nowrap', title: fmtTime(when) }, fmtWhen(when)),
-        h('td', { class: 'wrap' }, text),
-      ),
-    );
-    while (eventsList.children.length > 100) eventsList.lastChild.remove();
+  // One timeline: what the panel did (its events) and what was done to it (the audit), newest
+  // first and by day. Routine entries (status reports, touches, watching) wait behind a switch.
+  let panelEvents = []; // { ts, text, tone, routine }
+  let changes = []; // audit entries in the same shape, plus who
+  let auditLimit = 50;
+  let auditMore = false;
+  let filter = 'all';
+  let showRoutine = false;
+  const pushEvent = (type, data) => {
+    const { text, routine } = describeEvent(type, data);
+    const ts = data.ts ?? new Date().toISOString();
+    panelEvents = [
+      {
+        ts,
+        text,
+        routine: !!routine,
+        tone: type === 'device.state' ? 'muted' : eventTone(type, data),
+      },
+      ...panelEvents,
+    ].slice(0, 300);
   };
   // What happened before the page opened, as far as the controller remembers.
-  for (const e of [...recentEvents].reverse()) addEvent(e.ts, describeEvent(e.type, e));
-  const logsPre = h('pre', { hidden: true });
-  const auditBody = h('tbody');
-  const loadAudit = async () => {
-    const { entries } = await api(`/audit?deviceId=${enc}&limit=50`);
-    auditBody.replaceChildren(
-      ...rowsOr(
-        entries.map((e) =>
-          h(
-            'tr',
-            {},
-            h('td', { class: 'muted nowrap' }, fmtShort(e.ts)),
-            h('td', { class: 'nowrap' }, actorLabel(e.actor)),
-            h('td', { class: 'wrap' }, describeAudit(e)),
-          ),
-        ),
-        3,
-        'Nothing yet.',
-      ),
-    );
+  for (const e of [...recentEvents].reverse()) pushEvent(e.type, e);
+
+  const FILTERS = [
+    ['all', 'All'],
+    ['changes', 'Changes'],
+    ['panel', 'Panel'],
+    ['problems', 'Problems'],
+  ];
+  const filterBtns = FILTERS.map(([key, text]) =>
+    h(
+      'button',
+      {
+        class: 'seg',
+        type: 'button',
+        onclick: () => {
+          filter = key;
+          renderTimeline();
+        },
+      },
+      text,
+    ),
+  );
+  const routineSwitch = h(
+    'button',
+    {
+      class: 'switch',
+      role: 'switch',
+      type: 'button',
+      'aria-checked': 'false',
+      'aria-labelledby': 'routine-label',
+      onclick: () => {
+        showRoutine = !showRoutine;
+        renderTimeline();
+      },
+    },
+    h('span'),
+  );
+  const timeline = h('div', { class: 'timeline' });
+  const olderBtn = h(
+    'button',
+    {
+      class: 'small',
+      type: 'button',
+      onclick: action(async () => {
+        auditLimit = Math.min(1000, auditLimit * 4);
+        await loadAudit();
+      }),
+    },
+    'Show older changes',
+  );
+  const dayName = (iso) => {
+    const day = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (day.toDateString() === today.toDateString()) return 'Today';
+    if (day.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return day.toLocaleDateString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: day.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+    });
   };
+  function renderTimeline() {
+    for (const [i, b] of filterBtns.entries())
+      b.setAttribute('aria-pressed', String(FILTERS[i][0] === filter));
+    routineSwitch.setAttribute('aria-checked', String(showRoutine));
+    const pool =
+      filter === 'changes'
+        ? changes
+        : filter === 'panel'
+          ? panelEvents
+          : [...panelEvents, ...changes];
+    const shown = pool
+      .filter((e) => showRoutine || !e.routine)
+      .filter((e) => filter !== 'problems' || e.tone === 'error' || e.tone === 'warn')
+      .sort((a, b) => b.ts.localeCompare(a.ts));
+    const days = [];
+    for (const e of shown) {
+      const name = dayName(e.ts);
+      if (days.at(-1)?.name !== name) days.push({ name, entries: [] });
+      days.at(-1).entries.push(e);
+    }
+    timeline.replaceChildren(
+      ...(days.length
+        ? days.map((day) =>
+            h(
+              'section',
+              { class: 'day' },
+              h('h3', {}, day.name),
+              h(
+                'ol',
+                {},
+                ...day.entries.map((e) =>
+                  h(
+                    'li',
+                    {},
+                    h(
+                      'time',
+                      { class: 'muted', datetime: e.ts, title: fmtTime(e.ts) },
+                      new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    ),
+                    h('span', { class: `mark ${e.tone}` }),
+                    h('span', { class: 'what' }, e.text),
+                    h('span', { class: 'who small muted' }, e.who ?? ''),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : [
+            h(
+              'p',
+              { class: 'muted empty' },
+              filter === 'problems' ? 'No problems.' : 'Nothing yet.',
+            ),
+          ]),
+    );
+    olderBtn.hidden = !auditMore || filter === 'panel' || filter === 'problems';
+  }
+  const loadAudit = async () => {
+    const { entries } = await api(`/audit?deviceId=${enc}&limit=${auditLimit}`);
+    auditMore = entries.length >= auditLimit && auditLimit < 1000;
+    changes = entries.map((e) => ({
+      ts: e.ts,
+      text: describeAudit(e),
+      who: actorLabel(e.actor),
+      routine: LOOKING.has(e.action),
+      tone: e.result && typeof e.result === 'object' && e.result.ok === false ? 'error' : 'accent',
+    }));
+    renderTimeline();
+  };
+
+  // The panel's own log, fetched on request; warnings and errors stand out.
+  let logLines = [];
+  const logView = h('pre', { class: 'log', hidden: true });
+  const logCount = h('select', { 'aria-label': 'Lines' });
+  for (const n of [200, 500, 1000]) logCount.append(h('option', { value: n }, `Last ${n} lines`));
+  const logLevel = (line) =>
+    /\b(error|err|fatal|panic)\b/i.test(line)
+      ? 'error'
+      : /\bwarn(ing)?\b/i.test(line)
+        ? 'warn'
+        : '';
+  const logTools = h(
+    'div',
+    { class: 'row', hidden: true },
+    h(
+      'button',
+      {
+        class: 'small',
+        type: 'button',
+        onclick: action(() => navigator.clipboard.writeText(logLines.join('\n')), 'Copied'),
+      },
+      'Copy',
+    ),
+    h(
+      'button',
+      {
+        class: 'small',
+        type: 'button',
+        onclick: () => {
+          const a = h('a', {
+            href: URL.createObjectURL(new Blob([logLines.join('\n')], { type: 'text/plain' })),
+            download: `${d.name.replace(/[^\w.-]+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(':', '')}.log`,
+          });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        },
+      },
+      'Download',
+    ),
+  );
+  const fetchLog = action(async () => {
+    const r = await cmd('logs.tail', { lines: Number(logCount.value) });
+    logLines = r.lines;
+    logView.replaceChildren(
+      ...logLines.map((line) => h('span', { class: logLevel(line) }, `${line}\n`)),
+    );
+    logView.hidden = false;
+    logTools.hidden = false;
+    logView.scrollTop = logView.scrollHeight;
+  });
+  const logCard = h(
+    'section',
+    { class: 'card stack' },
+    h(
+      'div',
+      { class: 'card-head' },
+      h('h2', {}, 'Panel log'),
+      h('div', { class: 'row' }, logCount, h('button', { onclick: fetchLog }, 'Fetch')),
+    ),
+    h(
+      'p',
+      { class: 'small muted' },
+      'The Panelkeeper app’s own log on the tablet, for when something doesn’t work as it should.',
+    ),
+    logView,
+    logTools,
+  );
 
   panes.overview = h(
     'div',
@@ -2312,40 +2499,23 @@ async function devicePage(id) {
     'div',
     { class: 'stack' },
     h(
-      'div',
-      { class: 'card stack' },
+      'section',
+      { class: 'card' },
       h(
         'div',
-        { class: 'row' },
-        h('h2', { class: 'grow', style: 'margin:0' }, 'Events'),
-        h('label', { class: 'check small' }, showRoutine, ' Show status reports'),
-      ),
-      eventsEmpty,
-      h('div', { class: 'table-wrap' }, h('table', { class: 'events' }, eventsList)),
-    ),
-    h('div', { class: 'card' }, h('h2', {}, 'History'), table(['When', 'Who', 'What'], auditBody)),
-    h(
-      'div',
-      { class: 'card stack' },
-      h(
-        'div',
-        { class: 'row' },
-        h('h2', { class: 'grow', style: 'margin:0' }, 'Panel log'),
+        { class: 'activity-bar' },
+        h('div', { class: 'segmented', role: 'group', 'aria-label': 'Show' }, ...filterBtns),
         h(
-          'button',
-          {
-            onclick: action(async () => {
-              const r = await cmd('logs.tail', { lines: 200 });
-              logsPre.textContent = r.lines.join('\n');
-              logsPre.hidden = false;
-              logsPre.scrollTop = logsPre.scrollHeight;
-            }),
-          },
-          'Fetch last 200 lines',
+          'div',
+          { class: 'row' },
+          h('span', { id: 'routine-label', class: 'small muted' }, 'Routine entries'),
+          routineSwitch,
         ),
       ),
-      logsPre,
+      timeline,
+      h('div', { class: 'timeline-foot' }, olderBtn),
     ),
+    logCard,
   );
 
   main.replaceChildren(
@@ -2379,7 +2549,8 @@ async function devicePage(id) {
   const off = onEvent((type, data) => {
     if (type === 'resync') return refresh();
     if (data.deviceId !== id) return;
-    addEvent(data.ts ?? new Date().toISOString(), describeEvent(type, data));
+    pushEvent(type, data);
+    if (tab === 'activity') renderTimeline();
     if (type !== 'device.state') {
       recentEvents = [{ type, ...data }, ...recentEvents].slice(0, 30);
       renderRecent();

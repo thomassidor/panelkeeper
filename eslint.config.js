@@ -53,6 +53,8 @@ export default tseslint.config(
           'TextEncoder',
           'btoa',
           'Intl',
+          'URL',
+          'Blob',
         ].map((g) => [g, 'readonly']),
       ),
     },

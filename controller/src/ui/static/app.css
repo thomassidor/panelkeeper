@@ -884,12 +884,6 @@ h3 {
 .url-row > button {
   flex: none;
 }
-tbody.hide-routine tr[data-routine] {
-  display: none;
-}
-table.events td:first-child {
-  width: 1%;
-}
 
 /* Get started: the checklist on the Panels page. */
 .setup {
@@ -1219,7 +1213,8 @@ ol.recent li {
 ol.recent li.empty {
   display: block;
 }
-ol.recent .mark {
+/* Zero specificity, so the tones below win. */
+:where(ol.recent, .timeline) .mark {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
@@ -1623,5 +1618,78 @@ details.advanced .json {
   }
   .set-row:has(> .set-control > .switch) {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* A panel's Activity: one timeline by day, then the panel's log. */
+.activity-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+}
+.timeline .day h3 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 1.25rem 0 0.25rem;
+}
+.timeline .day:first-child h3 {
+  margin-top: 0.75rem;
+}
+.timeline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 4.5rem 0.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.timeline li:first-child {
+  border-top: 0;
+}
+.timeline time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+.timeline .what {
+  overflow-wrap: anywhere;
+}
+.timeline .empty {
+  margin: 1rem 0 0.5rem;
+}
+.timeline-foot:has(> button:not([hidden])) {
+  margin-top: 0.75rem;
+}
+pre.log {
+  max-height: 32rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre.log .warn {
+  color: var(--warn);
+}
+pre.log .error {
+  color: var(--danger);
+}
+@media (max-width: 560px) {
+  .timeline li {
+    grid-template-columns: 4.25rem 0.5rem minmax(0, 1fr);
+  }
+  .timeline .who {
+    grid-column: 3;
+  }
+  .timeline .who:empty {
+    display: none;
   }
 }
