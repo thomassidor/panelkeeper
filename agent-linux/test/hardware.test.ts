@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderTestPattern } from '@panelkeeper/simulator';
 import { JpegSplitter, ffmpegQuality, findCameras } from '../src/camera.ts';
 import { Display, findBacklight, percentToRaw } from '../src/display.ts';
-import { runCommand } from '../src/exec.ts';
+import { execArgv, runCommand } from '../src/exec.ts';
 import { Persist } from '../src/persist.ts';
 import { writeKioskEnv } from '../src/system.ts';
 import {
@@ -291,6 +291,32 @@ describe('system', () => {
     await expect(runCommand(['no-such-binary-pk'], 1000, false)).rejects.toMatchObject({
       code: 'invalid_params',
     });
+  });
+
+  it('runs root commands through systemd-run, outside the agent sandbox, with the timeout', () => {
+    expect(execArgv(['apt', 'install', '-y', 'sway'], 5000, false)).toEqual([
+      'apt',
+      'install',
+      '-y',
+      'sway',
+    ]);
+    expect(execArgv(['apt', 'install', '-y', 'a b; c'], 90_500, true)).toEqual([
+      'sudo',
+      '-n',
+      '--',
+      '/usr/bin/systemd-run',
+      '--wait',
+      '--pipe',
+      '--quiet',
+      '--collect',
+      '--property=RuntimeMaxSec=91',
+      '--',
+      'apt',
+      'install',
+      '-y',
+      'a b; c',
+    ]);
+    expect(execArgv(['true'], 10, true)).toContain('--property=RuntimeMaxSec=1');
   });
 
   it('rewrites kiosk.env only when rotation or zoom change', async () => {

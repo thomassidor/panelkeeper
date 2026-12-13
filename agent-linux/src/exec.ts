@@ -5,16 +5,41 @@ import { CommandError } from '@panelkeeper/agent-core';
 const MAX_OUTPUT = 64 * 1024;
 
 /**
+ * What runs for `system.exec`. As the agent's own user: argv itself. As root: `sudo -n
+ * systemd-run …`, so the command runs in a unit of its own, outside the agent's sandbox, where
+ * `ProtectSystem=full` makes /usr, /boot and /etc read-only even for root (docs/04-agent-linux.md,
+ * Decision 29). systemd stops it after the timeout too, as killing sudo wouldn't.
+ */
+export function execArgv(argv: string[], timeoutMs: number, asRoot: boolean): string[] {
+  if (!asRoot) return argv;
+  const seconds = Math.max(1, Math.ceil(timeoutMs / 1000));
+  return [
+    'sudo',
+    '-n',
+    '--',
+    '/usr/bin/systemd-run',
+    '--wait',
+    '--pipe',
+    '--quiet',
+    '--collect',
+    `--property=RuntimeMaxSec=${seconds}`,
+    '--',
+    ...argv,
+  ];
+}
+
+/**
  * `system.exec`: runs argv directly (no shell) as the agent's own user. `asRoot` goes through
- * `sudo -n`, which only works if the owner installed /etc/sudoers.d/panelkeeper-exec by hand (see
- * docs/04-agent-linux.md, Decisions); the installer doesn't.
+ * `sudo -n` and systemd-run, which only works if the owner installed
+ * /etc/sudoers.d/panelkeeper-exec by hand (see docs/04-agent-linux.md, Decisions 7 and 29); the
+ * installer doesn't.
  */
 export function runCommand(
   argv: string[],
   timeoutMs: number,
   asRoot: boolean,
 ): Promise<ExecResult> {
-  const [file, ...args] = asRoot ? ['sudo', '-n', '--', ...argv] : argv;
+  const [file, ...args] = execArgv(argv, timeoutMs, asRoot);
   return new Promise((resolve, reject) => {
     execFile(
       file!,
@@ -26,7 +51,11 @@ export function runCommand(
         env: { PATH: process.env.PATH },
       },
       (err, stdout, stderr) => {
-        if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
+        if (
+          err &&
+          ((err as NodeJS.ErrnoException).code === 'ENOENT' ||
+            (asRoot && /^Failed to find executable /.test(stderr)))
+        ) {
           reject(new CommandError('invalid_params', `command not found: ${argv[0]}`));
           return;
         }

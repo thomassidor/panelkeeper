@@ -169,7 +169,7 @@ Platform sections are ignored by agents on the other platform.
 | `cameras.<id>.rotation` | Optional. Turns that camera's picture clockwise: `"normal"`, `"90"`, `"180"`, `"270"`, for pictures, video and person detection alike. `<id>` is the camera's id in `hello.cameras`; a camera that isn't listed isn't turned | `{}` |
 | `android.maintenancePin` | Hash of the maintenance PIN, never plaintext. `null` disables the tap-gesture exit | `null` |
 | `android.rotation` | Optional. `"auto"` (the tablet's own auto-rotate setting, also when missing), or locked: `"normal"`, `"90"`, `"180"`, `"270"` | `"auto"` |
-| `linux.execAsRoot` | Run `system.exec` as root via a narrow sudoers entry | `false` |
+| `linux.execAsRoot` | Run `system.exec` as root, through `sudo` and `systemd-run` (`04-agent-linux.md` Decision 29); needs a sudoers entry the owner adds | `false` |
 | `linux.rotation` | `"normal"`, `"90"`, `"180"`, `"270"`. No `"auto"`: the Linux agent ignores the accelerometer | `"normal"` |
 | `linux.chargeLimit` | Battery charge threshold, 50–100 %, if the hardware supports it | `80` |
 

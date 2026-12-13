@@ -75,7 +75,7 @@ Node.js 24 LTS, TypeScript, shares `packages/protocol`.
 | `detection` | Watches a camera for people (`camera.detect`) | `packages/detect`: ONNX Runtime with YOLOX-nano, ffmpeg for the pictures (Decision 23) |
 | `telemetry` | Battery (`/sys/class/power_supply`), temps (`/sys/class/thermal`), Wi-Fi (`iw dev`), uptime, memory, disk | |
 | `update` | OTA per protocol §7: downloads, and asks the updater to install | The updater is `rootfs/opt/panelkeeper/lib/update.py` (Decision 18) |
-| `exec` | `system.exec` | `child_process.execFile` with timeout, no shell, gated by config |
+| `exec` | `system.exec` | `child_process.execFile` with timeout, no shell, gated by config; as root through `sudo` and `systemd-run` (Decision 29) |
 | `localui` | Status page on 127.0.0.1:8471 | |
 
 ### Wake on touch
@@ -86,7 +86,7 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
 
 ### Permissions
 - udev rule: backlight writable by group `video`.
-- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a narrowly-scoped sudoers entry — off by default.
+- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a narrowly-scoped sudoers entry and `systemd-run` (Decisions 7 and 29) — off by default.
 
 ### Tests
 - Unit tests with mocked sysfs (temp dir) and mocked CDP.
@@ -127,8 +127,9 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
    output off.
 7. **Sudo.** The admin user logs in with an SSH key only and has no known password, so it gets
    passwordless sudo (`/etc/sudoers.d/90-panelkeeper-admin`); the SSH key is the credential.
-   The `panelkeeper` user gets no sudo by default: `linux.execAsRoot` uses `sudo -n`, and
-   reports `forbidden` until the owner adds `/etc/sudoers.d/panelkeeper-exec` by hand.
+   The `panelkeeper` user gets no sudo by default: `linux.execAsRoot` uses `sudo -n` (with
+   `systemd-run`, Decision 29), and reports `forbidden` until the owner adds
+   `/etc/sudoers.d/panelkeeper-exec` by hand.
    Rebooting and restarting the kiosk go through polkit rules for that user only.
 8. **The Dell Venue 11 Pro's charge limit is in its BIOS** (Dell "Primarily AC use"), which doesn't expose
    `charge_control_end_threshold`. The agent writes the threshold where sysfs has it and
@@ -289,3 +290,16 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     doesn't start and the update undoes itself (Decision 18).
 27. **A camera's picture is turned in each viewer's ffmpeg**, by a filter ahead of the scaling (`transpose=clock`, `hflip,vflip`, `transpose=cclock`), so `maxWidth` is the width of the turned picture. The camera's own ffmpeg copies its JPEGs untouched, as before. A viewer takes the rotation it starts with: a stream that is running keeps it until it is started again (the device page starts its picture again when the rotation changes). Person detection starts again at once, because it needs people upright. Decision 24's sway transform has nothing to do with it: the cameras don't follow the screen (`02-protocol.md` Decision 16).
 28. **The local pages follow `docs/design.md` §6** (December 2026). The start page (`localui.ts`) has the night colours, the mark (pulsing while it connects, unlit when something is wrong) and the panel's name large. When the page doesn't load, the kiosk sends Chrome to the local `/error` page instead of leaving Chrome's own: it says why in plain words (the same list as the Android app's), when it tries again, and has a *Try now* button, which calls the `pkRetry` DevTools binding so the agent loads the page again. `kiosk.error` still carries Chrome's message, and that page's load doesn't count as the page loading. After a crash Chrome's own page stays.
+29. **Root commands run in a unit of their own, through `systemd-run`.** With
+    `linux.execAsRoot`, `system.exec` runs `sudo -n /usr/bin/systemd-run --wait --pipe --quiet
+    --collect --property=RuntimeMaxSec=<timeout> -- <argv>`, still without a shell. A child of
+    the agent inherits its sandbox, where `ProtectSystem=full` makes `/usr`, `/boot` and `/etc`
+    read-only even for root (and `ProtectHome` hides `/root`), so `sudo apt install …`, which
+    Decisions 21 and 26 ask for, failed. systemd starts the command outside the sandbox, passes
+    its output and exit code back, and stops it at the timeout, which killing `sudo` wouldn't.
+    The agent restarting doesn't cut it off. The sudoers entry has to allow `systemd-run`, e.g.
+    `panelkeeper ALL=(root) NOPASSWD: /usr/bin/systemd-run` (`sudo visudo -f
+    /etc/sudoers.d/panelkeeper-exec`). That is root for any command, which is what
+    `execAsRoot` means; only the admin can turn it on (`03-controller.md` Decision 26). An entry
+    that names commands directly (`/usr/bin/apt`) no longer matches; one can still be narrowed
+    by matching the `systemd-run` command line with sudoers wildcards.
