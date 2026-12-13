@@ -78,7 +78,7 @@ Password login. The navigation has three pages; the words follow `design.md` §7
    - **Settings** (`#settings`) — a control for every config field, in sections (page, screen, camera and people, time and updates, Android or Linux), each saving only its own field as it changes; the maintenance PIN is hashed in the browser. **Advanced** holds the rarely changed fields and the config as JSON (schema-validated, merged). **Remove panel** is last.
    - **Activity** (`#activity`) — the panel's events in words while the page is open (status reports hidden unless asked for), its history from the audit log in words, technical details, and `logs.tail`.
 3. **Add a panel** (`/enroll`, from the Panels page) — create a setup code (an enrollment token); for Android the QR code, shown full-screen on a click, with numbered steps, a warning before the form while no Android app is uploaded, and the token for USB set-up under a disclosure; for Linux the `PK_*` values to put in the installer `.env`. Setup codes not yet used are listed; used and expired ones on request. A tablet that connects while the page is open is offered for opening.
-4. **Updates** — upload an update (on choosing the file), install it on panels, see how many panels run each and how installs went.
+4. **Updates** — upload an update (on choosing the file), install it on panels (chosen in a dialog), see how many panels run each, a line for each platform whose panels don't all run its newest upload, and how installs went.
 5. **Settings** — **Homey and other apps** (API tokens, with the address to enter in Homey) and **About this controller** (version, addresses, signing key, Android app signature).
 
 ## 6. Scheduling

@@ -1011,3 +1011,21 @@ ol.checklist li.done strong {
   color: var(--muted);
   font-weight: 500;
 }
+.outdated {
+  margin-bottom: 1rem;
+}
+/* A dialog over the page: the update installer's choice of panels. */
+dialog.modal {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.35);
+}
+dialog.modal::backdrop {
+  background: rgb(11 24 29 / 0.6);
+}
