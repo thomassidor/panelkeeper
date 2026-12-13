@@ -293,6 +293,22 @@ describe('system', () => {
     });
   });
 
+  it('stops a command that writes too much, and says so rather than blaming the timeout', async () => {
+    const loud = await runCommand(
+      [
+        process.execPath,
+        '-e',
+        'process.stdout.write("x".repeat(400_000)); setTimeout(() => {}, 5000)',
+      ],
+      10_000,
+      false,
+    );
+    expect(loud.exitCode).toBeNull();
+    expect(loud.stdout.length).toBe(64 * 1024);
+    expect(loud.stderr).toMatch(/stopped: more than 256 KB of output/);
+    expect(loud.stderr).not.toMatch(/killed after/);
+  });
+
   it('runs root commands through systemd-run, outside the agent sandbox, with the timeout', () => {
     expect(execArgv(['apt', 'install', '-y', 'sway'], 5000, false)).toEqual([
       'apt',

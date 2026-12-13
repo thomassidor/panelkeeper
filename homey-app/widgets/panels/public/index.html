@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* Homey's widget styles, with the admin page's status dot, battery and screen frame
+         (docs/design.md). The fallbacks are Homey's light values, for a page opened outside it.
+         On body, not :root, so they follow Homey's dark mode, which is set on body. */
+      body {
+        --ok: var(--homey-color-success, #13855d);
+        --warn: var(--homey-color-warning, #9a5600);
+        --danger: var(--homey-color-danger, #bf2f2b);
+        --muted: var(--homey-text-color-light, #54666c);
+        --ring: var(--homey-color-mono-400, #7d8d92);
+        --night: #0b181d;
+        --unlit: #1b2c32;
+        margin: 0;
+        color: var(--homey-text-color, #0f2229);
+        font-family: var(--homey-font-family, system-ui, sans-serif);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: var(--homey-su-3, 12px);
+      }
+      ul.screens {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+        gap: var(--homey-su-4, 16px) var(--homey-su-3, 12px);
+      }
+      li {
+        display: grid;
+        gap: var(--homey-su-2, 8px);
+        min-width: 0;
+      }
+      .row {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--homey-su-2, 8px);
+        min-width: 0;
+      }
+      .dot {
+        flex: none;
+        width: 10px;
+        height: 10px;
+        box-sizing: border-box;
+        margin-top: 7px; /* level with the name */
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+      }
+      .away .dot {
+        background: none;
+        border: 2px solid var(--ring);
+        box-shadow: none;
+      }
+      .text {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+      }
+      /* With screens, the panels sit two abreast: the battery goes under the name. */
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--homey-su-2, 8px);
+        min-width: 0;
+      }
+      .name,
+      .state {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .away .state {
+        color: var(--muted);
+      }
+      .battery {
+        flex: none;
+        align-self: center;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .cell {
+        position: relative;
+        width: 18px;
+        height: 9px;
+        box-sizing: border-box;
+        border: 1.5px solid currentColor;
+        border-radius: 2.5px;
+        opacity: 0.8;
+      }
+      .cell::before {
+        content: '';
+        position: absolute;
+        inset: 1px auto 1px 1px;
+        width: calc((100% - 2px) * var(--level));
+        border-radius: 1px;
+        background: currentColor;
+      }
+      .cell::after {
+        content: '';
+        position: absolute;
+        right: -4px;
+        top: 1.5px;
+        width: 2px;
+        height: 3px;
+        border-radius: 0 1px 1px 0;
+        background: currentColor;
+      }
+      .battery.low {
+        color: var(--warn);
+      }
+      .battery.empty {
+        color: var(--danger);
+      }
+      .bolt {
+        width: 8px;
+        height: 11px;
+        background: currentColor;
+        clip-path: polygon(60% 0, 0 58%, 42% 58%, 30% 100%, 100% 40%, 56% 40%);
+      }
+      /* The screen in a dark frame, like the tablet. */
+      .screen {
+        position: relative;
+        margin: 0;
+        aspect-ratio: 16 / 10;
+        padding: 4px;
+        box-sizing: border-box;
+        border-radius: var(--homey-border-radius-small, 8px);
+        background: var(--night);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* Unlit until there is a picture, like the mark of an offline panel. */
+      .screen .pane {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 4px;
+        background: var(--unlit);
+      }
+      .away .screen img.pane {
+        filter: grayscale(1);
+        opacity: 0.35;
+      }
+      .screen.busy .pane {
+        opacity: 0.7;
+      }
+      #note {
+        margin: 0;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body class="homey-widget">
+    <ul id="list"></ul>
+    <p id="note" class="homey-text-small" hidden></p>
+
+    <script>
+      const EVERY_MINUTE = 60_000;
+
+      function onHomeyReady(Homey) {
+        const list = document.getElementById('list');
+        const note = document.getElementById('note');
+        const ids = Homey.getDeviceIds ? Homey.getDeviceIds() : [];
+        const showScreen = Homey.getSettings().show_screen === true;
+        /** The last picture of each screen, kept while the list is drawn again. */
+        const pictures = new Map();
+        let ready = false;
+
+        const fitHeight = () => {
+          const height = Math.ceil(document.body.getBoundingClientRect().height);
+          if (ready) Homey.setHeight(height).catch(() => undefined);
+          else Homey.ready({ height });
+          ready = true;
+        };
+        const say = (text) => {
+          note.textContent = text;
+          note.hidden = !text;
+        };
+
+        const stateOf = (p) => {
+          if (p.problem) return p.problem;
+          if (p.screenOn === false) return 'Screen off';
+          if (p.screenOn === true)
+            return p.brightness === null ? 'Screen on' : `Screen on · ${p.brightness}%`;
+          return '';
+        };
+
+        const el = (tag, className, text) => {
+          const e = document.createElement(tag);
+          if (className) e.className = className;
+          if (text !== undefined) e.textContent = text;
+          return e;
+        };
+
+        const batteryOf = (p) => {
+          const b = el('span', 'battery homey-text-small');
+          if (p.charging !== true && p.battery < 15) b.classList.add('empty');
+          else if (p.charging !== true && p.battery < 25) b.classList.add('low');
+          const cell = el('span', 'cell');
+          cell.style.setProperty('--level', String(Math.max(0, Math.min(100, p.battery)) / 100));
+          b.append(cell, `${p.battery}%`);
+          if (p.charging) b.append(el('span', 'bolt'));
+          b.title = p.charging ? `Battery ${p.battery}%, charging` : `Battery ${p.battery}%`;
+          return b;
+        };
+
+        const show = (frame, picture) => {
+          const img = el('img', 'pane');
+          img.alt = ''; // the name is under it
+          img.src = picture;
+          frame.replaceChildren(img);
+        };
+        const screenOf = (p) => {
+          const frame = el('figure', 'screen');
+          if (pictures.has(p.id)) show(frame, pictures.get(p.id));
+          else frame.append(el('span', 'pane'));
+          frame.addEventListener('click', () => {
+            Homey.hapticFeedback();
+            takePicture(p.id);
+          });
+          return frame;
+        };
+
+        const draw = (panels) => {
+          list.className = showScreen ? 'screens' : '';
+          list.replaceChildren(
+            ...panels.map((p) => {
+              const li = el('li');
+              li.dataset.id = p.id;
+              if (p.problem) li.classList.add('away');
+              if (showScreen && p.canShowScreen) li.append(screenOf(p));
+              const text = el('span', 'text');
+              text.append(el('span', 'name homey-text-medium', p.name));
+              const state = stateOf(p);
+              const meta = el('span', 'meta');
+              if (state) meta.append(el('span', 'state homey-text-small-light', state));
+              const row = el('div', 'row');
+              row.append(el('span', 'dot'), text);
+              if (p.battery !== null) (showScreen ? meta : row).append(batteryOf(p));
+              if (meta.childElementCount) text.append(meta);
+              li.append(row);
+              return li;
+            }),
+          );
+          say(
+            !ids.length
+              ? "Choose panels in this widget's settings."
+              : !panels.length
+                ? 'The panels chosen for this widget were removed from Homey.'
+                : '',
+          );
+          fitHeight();
+        };
+
+        let latest = [];
+        const readStatus = async () => {
+          if (!ids.length) return draw([]);
+          try {
+            const { panels } = await Homey.api('GET', `/?ids=${encodeURIComponent(ids.join(','))}`);
+            latest = panels;
+            draw(panels);
+          } catch (err) {
+            say(err && err.message ? err.message : String(err));
+            fitHeight();
+          }
+        };
+
+        const takePicture = async (id) => {
+          const frame = list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`);
+          const panel = latest.find((p) => p.id === id);
+          if (!frame || !panel || panel.problem) return;
+          frame.classList.add('busy');
+          try {
+            const { picture } = await Homey.api('GET', `/screen/${encodeURIComponent(id)}`);
+            pictures.set(id, picture);
+            const now = list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`);
+            if (now) show(now, picture);
+          } catch {
+            // It went offline meanwhile: the next status says so.
+          } finally {
+            list.querySelector(`li[data-id="${CSS.escape(id)}"] .screen`)?.classList.remove('busy');
+          }
+        };
+        const takePictures = () => {
+          if (!showScreen || document.hidden) return;
+          for (const p of latest) if (p.canShowScreen) takePicture(p.id);
+        };
+
+        // The app says when a panel changed; a minute's wait catches anything missed.
+        let again = null;
+        Homey.on('panels', () => {
+          again ??= setTimeout(() => {
+            again = null;
+            readStatus();
+          }, 300);
+        });
+        setInterval(readStatus, EVERY_MINUTE);
+        setInterval(takePictures, EVERY_MINUTE);
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) return;
+          readStatus().then(takePictures);
+        });
+        readStatus().then(takePictures);
+      }
+    </script>
+  </body>
+</html>

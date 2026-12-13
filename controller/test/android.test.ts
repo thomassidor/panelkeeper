@@ -145,6 +145,19 @@ describe('hosting the app', () => {
     expect(info.androidSignatureChecksum).toBe(checksum('cert'));
   });
 
+  it('refuses an unknown Wi-Fi security with a 400, and makes no setup code', async () => {
+    const list = async () =>
+      ((await (await env.api('/api/v1/enrollment-tokens')).json()) as { tokens: unknown[] }).tokens;
+    const before = (await list()).length;
+    const res = await env.api('/api/v1/enrollment-tokens', {
+      method: 'POST',
+      json: { label: 'kitchen', platform: 'android', wifi: { ssid: 'IoT', security: 'WPA3' } },
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('invalid_request');
+    expect((await list()).length).toBe(before);
+  });
+
   it('refuses an Android update that is not a signed app', async () => {
     const res = await upload('0.1.0', Buffer.from('not an app'));
     expect(res.status).toBe(400);

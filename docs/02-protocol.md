@@ -52,7 +52,7 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 | 4009 | Replaced by a newer connection for the same device | Do not reconnect from this connection |
 | 4010 | Protocol version unsupported | Don't reconnect; say "Update required"; retry hourly |
 
-How the agent says so differs per platform. The Android agent covers the kiosk page with a status screen. The Linux agent only changes the text of its local status page (`04-agent-linux.md` Part B) and leaves the kiosk where it is, so the message is seen only while the kiosk still shows that page; once it shows the configured page, that page stays up.
+Both agents say so on the panel's screen until the controller accepts them again: the Android agent covers the kiosk page with a status screen, the Linux agent shows its local status page in place of the configured one (`04-agent-linux.md` Part B). Other codes leave the page up while the agent reconnects.
 | 1013 | Try again later: the controller is busy checking other devices (`03-controller.md` Decision 30) | Reconnect with backoff, like any other code |
 
 ## 2. Message envelope
@@ -212,12 +212,12 @@ Sent every 5 s for each active stream while it has viewers (§5 rules).
 | `logs.tail` | `{ lines: 1–1000 }` | `{ lines: string[] }` | always |
 | `input.touch` | `{ action: "down" \| "move" \| "up", x: 0–1, y: 0–1 }` | `{}` | `input` |
 | `input.key` | `{ key }` (`Enter`, `Backspace`, `Delete`, `Tab`, `Escape`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp`, `PageDown`) or `{ text: 1–1000 chars }` | `{}` | `input` |
-| `system.exec` | `{ cmd: string[], timeoutMs }` | `{ exitCode, stdout, stderr }` (each the last 64 KB; `exitCode` is `null` if the agent killed the command, at the timeout or when it wrote over 256 KB to one stream, and `stderr` then ends with `[killed after <timeoutMs> ms]`) | `system.exec` (Linux agent, always reported; answers `forbidden` unless config `linux.execAllowed`) |
+| `system.exec` | `{ cmd: string[], timeoutMs }` | `{ exitCode, stdout, stderr }` (each the last 64 KB; `exitCode` is `null` if the agent killed the command, and `stderr` then ends with why: `[killed after <timeoutMs> ms]` at the timeout, `[stopped: more than 256 KB of output]` when it wrote that much to one stream) | `system.exec` (Linux agent, always reported; answers `forbidden` unless config `linux.execAllowed`) |
 
 Rules:
 - Unknown command → `not_supported`. Params that don't match the catalogue → `invalid_params`.
 - The controller never sends a command whose capability the device didn't report.
-- Commands are processed sequentially per device, except stream start/stop and `agent.update`, which may interleave: the agent runs them as they arrive, outside its queue (`UNQUEUED_COMMANDS` in `packages/agent-core`).
+- Commands are processed sequentially per device, except stream start/stop and `agent.update`, which may interleave: controller and agent run them as they arrive, outside the queue (`INTERLEAVING_COMMANDS` in `packages/protocol`).
 - `input.touch` is one finger, as a fraction of the screen picture (`screen.capture`), so the controller needs to know nothing of the panel's size, rotation or zoom. A touch is a `down`, any `move`s, then an `up`, sent in order. `input.key` presses a named key, or types `text` into whatever has focus. Both act on the kiosk page only.
 - `codec` is `jpeg` unless given. `h264` needs the capability `camera.h264`, for which a device needs a hardware encoder; `quality` then means nothing. A device may be asked for both kinds from one camera at once.
 - The agent auto-stops a stream if the controller hasn't sent `stream.keepalive { streamId }` for 15 s (prevents orphaned camera use).

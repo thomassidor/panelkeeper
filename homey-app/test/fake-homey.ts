@@ -47,6 +47,15 @@ export class FakeHomey {
   readonly images = { createImage: () => Promise.resolve(new FakeImage()) };
   readonly videos = { createVideoRTSP: () => Promise.resolve(new FakeVideo()) };
   readonly settings = new FakeSettings();
+  /** Realtime events the app sent to its settings page and widgets. */
+  readonly realtime: { event: string; data: unknown }[] = [];
+  readonly api = {
+    realtime: (event: string, data?: unknown) => {
+      this.realtime.push({ event, data });
+      return Promise.resolve();
+    },
+  };
+  readonly drivers = { getDriver: () => ({ getDevices: () => this.devices }) };
   readonly flow = {
     getActionCard: (id: string) => this.card(id),
     getConditionCard: (id: string) => this.card(id),
@@ -85,8 +94,13 @@ class Driver extends Base {
   }
 }
 
+let deviceCount = 0;
+
 class Device extends Base {
   driver!: Driver;
+  /** Homey's own id for the device, as a widget's device picker gives it. */
+  id = `homey-device-${++deviceCount}`;
+  name = '';
   data: { id: string } = { id: '' };
   values = new Map<string, unknown>();
   capabilities: string[] = [];
@@ -98,6 +112,12 @@ class Device extends Base {
 
   getData() {
     return this.data;
+  }
+  getId() {
+    return this.id;
+  }
+  getName() {
+    return this.name;
   }
   getCapabilities() {
     return this.capabilities;

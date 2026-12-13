@@ -4,6 +4,7 @@ import {
   COMMAND_NAMES,
   Commands,
   DEFAULT_CONFIG,
+  INTERLEAVING_COMMANDS,
   KNOWN_CAPABILITIES,
   MEDIA_ID_PATTERN,
   applyStatePatch,
@@ -77,6 +78,11 @@ describe('defaults and catalogue', () => {
       const cap = Commands[name].capability;
       if (cap !== null) expect(KNOWN_CAPABILITIES).toContain(cap);
     }
+  });
+
+  it('every stream command and agent.update skip the queue, and nothing else does', () => {
+    const expected = COMMAND_NAMES.filter((n) => /\.stream\./.test(n) || n === 'agent.update');
+    expect([...INTERLEAVING_COMMANDS].sort()).toEqual(expected.sort());
   });
 });
 

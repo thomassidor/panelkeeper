@@ -4,6 +4,7 @@ import {
   CloseCode,
   Commands,
   FrameKind,
+  INTERLEAVING_COMMANDS,
   MAX_BUFFERED_BYTES,
   MAX_BUFFERED_VIDEO_BYTES,
   PROTOCOL_VERSION,
@@ -70,9 +71,6 @@ interface ActiveStream {
   stop: (() => void) | null;
   watchdog: NodeJS.Timeout;
 }
-
-/** Run right away instead of after earlier commands (protocol §5, §7). */
-const UNQUEUED_COMMANDS = /^(screen|camera)\.stream\.|^agent\.update$/;
 
 /**
  * The protocol half of an agent (docs/02-protocol.md): enrollment, connection with backoff and
@@ -450,7 +448,8 @@ export class AgentCore extends EventEmitter {
         break;
       case 'cmd':
         this.emit('command', msg);
-        if (UNQUEUED_COMMANDS.test(msg.name)) void this.runCommand(msg);
+        // Run right away instead of after earlier commands (protocol §5, §7).
+        if (INTERLEAVING_COMMANDS.has(msg.name)) void this.runCommand(msg);
         else this.enqueue(msg.name, () => this.runCommand(msg));
         break;
       case 'stream.keepalive': {

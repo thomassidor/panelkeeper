@@ -745,6 +745,41 @@
       ]
     }
   ],
+  "widgets": {
+    "panels": {
+      "name": {
+        "en": "Panels"
+      },
+      "devices": {
+        "type": "app",
+        "singular": false
+      },
+      "settings": [
+        {
+          "id": "show_screen",
+          "type": "checkbox",
+          "title": {
+            "en": "Show each panel's screen"
+          },
+          "hint": {
+            "en": "A picture of what the panel shows, taken every minute while the dashboard is open. Tap it for a new one."
+          },
+          "value": false
+        }
+      ],
+      "api": {
+        "status": {
+          "method": "GET",
+          "path": "/"
+        },
+        "screen": {
+          "method": "GET",
+          "path": "/screen/:id"
+        }
+      },
+      "id": "panels"
+    }
+  },
   "capabilities": {
     "panel_charging": {
       "type": "boolean",

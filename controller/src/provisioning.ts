@@ -10,6 +10,12 @@ export interface WifiInput {
   security?: string;
 }
 
+/** The QR code's Wi-Fi security type: WPA, WEP or NONE (from the password when not given). */
+export function wifiSecurity(wifi: WifiInput): 'WPA' | 'WEP' | 'NONE' | null {
+  const security = (wifi.security ?? (wifi.password ? 'WPA' : 'NONE')).toUpperCase();
+  return security === 'WPA' || security === 'WEP' || security === 'NONE' ? security : null;
+}
+
 /**
  * The Android Enterprise provisioning QR payload (docs/05-agent-android.md §1) and its PNG.
  * The Wi-Fi password is only put in the QR code, never stored.
@@ -35,9 +41,8 @@ export async function androidProvisioningQr(
     },
   };
   if (wifi.ssid) {
-    const security = (wifi.security ?? (wifi.password ? 'WPA' : 'NONE')).toUpperCase();
-    if (!['WPA', 'WEP', 'NONE'].includes(security))
-      throw new Error('wifi.security must be WPA, WEP or NONE');
+    const security = wifiSecurity(wifi);
+    if (!security) throw new Error('wifi.security must be WPA, WEP or NONE');
     payload['android.app.extra.PROVISIONING_WIFI_SSID'] = wifi.ssid;
     payload['android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE'] = security;
     if (wifi.password) payload['android.app.extra.PROVISIONING_WIFI_PASSWORD'] = wifi.password;

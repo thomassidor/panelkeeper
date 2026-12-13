@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  The Homey app's store and driver images. render.sh opens this page in headless Chrome at each
+  The Homey app's store and driver images, and the Panels widget's previews. render.sh opens this page in headless Chrome at each
   size and saves the PNGs (homey-app/README.md, Develop). #app is the store image, #driver the
   driver image.
   The dashboards are the made-up ones the demo's tablets show (tools/simulator/screens/).
@@ -173,6 +173,104 @@
       #driver.tiny .shadow {
         display: none;
       }
+
+      /* ---- the widget previews: shapes only, on a transparent ground (Athom's rules) ---- */
+      #preview .stage {
+        width: 1000px;
+        height: 1000px;
+        --frame: #0b181d;
+        --bar: #c9d3d2;
+        --ok: #13855d;
+        --ring: #7d8d92;
+        --unlit: #3a4e55;
+      }
+      #preview.dark .stage {
+        --frame: #0b181d;
+        --bar: #4a5e63;
+        --ok: #5ed6a6;
+        --ring: #6c8287;
+      }
+      #preview .card {
+        position: absolute;
+        top: 336px;
+        width: 420px;
+      }
+      #preview .frame {
+        height: 262px;
+        box-sizing: border-box;
+        padding: 14px;
+        border-radius: 28px;
+        background: var(--frame);
+      }
+      #preview.dark .frame {
+        box-shadow: 0 0 0 3px #2e4148;
+      }
+      #preview .pane {
+        position: relative;
+        height: 100%;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #7fe7cf;
+      }
+      #preview .pane::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          115deg,
+          transparent 40%,
+          rgb(255 255 255 / 0.35) 40%,
+          rgb(255 255 255 / 0.35) 52%,
+          transparent 52%
+        );
+      }
+      #preview .off .pane {
+        background: var(--unlit);
+      }
+      #preview .off .pane::after {
+        opacity: 0.25;
+      }
+      #preview .row {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        margin-top: 40px;
+      }
+      #preview .dot {
+        width: 30px;
+        height: 30px;
+        box-sizing: border-box;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 9px color-mix(in srgb, var(--ok) 22%, transparent);
+      }
+      #preview .off .dot {
+        background: none;
+        border: 6px solid var(--ring);
+        box-shadow: none;
+      }
+      #preview .bar {
+        flex: 1;
+        height: 30px;
+        border-radius: 15px;
+        background: var(--bar);
+      }
+      #preview .cell {
+        width: 70px;
+        height: 34px;
+        box-sizing: border-box;
+        border: 6px solid var(--bar);
+        border-radius: 9px;
+        padding: 4px;
+      }
+      #preview .cell::before {
+        content: '';
+        display: block;
+        height: 100%;
+        width: 70%;
+        border-radius: 3px;
+        background: var(--bar);
+      }
     </style>
   </head>
   <body>
@@ -208,12 +306,27 @@
         </div>
       </div>
     </template>
+    <template id="preview">
+      <div class="stage">
+        <div class="card" style="left: 60px">
+          <div class="frame"><div class="pane"></div></div>
+          <div class="row">
+            <span class="dot"></span><span class="bar"></span><span class="cell"></span>
+          </div>
+        </div>
+        <div class="card off" style="left: 520px">
+          <div class="frame"><div class="pane"></div></div>
+          <div class="row"><span class="dot"></span><span class="bar"></span></div>
+        </div>
+      </div>
+    </template>
     <script>
-      // #app or #driver; #driver-tiny for the 75 px driver image. The drawing is 1000 px wide.
+      // #app or #driver; #driver-tiny for the 75 px driver image; #preview-light and
+      // #preview-dark for the Panels widget. The drawing is 1000 px wide.
       const [name, flag] = (location.hash.slice(1) || 'app').split('-');
       const root = document.createElement('div');
       root.id = name;
-      if (flag === 'tiny') root.className = 'tiny';
+      if (flag) root.className = flag;
       root.append(document.getElementById(name).content.cloneNode(true));
       document.body.append(root);
     </script>
