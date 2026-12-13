@@ -1,7 +1,7 @@
 {
   "problem": {
     "setup": "Richte Panelkeeper in den Einstellungen der App ein",
-    "connecting": "Verbinde…",
+    "connecting": "Verbinden…",
     "unreachable": "Der Panelkeeper-Controller ist nicht erreichbar",
     "removed": "Dieses Panel wurde aus Panelkeeper entfernt",
     "offline": "Das Panel ist offline"
@@ -19,7 +19,7 @@
     "noFrontCamera": "Dieses Panel hat keine Frontkamera.",
     "noRearCamera": "Dieses Panel hat keine Rückkamera.",
     "noCamera": "Dieses Panel hat keine Kamera.",
-    "time": "Schreibe die Zeiten wie 23:00 oder 06:30.",
+    "time": "Gib die Zeiten im Format 23:00 oder 06:30 ein.",
     "removedFromHomey": "Dieses Panel wurde aus Homey entfernt.",
     "tokenAgain": "Gib das API-Token für diese Adresse erneut ein."
   },
@@ -29,12 +29,12 @@
     "token": "API-Token",
     "tokenHint": "Erstelle eines auf der Admin-Seite von Panelkeeper: Settings → Homey and other apps.",
     "save": "Testen und speichern",
-    "connecting": "Verbinde…",
+    "connecting": "Verbinden…",
     "notSaved": "Nicht gespeichert. __message__",
     "savedOne": "Gespeichert. Verbunden; 1 Panel.",
     "saved": "Gespeichert. Verbunden; __count__ Panels.",
     "tokenKept": "Gespeichert. Leer lassen, um es zu behalten.",
-    "plainHttp": "Mit http:// wird das API-Token unverschlüsselt übertragen. Nutze https://, außer Homey und der Controller sind in einem Netzwerk, dem du vertraust."
+    "plainHttp": "Mit http:// wird das API-Token unverschlüsselt übertragen. Nutze https://, es sei denn, Homey und der Controller befinden sich in einem Netzwerk, dem du vertraust."
   },
   "widget": {
     "screenOn": "Bildschirm an",

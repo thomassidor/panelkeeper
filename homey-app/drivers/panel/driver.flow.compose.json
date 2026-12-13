@@ -6,7 +6,7 @@
         "en": "The panel was touched",
         "nl": "Het paneel is aangeraakt",
         "de": "Das Panel wurde berührt",
-        "da": "Panelet blev rørt"
+        "da": "Panelet blev berørt"
       }
     },
     {
@@ -21,7 +21,7 @@
         "en": "Someone came into view of the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off once they have been gone for 10 seconds.",
         "nl": "Iemand kwam in beeld van de camera die bij Persoonsdetectie in de instellingen van het paneel is gekozen. Het bewegingsalarm van het paneel gaat uit zodra er 10 seconden niemand meer is.",
         "de": "Jemand kam ins Bild der Kamera, die in den Einstellungen des Panels unter Personenerkennung gewählt ist. Der Bewegungsalarm des Panels geht aus, sobald 10 Sekunden lang niemand mehr da ist.",
-        "da": "Nogen kom ind i billedet fra det kamera, der er valgt under Personregistrering i panelets indstillinger. Panelets bevægelsesalarm slukker, når der ikke har været nogen i 10 sekunder."
+        "da": "Nogen kom ind i synsfeltet på det kamera, der er valgt under Personregistrering i panelets indstillinger. Panelets bevægelsesalarm slukker, når der ikke har været nogen i 10 sekunder."
       },
       "tokens": [
         {
@@ -35,7 +35,7 @@
           },
           "example": {
             "en": "Front camera",
-            "nl": "Camera voor",
+            "nl": "Frontcamera",
             "de": "Frontkamera",
             "da": "Frontkamera"
           }
@@ -46,8 +46,8 @@
           "title": {
             "en": "Confidence (%)",
             "nl": "Zekerheid (%)",
-            "de": "Sicherheit (%)",
-            "da": "Sikkerhed (%)"
+            "de": "Erkennungssicherheit (%)",
+            "da": "Sandsynlighed (%)"
           },
           "example": 87
         }
@@ -79,7 +79,7 @@
           },
           "example": {
             "en": "Front camera",
-            "nl": "Camera voor",
+            "nl": "Frontcamera",
             "de": "Frontkamera",
             "da": "Frontkamera"
           }
@@ -100,7 +100,7 @@
       "title": {
         "en": "The panel came online",
         "nl": "Het paneel kwam online",
-        "de": "Das Panel ist online gekommen",
+        "de": "Das Panel ist online gegangen",
         "da": "Panelet kom online"
       }
     },
@@ -195,13 +195,13 @@
       "title": {
         "en": "The battery dropped below a level",
         "nl": "De batterij zakte onder een niveau",
-        "de": "Der Akku fiel unter einen Wert",
+        "de": "Der Akkustand ist unter einen Wert gefallen",
         "da": "Batteriet faldt under et niveau"
       },
       "titleFormatted": {
         "en": "The battery dropped below [[percent]]%",
         "nl": "De batterij zakte onder [[percent]]%",
-        "de": "Der Akku fiel unter [[percent]]%",
+        "de": "Der Akkustand ist unter [[percent]] % gefallen",
         "da": "Batteriet faldt under [[percent]]%"
       },
       "args": [
@@ -243,9 +243,9 @@
       },
       "hint": {
         "en": "The panel refused an update, or undid it after installing it, and kept the version it had.",
-        "nl": "Het paneel weigerde een update, of draaide die na de installatie terug, en hield de versie die het had.",
+        "nl": "Het paneel weigerde een update, of draaide die na de installatie terug, en behield de versie die het had.",
         "de": "Das Panel hat ein Update abgelehnt oder nach der Installation rückgängig gemacht und die bisherige Version behalten.",
-        "da": "Panelet afviste en opdatering eller fortrød den efter installationen og beholdt den version, det havde."
+        "da": "Panelet afviste en opdatering eller rullede den tilbage efter installationen og beholdt den version, det havde."
       },
       "tokens": [
         {
@@ -297,8 +297,8 @@
       "id": "is_charging",
       "title": {
         "en": "The panel !{{is|is not}} charging",
-        "nl": "Het paneel !{{is|is niet}} aan het laden",
-        "de": "Das Panel !{{lädt|lädt nicht}}",
+        "nl": "Het paneel !{{is|is niet}} aan het opladen",
+        "de": "Der Akku des Panels !{{wird|wird nicht}} geladen",
         "da": "Panelet !{{oplader|oplader ikke}}"
       }
     },
@@ -351,13 +351,13 @@
       "title": {
         "en": "Show a page",
         "nl": "Toon een pagina",
-        "de": "Eine Seite zeigen",
+        "de": "Eine Seite anzeigen",
         "da": "Vis en side"
       },
       "titleFormatted": {
         "en": "Show [[url]], and keep it as the panel's page: [[persist]]",
         "nl": "Toon [[url]] en houd die als pagina van het paneel: [[persist]]",
-        "de": "[[url]] zeigen und als Seite des Panels behalten: [[persist]]",
+        "de": "[[url]] anzeigen und als Seite des Panels behalten: [[persist]]",
         "da": "Vis [[url]], og behold den som panelets side: [[persist]]"
       },
       "args": [
@@ -395,19 +395,19 @@
       "title": {
         "en": "Show a page for a while",
         "nl": "Toon een pagina voor een tijdje",
-        "de": "Eine Seite eine Weile zeigen",
+        "de": "Eine Seite eine Weile anzeigen",
         "da": "Vis en side et stykke tid"
       },
       "titleFormatted": {
         "en": "Show [[url]] for [[minutes]] minutes",
         "nl": "Toon [[url]] voor [[minutes]] minuten",
-        "de": "[[url]] für [[minutes]] Minuten zeigen",
+        "de": "[[url]] für [[minutes]] Minuten anzeigen",
         "da": "Vis [[url]] i [[minutes]] minutter"
       },
       "hint": {
         "en": "Then the panel shows its own page again. Another page shown meanwhile stays.",
         "nl": "Daarna toont het paneel weer zijn eigen pagina. Een andere pagina die intussen wordt getoond, blijft staan.",
-        "de": "Danach zeigt das Panel wieder seine eigene Seite. Eine andere Seite, die inzwischen gezeigt wird, bleibt.",
+        "de": "Danach zeigt das Panel wieder seine eigene Seite an. Eine andere Seite, die inzwischen angezeigt wird, bleibt bestehen.",
         "da": "Derefter viser panelet sin egen side igen. En anden side, der vises i mellemtiden, bliver stående."
       },
       "args": [
@@ -462,7 +462,7 @@
       "hint": {
         "en": "For when a page shows something old after it changed.",
         "nl": "Voor als een pagina na een wijziging nog iets ouds toont.",
-        "de": "Für den Fall, dass eine Seite nach einer Änderung noch Altes zeigt.",
+        "de": "Für den Fall, dass eine Seite nach einer Änderung noch einen veralteten Stand anzeigt.",
         "da": "Til når en side stadig viser noget gammelt, efter den er ændret."
       }
     },
@@ -598,7 +598,7 @@
       "titleFormatted": {
         "en": "Watch for people with [[camera]]",
         "nl": "Let op personen met [[camera]]",
-        "de": "Nach Personen Ausschau halten mit [[camera]]",
+        "de": "Mit [[camera]] nach Personen Ausschau halten",
         "da": "Hold øje med personer med [[camera]]"
       },
       "hint": {
@@ -622,7 +622,7 @@
               "id": "front",
               "label": {
                 "en": "the front camera",
-                "nl": "de camera voor",
+                "nl": "de frontcamera",
                 "de": "der Frontkamera",
                 "da": "frontkameraet"
               }
@@ -631,7 +631,7 @@
               "id": "rear",
               "label": {
                 "en": "the rear camera",
-                "nl": "de camera achter",
+                "nl": "de achtercamera",
                 "de": "der Rückkamera",
                 "da": "bagkameraet"
               }
@@ -654,13 +654,13 @@
       "title": {
         "en": "Let people leave the kiosk for a while",
         "nl": "Laat mensen de kiosk een tijdje verlaten",
-        "de": "Den Kiosk eine Weile verlassen lassen",
+        "de": "Verlassen des Kiosks eine Weile erlauben",
         "da": "Lad folk forlade kiosken et stykke tid"
       },
       "titleFormatted": {
         "en": "Let people leave the kiosk for [[minutes]] minutes",
         "nl": "Laat mensen de kiosk [[minutes]] minuten verlaten",
-        "de": "Den Kiosk [[minutes]] Minuten lang verlassen lassen",
+        "de": "Verlassen des Kiosks für [[minutes]] Minuten erlauben",
         "da": "Lad folk forlade kiosken i [[minutes]] minutter"
       },
       "hint": {

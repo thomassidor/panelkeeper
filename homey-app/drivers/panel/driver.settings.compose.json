@@ -11,7 +11,7 @@
     "hint": {
       "en": "The panel shows this page when it starts.",
       "nl": "Het paneel toont deze pagina als het start.",
-      "de": "Das Panel zeigt diese Seite beim Start.",
+      "de": "Das Panel zeigt diese Seite beim Start an.",
       "da": "Panelet viser denne side, når det starter."
     },
     "value": ""
@@ -51,7 +51,7 @@
         "label": {
           "en": "Show black (a touch wakes it)",
           "nl": "Zwart tonen (aanraken zet het aan)",
-          "de": "Schwarz zeigen (Berühren weckt ihn)",
+          "de": "Schwarz anzeigen (Berühren weckt ihn)",
           "da": "Vis sort (et tryk vækker den)"
         }
       },
@@ -132,8 +132,8 @@
         },
         "hint": {
           "en": "The camera stays on while it watches. Someone seen turns the motion alarm on and starts 'A person was seen' Flows; it turns off 10 seconds after they're gone.",
-          "nl": "De camera blijft aan zolang hij oplet. Als er iemand wordt gezien, gaat het bewegingsalarm aan en starten 'Er is iemand gezien'-Flows; het gaat 10 seconden nadat ze weg zijn weer uit.",
-          "de": "Die Kamera bleibt an, solange sie Ausschau hält. Wird jemand gesehen, geht der Bewegungsalarm an und 'Eine Person wurde gesehen'-Flows starten; er geht 10 Sekunden, nachdem sie weg sind, wieder aus.",
+          "nl": "De camera blijft aan zolang hij oplet. Als er iemand wordt gezien, gaat het bewegingsalarm aan en starten 'Er is iemand gezien'-Flows; het gaat weer uit zodra er 10 seconden niemand meer is.",
+          "de": "Die Kamera bleibt an, solange sie Ausschau hält. Wird jemand gesehen, geht der Bewegungsalarm an und „Eine Person wurde gesehen“-Flows starten; er geht 10 Sekunden, nachdem die Person weg ist, wieder aus.",
           "da": "Kameraet er tændt, mens det holder øje. Ses nogen, tænder bevægelsesalarmen, og 'En person blev set'-Flows starter; den slukker 10 sekunder efter, de er gået."
         },
         "value": "off",
@@ -151,7 +151,7 @@
             "id": "front",
             "label": {
               "en": "Front camera",
-              "nl": "Camera voor",
+              "nl": "Frontcamera",
               "de": "Frontkamera",
               "da": "Frontkamera"
             }
@@ -160,7 +160,7 @@
             "id": "rear",
             "label": {
               "en": "Rear camera",
-              "nl": "Camera achter",
+              "nl": "Achtercamera",
               "de": "Rückkamera",
               "da": "Bagkamera"
             }
@@ -173,14 +173,14 @@
         "label": {
           "en": "Detect on",
           "nl": "Detecteren op",
-          "de": "Erkennen auf",
+          "de": "Erkennung",
           "da": "Registrér på"
         },
         "hint": {
           "en": "Where the camera's pictures are looked at. Automatic uses the panel if it can, and the controller otherwise.",
           "nl": "Waar de beelden van de camera worden bekeken. Automatisch gebruikt het paneel als dat kan, en anders de controller.",
           "de": "Wo die Bilder der Kamera ausgewertet werden. Automatisch nutzt das Panel, wenn es kann, sonst den Controller.",
-          "da": "Hvor kameraets billeder bliver gennemset. Automatisk bruger panelet, hvis det kan, og ellers controlleren."
+          "da": "Hvor kameraets billeder analyseres. Automatisk bruger panelet, hvis det kan, og ellers controlleren."
         },
         "value": "auto",
         "values": [
@@ -198,7 +198,7 @@
             "label": {
               "en": "The panel",
               "nl": "Het paneel",
-              "de": "Das Panel",
+              "de": "Auf dem Panel",
               "da": "Panelet"
             }
           },
@@ -207,7 +207,7 @@
             "label": {
               "en": "The controller",
               "nl": "De controller",
-              "de": "Der Controller",
+              "de": "Auf dem Controller",
               "da": "Controlleren"
             }
           }
@@ -219,13 +219,13 @@
         "label": {
           "en": "Turn the screen on for them",
           "nl": "Zet het scherm voor ze aan",
-          "de": "Den Bildschirm für sie einschalten",
+          "de": "Den Bildschirm bei Erkennung einschalten",
           "da": "Tænd skærmen for dem"
         },
         "hint": {
           "en": "If the screen is off when someone comes, it turns on, and off again once they're gone.",
-          "nl": "Als het scherm uit is wanneer er iemand komt, gaat het aan, en weer uit als ze weg zijn.",
-          "de": "Ist der Bildschirm aus, wenn jemand kommt, geht er an, und wieder aus, wenn sie weg sind.",
+          "nl": "Als het scherm uit is wanneer er iemand komt, gaat het aan, en weer uit als er niemand meer is.",
+          "de": "Ist der Bildschirm aus, wenn jemand kommt, geht er an und wieder aus, wenn die Person weg ist.",
           "da": "Hvis skærmen er slukket, når nogen kommer, tænder den, og den slukker igen, når de er gået."
         },
         "value": false
