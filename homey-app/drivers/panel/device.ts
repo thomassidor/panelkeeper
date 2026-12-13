@@ -90,6 +90,17 @@ export default class PanelDevice extends Homey.Device {
     this.onUninit();
   }
 
+  /** The same name in Panelkeeper, so the admin page and Homey agree. */
+  override async onRenamed(name: string): Promise<void> {
+    const trimmed = name.trim().slice(0, 64);
+    if (!trimmed) return;
+    try {
+      await this.client.rename(this.panelId, trimmed);
+    } catch (err) {
+      this.error(err); // Homey renames it anyway; the controller keeps its name
+    }
+  }
+
   override async onSettings({
     newSettings,
     changedKeys,

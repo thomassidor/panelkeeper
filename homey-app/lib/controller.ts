@@ -70,6 +70,10 @@ export class ControllerClient {
     return (await this.json<{ devices: PanelInfo[] }>('GET', '/devices')).devices;
   }
 
+  async rename(id: string, name: string): Promise<void> {
+    await this.json('PATCH', `/devices/${id}`, { name });
+  }
+
   async config(id: string): Promise<PanelConfig> {
     return (await this.json<{ config: PanelConfig }>('GET', `/devices/${id}/config`)).config;
   }

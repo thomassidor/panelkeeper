@@ -199,6 +199,15 @@ describe('a paired tablet', () => {
     }
   });
 
+  it('is renamed in Panelkeeper when renamed in Homey', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await d.onRenamed('  Kitchen  ');
+    expect(env.c.store.getDevice(a.deviceId!)!.name).toBe('Kitchen');
+    await d.onRenamed('x'.repeat(80)); // the controller takes 64 characters
+    expect(env.c.store.getDevice(a.deviceId!)!.name).toBe('x'.repeat(64));
+  });
+
   it('saves its settings in the controller', async () => {
     const a = await started();
     const d = await paired(a);
