@@ -26,7 +26,7 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 | | Can |
 |---|---|
 | **Admin** (password, browser session) | Everything, including API tokens, remote commands (`system.exec`) and the settings that allow them |
-| **API token** (Homey, scripts) | Read devices and their state, change their config, send commands, watch screens and cameras, send touches and keys, enroll new devices, upload and deploy signed updates. Not: manage API tokens, turn on remote commands, or send `system.exec` (`docs/03-controller.md`, Decision 26) |
+| **API token** (Homey, scripts) | Read devices and their state, change their config, send commands, watch screens and cameras, send touches and keys, enroll new devices, upload and deploy signed updates. Not: manage API tokens, turn on remote commands, send `system.exec` (`docs/03-controller.md`, Decision 26), or install an older version than a tablet runs (Decision 29) |
 | **Device** (its own secret, from enrollment) | Report its own state and events, and take its own config, commands and updates |
 
 - The admin password is stored as an argon2id hash (`PK_ADMIN_PASSWORD_HASH`). Logins take
