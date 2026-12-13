@@ -13,7 +13,10 @@ export interface Paths {
   dev: string;
   /** `/etc/panelkeeper`: bootstrap.json (enrollment) and device.json (credentials), mode 600. */
   etc: string;
-  /** `/var/lib/panelkeeper`: config.json, kiosk.env, Chrome profile. */
+  /**
+   * `/var/lib/panelkeeper`: config.json, kiosk.env. Chrome's profile is elsewhere, in
+   * `/var/lib/panelkeeper-kiosk/chrome`.
+   */
   state: string;
   /** `/opt/panelkeeper`: the software. Read-only for the agent. */
   opt: string;

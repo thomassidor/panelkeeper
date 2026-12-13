@@ -78,6 +78,7 @@ All notable changes are listed here. The format follows
   lines into your own compose file.
 - Linux: a Bluetooth keyboard's, mouse's or pen's battery is no longer reported as the tablet's
   battery.
+- Linux: new installs leave out the unused `v4l-utils` and `jq` packages.
 
 ## [0.2.0] - 2026-12-13
 
