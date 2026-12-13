@@ -29,12 +29,13 @@ pnpm android-key
 It writes `agent-android/secrets/release.jks` and `agent-android/keystore.properties`. Android only
 updates an app with one signed by the same certificate.
 
-If you lose a key:
-
-- the update signing key: Linux tablets accept no more updates until a new public key is put on
-  each of them over SSH (`/opt/panelkeeper/update-key.pem`); then set the new
-  `PK_ARTIFACT_PUBLIC_KEY` on the controller;
-- the Android key: every Android tablet needs a factory reset and a new setup.
+> [!WARNING]
+> If you lose a key:
+>
+> - the update signing key: Linux tablets accept no more updates until a new public key is put on
+>   each of them over SSH (`/opt/panelkeeper/update-key.pem`); then set the new
+>   `PK_ARTIFACT_PUBLIC_KEY` on the controller;
+> - the Android key: every Android tablet needs a factory reset and a new setup.
 
 ## Linux tablets
 
@@ -92,8 +93,11 @@ uncommitted changes. Upload and install it like a Linux update, or run
 uploaded Android app sets the certificate on the controller: the QR codes for new tablets use it,
 and an app signed with another certificate is refused.
 
-Android installs the update in the background. It **can't go back**: an app version that installs
-but can't reach the controller leaves the tablet out of reach until a factory reset. Before you
-release a change, try it on an emulator (`agent-android/README.md`, the emulator test with
-`UPDATE=`). That test updates one debug build of your checkout to another, so it checks the code,
-not the release file: install a new release on one tablet before the others.
+Android installs the update in the background.
+
+> [!CAUTION]
+> An Android update **can't go back**: an app version that installs but can't reach the controller
+> leaves the tablet out of reach until a factory reset. Before you release a change, try it on an
+> emulator (`agent-android/README.md`, the emulator test with `UPDATE=`). That test updates one
+> debug build of your checkout to another, so it checks the code, not the release file: install a
+> new release on one tablet before the others.

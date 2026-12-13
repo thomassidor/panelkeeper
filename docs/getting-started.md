@@ -40,10 +40,12 @@ pnpm signing-key    # the update signing key; prints PK_ARTIFACT_PUBLIC_KEY=…
 pnpm android-key    # only for Android tablets: the app's signing key
 ```
 
-Tablets only take updates signed with these, so make them before the first tablet. **Back them up
-now** ([updates.md](updates.md)): `secrets/signing.key`, `agent-android/secrets/release.jks` and
-`agent-android/keystore.properties`. They are gitignored, and without them you can't update your
-tablets.
+Tablets only take updates signed with these, so make them before the first tablet.
+
+> [!WARNING]
+> **Back them up now** ([updates.md](updates.md)): `secrets/signing.key`,
+> `agent-android/secrets/release.jks` and `agent-android/keystore.properties`. They are
+> gitignored, and without them you can't update your tablets.
 
 ## 3. Run the controller
 
