@@ -7,6 +7,13 @@ updates:
     groups:
       npm:
         patterns: ['*']
+    ignore:
+      # The project runs on Node 24 LTS; its types follow the runtime, not the newest Node.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # typescript-eslint doesn't support TypeScript 7 yet. Remove this once it does.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: gradle
     directory: /agent-android
     schedule:
@@ -22,3 +29,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # A new Node major is a deliberate move across the image, the Linux agent's bundled Node,
+      # CI and the docs, not a Dockerfile bump. (Node 25+ also no longer ships corepack.)
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
