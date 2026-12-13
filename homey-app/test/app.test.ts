@@ -38,8 +38,8 @@ afterEach(async () => {
   await env.close();
 });
 
-const started = async (index = 1): Promise<FakeAgent> => {
-  const a = env.agent(index, { enrollmentToken: await env.enrollToken() });
+const started = async (index = 1, platform: 'linux' | 'android' = 'linux'): Promise<FakeAgent> => {
+  const a = env.agent(index, { platform, enrollmentToken: await env.enrollToken(platform) });
   const ready = new Promise((r) => a.once('config', r));
   await a.start();
   await ready;
@@ -68,6 +68,8 @@ const paired = async (a: FakeAgent): Promise<Panel> => {
 const run = (id: string, device: Panel, args: object = {}, state?: Record<string, unknown>) =>
   homey.run(id, { device, ...args }, state) as Promise<Record<string, FakeImage>>;
 const triggered = (id: string) => homey.triggered.filter((t) => t.id === id);
+/** What was triggered, but the page loading, which a tablet does whenever its agent starts. */
+const triggeredBut = () => homey.triggered.filter((t) => t.id !== 'page_loaded');
 const read = async (image: FakeImage): Promise<Buffer> => {
   const s = new PassThrough();
   const [data] = await Promise.all([buffer(s), image.write(s)]);
@@ -364,7 +366,7 @@ describe('going offline', () => {
     await back.start();
     await until(() => env.c.hub.isOnline(a.deviceId!));
     expect(d.unavailable).toBeNull();
-    expect(homey.triggered).toEqual([]);
+    expect(triggeredBut()).toEqual([]);
   });
 
   it('is told apart from the controller being unreachable', async () => {
@@ -427,7 +429,7 @@ describe('Flow triggers', () => {
     publish();
     a.touch();
     await new Promise((r) => setTimeout(r, 150));
-    expect(homey.triggered).toHaveLength(1);
+    expect(triggeredBut()).toHaveLength(1);
   });
 
   it('the battery dropping below a level', async () => {
@@ -587,5 +589,106 @@ describe('the Panels widget', () => {
       data: { patch: { screen: { brightness: 12 } } },
     });
     await until(() => homey.realtime.some((r) => r.event === 'panels'), 3000, 'realtime');
+  });
+});
+
+describe('more Flow cards', () => {
+  const event = (a: FakeAgent, name: string, data: object) =>
+    env.c.bus.publish({
+      type: 'device.event',
+      deviceId: a.deviceId!,
+      data: { event: name, data },
+    });
+  const patch = (a: FakeAgent, p: object) =>
+    env.c.bus.publish({ type: 'device.state', deviceId: a.deviceId!, data: { patch: p } });
+
+  it('a page that loaded, with its title', async () => {
+    const a = await started();
+    await paired(a);
+    event(a, 'kiosk.loaded', { url: 'http://x/', title: 'Kitchen' });
+    const loaded = () => triggered('page_loaded').map((t) => t.tokens);
+    await until(
+      () => loaded().some((t) => JSON.stringify(t) === '{"url":"http://x/","title":"Kitchen"}'),
+      3000,
+      'page_loaded',
+    );
+  });
+
+  it('someone who left', async () => {
+    const a = await started();
+    await paired(a);
+    event(a, 'person', { cameraId: 'front', present: false });
+    await until(() => triggered('person_left').length === 1, 3000, 'person_left');
+    expect(triggered('person_left')[0]!.tokens).toEqual({ camera: expect.any(String) as string });
+    expect(triggered('person_seen')).toEqual([]);
+  });
+
+  it('an update that failed, which needs attention until another update', async () => {
+    const a = await started();
+    const d = await paired(a);
+    expect(d.values.get('alarm_generic')).toBe(false);
+    event(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
+    await until(() => triggered('update_failed').length === 1, 3000, 'update_failed');
+    expect(triggered('update_failed')[0]!.tokens).toEqual({
+      version: '9.9.9',
+      error: 'bad signature',
+    });
+    await until(() => d.values.get('alarm_generic') === true, 3000, 'alarm on');
+    await a.stop();
+    await a.start(); // the same version again: still needs attention
+    await until(() => d.unavailable === null, 3000, 'back');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(d.values.get('alarm_generic')).toBe(true);
+    event(a, 'agent.updating', { version: '9.9.10' });
+    await until(() => d.values.get('alarm_generic') === false, 3000, 'alarm off');
+  });
+
+  it('a page that fails needs attention until it loads', async () => {
+    const a = await started();
+    const d = await paired(a);
+    patch(a, { kiosk: { loaded: false, lastError: 'refused' } });
+    await until(() => d.values.get('alarm_generic') === true, 3000, 'alarm on');
+    patch(a, { kiosk: { loaded: true, lastError: null } });
+    await until(() => d.values.get('alarm_generic') === false, 3000, 'alarm off');
+  });
+
+  it('whether it is charging', async () => {
+    const a = await started();
+    const d = await paired(a);
+    patch(a, { battery: { charging: true } });
+    await until(() => run('is_charging', d), 3000, 'charging');
+    patch(a, { battery: { charging: false } });
+    await until(async () => !(await run('is_charging', d)), 3000, 'not charging');
+  });
+
+  it('clears the cache and reloads, and lets people leave the kiosk', async () => {
+    const d = await paired(await started(1, 'android'));
+    const sent = vi.spyOn(env.c.hub, 'command');
+    try {
+      await run('clear_cache', d);
+      await run('maintenance', d, { minutes: 5 });
+      expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([
+        ['kiosk.clearCache', {}],
+        ['kiosk.reload', { hard: true }],
+        ['kiosk.maintenance', { minutes: 5 }],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('shows a page for a while, then its own page again', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const own = state(a).kiosk.url;
+    d.minuteMs = 50;
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/doorbell', 3000, 'shown');
+    await until(() => state(a).kiosk.url === own, 3000, 'back');
+    // Another page shown meanwhile stays.
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
+    await run('show_url', d, { url: 'http://127.0.0.1/other' });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(state(a).kiosk.url).toBe('http://127.0.0.1/other');
   });
 });

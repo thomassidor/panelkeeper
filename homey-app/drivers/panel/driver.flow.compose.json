@@ -1,9 +1,16 @@
 {
   "triggers": [
-    { "id": "touched", "title": { "en": "The panel was touched" } },
+    {
+      "id": "touched",
+      "title": {
+        "en": "The panel was touched"
+      }
+    },
     {
       "id": "person_seen",
-      "title": { "en": "A person was seen" },
+      "title": {
+        "en": "A person was seen"
+      },
       "hint": {
         "en": "Someone came into view of the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off once they have been gone for 10 seconds."
       },
@@ -11,46 +18,127 @@
         {
           "name": "camera",
           "type": "string",
-          "title": { "en": "Camera" },
-          "example": { "en": "Front camera" }
+          "title": {
+            "en": "Camera"
+          },
+          "example": {
+            "en": "Front camera"
+          }
         },
         {
           "name": "score",
           "type": "number",
-          "title": { "en": "Confidence (%)" },
+          "title": {
+            "en": "Confidence (%)"
+          },
           "example": 87
         }
       ]
     },
-    { "id": "went_offline", "title": { "en": "The panel went offline" } },
-    { "id": "came_online", "title": { "en": "The panel came online" } },
+    {
+      "id": "person_left",
+      "title": {
+        "en": "No one is seen any more"
+      },
+      "hint": {
+        "en": "Nobody has been seen for 10 seconds by the camera chosen under Person detection in the panel's settings. The panel's motion alarm turns off at the same time."
+      },
+      "tokens": [
+        {
+          "name": "camera",
+          "type": "string",
+          "title": {
+            "en": "Camera"
+          },
+          "example": {
+            "en": "Front camera"
+          }
+        }
+      ]
+    },
+    {
+      "id": "went_offline",
+      "title": {
+        "en": "The panel went offline"
+      }
+    },
+    {
+      "id": "came_online",
+      "title": {
+        "en": "The panel came online"
+      }
+    },
+    {
+      "id": "page_loaded",
+      "title": {
+        "en": "The page loaded"
+      },
+      "tokens": [
+        {
+          "name": "url",
+          "type": "string",
+          "title": {
+            "en": "Page"
+          },
+          "example": {
+            "en": "https://example.com"
+          }
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "title": {
+            "en": "Page title"
+          },
+          "example": {
+            "en": "Kitchen"
+          }
+        }
+      ]
+    },
     {
       "id": "page_failed",
-      "title": { "en": "The page failed to load" },
+      "title": {
+        "en": "The page failed to load"
+      },
       "tokens": [
         {
           "name": "error",
           "type": "string",
-          "title": { "en": "Error" },
-          "example": { "en": "net::ERR_CONNECTION_REFUSED" }
+          "title": {
+            "en": "Error"
+          },
+          "example": {
+            "en": "net::ERR_CONNECTION_REFUSED"
+          }
         },
         {
           "name": "url",
           "type": "string",
-          "title": { "en": "Page" },
-          "example": { "en": "https://example.com" }
+          "title": {
+            "en": "Page"
+          },
+          "example": {
+            "en": "https://example.com"
+          }
         }
       ]
     },
     {
       "id": "battery_below",
-      "title": { "en": "The battery dropped below a level" },
-      "titleFormatted": { "en": "The battery dropped below [[percent]]%" },
+      "title": {
+        "en": "The battery dropped below a level"
+      },
+      "titleFormatted": {
+        "en": "The battery dropped below [[percent]]%"
+      },
       "args": [
         {
           "name": "percent",
           "type": "number",
-          "title": { "en": "Level" },
+          "title": {
+            "en": "Level"
+          },
           "min": 1,
           "max": 100,
           "value": 20
@@ -60,28 +148,82 @@
         {
           "name": "level",
           "type": "number",
-          "title": { "en": "Battery level" },
+          "title": {
+            "en": "Battery level"
+          },
           "example": 19
+        }
+      ]
+    },
+    {
+      "id": "update_failed",
+      "title": {
+        "en": "An update failed"
+      },
+      "hint": {
+        "en": "The panel refused an update, or undid it after installing it, and kept the version it had."
+      },
+      "tokens": [
+        {
+          "name": "version",
+          "type": "string",
+          "title": {
+            "en": "Version"
+          },
+          "example": {
+            "en": "0.3.0"
+          }
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "title": {
+            "en": "Error"
+          },
+          "example": {
+            "en": "The signature is not valid"
+          }
         }
       ]
     }
   ],
   "conditions": [
-    { "id": "is_online", "title": { "en": "The panel !{{is|is not}} online" } },
+    {
+      "id": "is_online",
+      "title": {
+        "en": "The panel !{{is|is not}} online"
+      }
+    },
+    {
+      "id": "is_charging",
+      "title": {
+        "en": "The panel !{{is|is not}} charging"
+      }
+    },
     {
       "id": "detection_on",
-      "title": { "en": "Person detection !{{is|is not}} on" }
+      "title": {
+        "en": "Person detection !{{is|is not}} on"
+      }
     },
     {
       "id": "url_contains",
-      "title": { "en": "The page !{{contains|does not contain}}..." },
-      "titleFormatted": { "en": "The page's address !{{contains|does not contain}} [[text]]" },
+      "title": {
+        "en": "The page !{{contains|does not contain}}..."
+      },
+      "titleFormatted": {
+        "en": "The page's address !{{contains|does not contain}} [[text]]"
+      },
       "args": [
         {
           "name": "text",
           "type": "text",
-          "title": { "en": "Text" },
-          "placeholder": { "en": "dashboard" }
+          "title": {
+            "en": "Text"
+          },
+          "placeholder": {
+            "en": "dashboard"
+          }
         }
       ]
     }
@@ -89,27 +231,87 @@
   "actions": [
     {
       "id": "show_url",
-      "title": { "en": "Show a page" },
-      "titleFormatted": { "en": "Show [[url]], and keep it as the panel's page: [[persist]]" },
+      "title": {
+        "en": "Show a page"
+      },
+      "titleFormatted": {
+        "en": "Show [[url]], and keep it as the panel's page: [[persist]]"
+      },
       "args": [
         {
           "name": "url",
           "type": "text",
-          "title": { "en": "Address" },
-          "placeholder": { "en": "https://example.com" }
+          "title": {
+            "en": "Address"
+          },
+          "placeholder": {
+            "en": "https://example.com"
+          }
         },
         {
           "name": "persist",
           "type": "checkbox",
-          "title": { "en": "Keep as the panel's page" },
+          "title": {
+            "en": "Keep as the panel's page"
+          },
           "value": false
         }
       ]
     },
-    { "id": "reload_page", "title": { "en": "Reload the page" } },
+    {
+      "id": "show_url_for",
+      "title": {
+        "en": "Show a page for a while"
+      },
+      "titleFormatted": {
+        "en": "Show [[url]] for [[minutes]] minutes"
+      },
+      "hint": {
+        "en": "Then the panel shows its own page again. Another page shown meanwhile stays."
+      },
+      "args": [
+        {
+          "name": "url",
+          "type": "text",
+          "title": {
+            "en": "Address"
+          },
+          "placeholder": {
+            "en": "https://example.com"
+          }
+        },
+        {
+          "name": "minutes",
+          "type": "number",
+          "title": {
+            "en": "Minutes"
+          },
+          "min": 1,
+          "max": 1440,
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "reload_page",
+      "title": {
+        "en": "Reload the page"
+      }
+    },
+    {
+      "id": "clear_cache",
+      "title": {
+        "en": "Clear the cache and reload the page"
+      },
+      "hint": {
+        "en": "For when a page shows something old after it changed."
+      }
+    },
     {
       "id": "set_brightness",
-      "title": { "en": "Set the brightness" },
+      "title": {
+        "en": "Set the brightness"
+      },
       "titleFormatted": {
         "en": "Set the brightness to [[brightness]], and keep it as the panel's brightness: [[persist]]"
       },
@@ -117,7 +319,9 @@
         {
           "name": "brightness",
           "type": "range",
-          "title": { "en": "Brightness" },
+          "title": {
+            "en": "Brightness"
+          },
           "min": 0,
           "max": 100,
           "step": 1,
@@ -127,21 +331,31 @@
         {
           "name": "persist",
           "type": "checkbox",
-          "title": { "en": "Keep as the panel's brightness" },
+          "title": {
+            "en": "Keep as the panel's brightness"
+          },
           "value": false
         }
       ]
     },
     {
       "id": "wake_screen",
-      "title": { "en": "Wake the screen for some seconds" },
-      "titleFormatted": { "en": "Wake the screen for [[seconds]] seconds" },
-      "hint": { "en": "If the screen was off, it turns off again afterwards." },
+      "title": {
+        "en": "Wake the screen for some seconds"
+      },
+      "titleFormatted": {
+        "en": "Wake the screen for [[seconds]] seconds"
+      },
+      "hint": {
+        "en": "If the screen was off, it turns off again afterwards."
+      },
       "args": [
         {
           "name": "seconds",
           "type": "number",
-          "title": { "en": "Seconds" },
+          "title": {
+            "en": "Seconds"
+          },
           "min": 1,
           "max": 3600,
           "value": 30
@@ -150,18 +364,42 @@
     },
     {
       "id": "take_screenshot",
-      "title": { "en": "Take a screenshot" },
-      "tokens": [{ "name": "screenshot", "type": "image", "title": { "en": "Screenshot" } }]
+      "title": {
+        "en": "Take a screenshot"
+      },
+      "tokens": [
+        {
+          "name": "screenshot",
+          "type": "image",
+          "title": {
+            "en": "Screenshot"
+          }
+        }
+      ]
     },
     {
       "id": "take_snapshot",
-      "title": { "en": "Take a photo with the camera" },
-      "tokens": [{ "name": "snapshot", "type": "image", "title": { "en": "Photo" } }]
+      "title": {
+        "en": "Take a photo with the camera"
+      },
+      "tokens": [
+        {
+          "name": "snapshot",
+          "type": "image",
+          "title": {
+            "en": "Photo"
+          }
+        }
+      ]
     },
     {
       "id": "watch_for_people",
-      "title": { "en": "Turn person detection on or off" },
-      "titleFormatted": { "en": "Watch for people with [[camera]]" },
+      "title": {
+        "en": "Turn person detection on or off"
+      },
+      "titleFormatted": {
+        "en": "Watch for people with [[camera]]"
+      },
       "hint": {
         "en": "Changes the camera in the panel's Person detection settings. Where detection runs and whether it wakes the screen stay as set there."
       },
@@ -169,15 +407,61 @@
         {
           "name": "camera",
           "type": "dropdown",
-          "title": { "en": "Camera" },
+          "title": {
+            "en": "Camera"
+          },
           "values": [
-            { "id": "front", "label": { "en": "the front camera" } },
-            { "id": "rear", "label": { "en": "the rear camera" } },
-            { "id": "off", "label": { "en": "no camera: detection off" } }
+            {
+              "id": "front",
+              "label": {
+                "en": "the front camera"
+              }
+            },
+            {
+              "id": "rear",
+              "label": {
+                "en": "the rear camera"
+              }
+            },
+            {
+              "id": "off",
+              "label": {
+                "en": "no camera: detection off"
+              }
+            }
           ]
         }
       ]
     },
-    { "id": "reboot", "title": { "en": "Restart the panel" } }
+    {
+      "id": "maintenance",
+      "title": {
+        "en": "Let people leave the kiosk for a while"
+      },
+      "titleFormatted": {
+        "en": "Let people leave the kiosk for [[minutes]] minutes"
+      },
+      "hint": {
+        "en": "Android panels only: maintenance mode, as with the PIN on the tablet, so someone can use Android's settings. Then the kiosk comes back by itself."
+      },
+      "args": [
+        {
+          "name": "minutes",
+          "type": "number",
+          "title": {
+            "en": "Minutes"
+          },
+          "min": 1,
+          "max": 60,
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "reboot",
+      "title": {
+        "en": "Restart the panel"
+      }
+    }
   ]
 }

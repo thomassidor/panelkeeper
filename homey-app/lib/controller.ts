@@ -10,6 +10,7 @@ export interface PanelInfo {
   cameras: { id: string; label: string }[];
   /** Whether its cameras can be watched live. Older controllers don't say. */
   video?: boolean;
+  agentVersion?: string | null;
   /** When the controller last heard from it. */
   lastSeenAt?: string | null;
   state: PanelState | null;

@@ -10,7 +10,7 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
   return [
     ...(can('display.power') ? ['onoff'] : []),
     ...(can('display.brightness') ? ['dim'] : []),
-    ...(can('kiosk') ? ['panel_url'] : []),
+    ...(can('kiosk') ? ['panel_url', 'alarm_generic'] : []),
     ...(battery?.level != null ? ['measure_battery', 'alarm_battery', 'panel_charging'] : []),
     ...(battery?.temperatureC != null ? ['measure_temperature'] : []),
     // A motion sensor once it can see people: on the panel, or on the controller for it.
@@ -28,6 +28,8 @@ export function capabilityValues(
     onoff: screen?.on ?? null,
     dim: screen?.brightness == null ? null : screen.brightness / 100,
     panel_url: kiosk?.url ?? null,
+    // Needs attention: the page failed (an update that failed is added by the device).
+    alarm_generic: kiosk?.loaded == null ? null : kiosk.loaded === false && !!kiosk.lastError,
     measure_battery: level,
     alarm_battery: level === null ? null : level < 15 && battery?.charging !== true,
     panel_charging: battery?.charging ?? null,

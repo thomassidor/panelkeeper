@@ -1,5 +1,7 @@
 {
-  "name": { "en": "Panel" },
+  "name": {
+    "en": "Panel"
+  },
   "class": "other",
   "images": {
     "small": "{{driverAssetsPath}}/images/small.png",
@@ -10,13 +12,41 @@
   "connectivity": ["lan"],
   "capabilities": ["onoff", "dim", "panel_url"],
   "capabilitiesOptions": {
-    "onoff": { "title": { "en": "Screen" } },
-    "dim": { "title": { "en": "Brightness" } },
-    "measure_temperature": { "title": { "en": "Battery temperature" } }
+    "onoff": {
+      "title": {
+        "en": "Screen"
+      }
+    },
+    "dim": {
+      "title": {
+        "en": "Brightness"
+      }
+    },
+    "measure_temperature": {
+      "title": {
+        "en": "Battery temperature"
+      }
+    },
+    "alarm_generic": {
+      "title": {
+        "en": "Needs attention"
+      }
+    }
   },
-  "energy": { "batteries": ["INTERNAL"] },
+  "energy": {
+    "batteries": ["INTERNAL"]
+  },
   "pair": [
-    { "id": "list_devices", "template": "list_devices", "navigation": { "next": "add_devices" } },
-    { "id": "add_devices", "template": "add_devices" }
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
   ]
 }

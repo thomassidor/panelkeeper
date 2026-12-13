@@ -18,6 +18,9 @@ export default class PanelDriver extends Homey.Driver {
 
     flow.getConditionCard('is_online').registerRunListener(({ device }: Args) => device.isOnline());
     flow
+      .getConditionCard('is_charging')
+      .registerRunListener(({ device }: Args) => device.isCharging());
+    flow
       .getConditionCard('url_contains')
       .registerRunListener(({ device, text }: Args<{ text: string }>) => device.showsUrl(text));
     flow
@@ -27,9 +30,16 @@ export default class PanelDriver extends Homey.Driver {
     const action = <T>(id: string, run: (args: Args<T>) => Promise<unknown>) =>
       flow.getActionCard(id).registerRunListener(run);
     action<{ url: string; persist?: boolean }>('show_url', ({ device, url, persist }) =>
-      device.command('kiosk.loadUrl', { url: url.trim(), persist: persist === true }),
+      device.showUrl(url.trim(), persist === true),
+    );
+    action<{ url: string; minutes: number }>('show_url_for', ({ device, url, minutes }) =>
+      device.showFor(url.trim(), minutes),
     );
     action('reload_page', ({ device }) => device.command('kiosk.reload'));
+    action('clear_cache', ({ device }) => device.clearCache());
+    action<{ minutes: number }>('maintenance', ({ device, minutes }) =>
+      device.command('kiosk.maintenance', { minutes }),
+    );
     action<{ brightness: number; persist?: boolean }>(
       'set_brightness',
       ({ device, brightness, persist }) =>

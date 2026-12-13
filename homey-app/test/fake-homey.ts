@@ -120,6 +120,7 @@ class Device extends Base {
   values = new Map<string, unknown>();
   capabilities: string[] = [];
   settings: Record<string, unknown> = {};
+  store: Record<string, unknown> = {};
   unavailable: string | null = null;
   pictures = new Map<string, FakeImage>();
   liveVideos = new Map<string, FakeVideo>();
@@ -162,6 +163,17 @@ class Device extends Base {
   }
   getSettings() {
     return this.settings;
+  }
+  getStoreValue(key: string) {
+    return this.store[key] ?? null;
+  }
+  setStoreValue(key: string, value: unknown) {
+    this.store[key] = value;
+    return Promise.resolve();
+  }
+  unsetStoreValue(key: string) {
+    delete this.store[key];
+    return Promise.resolve();
   }
   setSettings(s: Record<string, unknown>) {
     Object.assign(this.settings, s);
