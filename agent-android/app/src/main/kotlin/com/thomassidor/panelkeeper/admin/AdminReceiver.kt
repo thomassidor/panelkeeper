@@ -21,5 +21,6 @@ internal fun saveBootstrap(intent: Intent) {
     @Suppress("DEPRECATION") // the typed version needs API 33
     val extras: PersistableBundle =
         intent.getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE) ?: return
-    Bootstrap.from { extras.getString(it) }?.let { Panel.store.bootstrap = it }
+    // The kiosk says "Not set up" if this fails.
+    Bootstrap.from { extras.getString(it) }?.let(Panel.store::writeBootstrap)
 }
