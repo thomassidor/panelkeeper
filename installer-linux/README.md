@@ -42,7 +42,8 @@ can't start the install (and the wipe) again.
 
    <img src="../docs/images/add-panel-linux.png" alt="Add a panel for a Linux tablet, with the four PK_ values to copy" width="640">
 
-2. Build the agent with its Node runtime (downloads Node 24 from nodejs.org once, checks its SHA-256):
+2. Build the agent with its Node runtime (downloads the pinned Node 24 release from nodejs.org once,
+   checks its SHA-256):
    ```sh
    pnpm --filter @panelkeeper/agent-linux build --fetch-node
    ```

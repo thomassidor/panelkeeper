@@ -65,7 +65,8 @@ All components share one version. To release one, a maintainer:
 1. Sets the version in every workspace `package.json` that has one (not the root's),
    `homey-app/.homeycompose/app.json` (then runs `homey app validate` to regenerate `app.json`),
    `controller/src/version.ts`, `agent-linux/src/version.ts` and `baseVersion` in
-   `agent-android/app/build.gradle.kts`.
+   `agent-android/app/build.gradle.kts`. Runs `pnpm --filter @panelkeeper/agent-linux update-node`
+   too, so the Linux agent bundles the newest Node 24 release.
 2. Moves the changes under a new heading `## [0.3.0] - <date>` in `CHANGELOG.md`, and adds its
    `[0.3.0]: …/releases/tag/v0.3.0` link at the bottom.
 3. Tags the merged commit (`git tag v0.3.0 && git push origin v0.3.0`). The release workflow stops

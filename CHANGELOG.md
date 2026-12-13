@@ -85,6 +85,8 @@ All notable changes are listed here. The format follows
   always US.
 - Linux installer: the Wi-Fi settings are optional. Without them, the installer and the tablet use
   a network cable only.
+- Linux agent: the bundled Node.js is pinned to one release and its SHA-256, so two builds of a
+  commit bundle the same Node; `pnpm --filter @panelkeeper/agent-linux update-node` moves the pin.
 
 ## [0.2.0] - 2026-12-13
 

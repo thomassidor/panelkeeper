@@ -116,7 +116,11 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
    and its workspace packages bundled by esbuild) and `VERSION`. No NodeSource, and an agent
    update (M5) can update Node with it. It also holds `rootfs/` (Decision 18), and since
    Decision 23 a `node_modules/` with ONNX Runtime, which esbuild can't bundle, and `model/`:
-   everything else is in `agent.mjs`.
+   everything else is in `agent.mjs`. (Since then the Node release and its SHA-256 are pinned in
+   `agent-linux/scripts/node-pin.ts`, so two builds of a commit bundle the same Node;
+   `pnpm --filter @panelkeeper/agent-linux update-node` moves the pin to the newest Node 24
+   release, as a change to review and commit. Dependabot can't, because the binary isn't a
+   package.)
 3. **Wi-Fi: only the WPA PSK is written.** `build.sh` derives the 256-bit PSK from SSID and
    passphrase (PBKDF2, as `wpa_passphrase` does) and puts that into netplan, so the passphrase
    itself never reaches the ISO or the tablet. netplan's networkd backend needs the Wi-Fi interface
