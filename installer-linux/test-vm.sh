@@ -151,7 +151,7 @@ PK_TIMEZONE=Europe/Berlin
 PK_KEYBOARD=dk
 PK_AGENT_TARBALL=$tarball
 ENV
-"$here/build.sh" --iso "$iso" --env "$work/test.env" --out "$work" >/dev/null
+"$here/build.sh" --insecure --iso "$iso" --env "$work/test.env" --out "$work" >/dev/null
 if $wifi; then
   say "adding a simulated Wi-Fi network to the image"
   xorriso -osirrox on -indev "$work/panelkeeper-installer.iso" -extract /autoinstall.yaml "$work/autoinstall.yaml" 2>/dev/null

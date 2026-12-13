@@ -13,7 +13,7 @@ Ubuntu autoinstall (Subiquity) with a NoCloud datasource:
 - Two supported delivery methods (document both, default to A):
   - **A. Remastered ISO:** `build.sh --iso ubuntu-24.04.x-live-server-amd64.iso` produces `panelkeeper-installer.iso` with `autoinstall.yaml` at the ISO root and the GRUB entry set to `autoinstall` with a short timeout. Use `xorriso`; no root needed. Flash it with balenaEtcher or Rufus.
   - **B. Second partition:** `build.sh --cidata` writes `out/cidata/`. Write the stock ISO, then add a FAT partition labelled `CIDATA` and copy `out/cidata/` onto it: `user-data`, `meta-data` and the `panelkeeper/` payload, which holds the agent tarball (about 64 MB). So make the partition at least about 100 MB. Fallback if remastering fails.
-- `build.sh` refuses to run if any required `.env` value is missing and never echoes secrets.
+- `build.sh` refuses to run if any required `.env` value is missing and never echoes secrets. It also refuses an `http://` `PK_CONTROLLER_URL`, over which the tablet would send its setup code and credentials unencrypted, unless `--insecure` is given (a test controller; `test-vm.sh` uses it).
 
 ### `.env` (gitignored; `.env.example` committed)
 ```

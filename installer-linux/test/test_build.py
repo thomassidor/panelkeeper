@@ -29,13 +29,14 @@ GOOD = {
 @unittest.skipIf(os.name == "nt", "build.sh runs in Linux or WSL")
 @unittest.skipUnless(shutil.which("bash") and shutil.which("openssl"), "needs bash and openssl")
 class Settings(unittest.TestCase):
-    def build(self, **changes):
-        """build.sh's error message for GOOD with `changes`."""
+    def build(self, *args, **changes):
+        """build.sh's error message for GOOD with `changes` (None leaves a key out)."""
+        settings = {k: v for k, v in {**GOOD, **changes}.items() if v is not None}
         with tempfile.TemporaryDirectory() as tmp:
             env = Path(tmp, "test.env")
-            env.write_text("".join(f"{k}={v}\n" for k, v in {**GOOD, **changes}.items()))
+            env.write_text("".join(f"{k}={v}\n" for k, v in settings.items()))
             r = subprocess.run(
-                ["bash", str(SCRIPT), "--cidata", "--env", str(env), "--out", str(Path(tmp, "out"))],
+                ["bash", str(SCRIPT), "--cidata", "--env", str(env), "--out", str(Path(tmp, "out")), *args],
                 capture_output=True,
                 text=True,
             )
@@ -64,6 +65,14 @@ class Settings(unittest.TestCase):
         for layout in ["US", "d", "us dk", "us;reboot", "dk(nodeadkeys)"]:
             with self.subTest(layout=layout):
                 self.assertIn("PK_KEYBOARD", self.build(PK_KEYBOARD=f'"{layout}"'))
+
+    def test_refuses_a_plain_http_controller_address(self):
+        error = self.build(PK_CONTROLLER_URL="http://panelkeeper.example.com")
+        self.assertIn("PK_CONTROLLER_URL", error)
+        self.assertIn("--insecure", error)
+
+    def test_takes_a_plain_http_address_with_insecure(self):
+        self.assertIn("no agent tarball", self.build("--insecure", PK_CONTROLLER_URL="http://10.0.2.2:8470"))
 
 
 if __name__ == "__main__":

@@ -79,6 +79,8 @@ All notable changes are listed here. The format follows
 - Linux: a Bluetooth keyboard's, mouse's or pen's battery is no longer reported as the tablet's
   battery.
 - Linux: new installs leave out the unused `v4l-utils` and `jq` packages.
+- Linux installer: `build.sh` refuses an `http://` controller address, over which the tablet
+  would send its setup code and credentials unencrypted, unless you pass `--insecure`.
 
 ## [0.2.0] - 2026-12-13
 

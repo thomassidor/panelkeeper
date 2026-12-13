@@ -9,6 +9,8 @@
 #
 #   --env FILE   settings file (default: .env next to this script)
 #   --out DIR    where to write (default: out/ next to this script)
+#   --insecure   accept an http:// controller address (a test controller on the LAN only: the
+#                tablet then sends its setup code and credentials unencrypted)
 #
 # Needs: python3, openssl, xorriso (method A). Never prints secrets.
 set -euo pipefail
@@ -17,12 +19,14 @@ env_file=$here/.env
 out=$here/out
 iso=''
 mode=''
+insecure=false
 while [ $# -gt 0 ]; do
   case $1 in
     --iso) iso=${2:?--iso needs a file}; mode=iso; shift 2 ;;
     --cidata) mode=cidata; shift ;;
     --env) env_file=${2:?--env needs a file}; shift 2 ;;
     --out) out=${2:?--out needs a directory}; shift 2 ;;
+    --insecure) insecure=true; shift ;;
     -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -67,6 +71,8 @@ case ${cfg[PK_ADMIN_USER]} in
 esac
 [[ ${cfg[PK_ADMIN_SSH_PUBKEY]} =~ ^(ssh-|ecdsa-|sk-) ]] || die "PK_ADMIN_SSH_PUBKEY doesn't look like a public key"
 [[ ${cfg[PK_CONTROLLER_URL]} =~ ^https?://[^/]+/?$ ]] || die "PK_CONTROLLER_URL must be like https://panelkeeper.example.com"
+[[ ${cfg[PK_CONTROLLER_URL]} == https://* ]] || $insecure ||
+  die "PK_CONTROLLER_URL is http://, so the tablet would send its setup code and credentials unencrypted; use https://, or pass --insecure for a test controller"
 [[ ${cfg[PK_ENROLLMENT_TOKEN]} == pk_enr_* ]] || die "PK_ENROLLMENT_TOKEN must start with pk_enr_"
 [[ ${cfg[PK_WIFI_COUNTRY]} =~ ^[A-Z]{2}$ ]] || die "PK_WIFI_COUNTRY must be a two-letter country code"
 # An IANA name, and one this machine knows if it has the time zone database.
