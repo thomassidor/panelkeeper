@@ -252,7 +252,9 @@ export class AgentHub extends EventEmitter {
     }
     const previous = this.connections.get(conn.deviceId);
     if (previous && previous !== conn) {
-      this.connections.delete(conn.deviceId);
+      // The agent dropped that connection's streams and commands; end them here too, but
+      // don't announce the device offline: it is back already.
+      this.endSession(previous, false);
       previous.ws.close(CloseCode.Replaced, 'replaced by a newer connection');
     }
     conn.hello = msg;
@@ -281,6 +283,14 @@ export class AgentHub extends EventEmitter {
   private onClose(conn: Connection): void {
     if (conn.pingTimer) clearInterval(conn.pingTimer);
     if (this.connections.get(conn.deviceId) !== conn) return; // replaced, or never said hello
+    this.endSession(conn, true);
+  }
+
+  /**
+   * Ends a connection's session: its commands fail and its streams end (the `offline` event).
+   * `announce` publishes `device.offline`; not when a newer connection replaced it.
+   */
+  private endSession(conn: Connection, announce: boolean): void {
     this.connections.delete(conn.deviceId);
     this.store.touchDevice(conn.deviceId);
     for (const [id, p] of this.pending) {
@@ -289,8 +299,12 @@ export class AgentHub extends EventEmitter {
       this.pending.delete(id);
       p.reject(new HttpError(409, 'device_offline', 'device disconnected before answering'));
     }
-    this.log.info({ deviceId: conn.deviceId }, 'device offline');
-    this.bus.publish({ type: 'device.offline', deviceId: conn.deviceId, data: {} });
+    if (announce) {
+      this.log.info({ deviceId: conn.deviceId }, 'device offline');
+      this.bus.publish({ type: 'device.offline', deviceId: conn.deviceId, data: {} });
+    } else {
+      this.log.info({ deviceId: conn.deviceId }, 'device reconnected; old connection replaced');
+    }
     this.emit('offline', conn.deviceId);
   }
 

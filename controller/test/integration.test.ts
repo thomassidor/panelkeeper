@@ -294,6 +294,32 @@ describe('media', () => {
     await until(() => a3.activeStreams.length === 0, 2000, 'agent streams to stop');
   });
 
+  it('ends streams of a connection that a newer one replaces', async () => {
+    const old = env.agent(5, { enrollmentToken: await env.enrollToken('linux') });
+    const ready = new Promise((r) => old.once('config', r));
+    await old.start();
+    await ready;
+    const id = old.deviceId!;
+    const ctl = new AbortController();
+    const view = await env.api(`/api/v1/devices/${id}/screen.mjpeg?fps=10&maxWidth=160`, {
+      signal: ctl.signal,
+    });
+    await readMjpegFrames(view, 1);
+    expect(env.c.relay.activeStreams().map((x) => x.deviceId)).toContain(id);
+
+    const fresh = env.agent(5, { credentials: old.credentials });
+    await fresh.start();
+    await until(
+      () => !env.c.relay.activeStreams().some((x) => x.deviceId === id),
+      2000,
+      'old stream to end',
+    );
+    expect(env.c.hub.isOnline(id)).toBe(true);
+    ctl.abort();
+    await fresh.stop();
+    await old.stop();
+  });
+
   it('refuses a camera the device does not have', async () => {
     const r = await env.api(`/api/v1/devices/${a3.deviceId}/camera.jpg?cameraId=nope`);
     expect(r.status).toBe(502);
