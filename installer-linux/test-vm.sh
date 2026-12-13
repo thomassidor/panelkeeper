@@ -82,13 +82,32 @@ work=${PK_VM_WORK:-$HOME/.cache/panelkeeper-test-vm}
 # The last full run's installed system (before its first boot), for --saved.
 saved=$work-saved
 results=$here/out/vm
+# PK_VM_WORK may point anywhere, so this only deletes a directory this script made: one with its
+# marker in it, or with the default name (older runs made those without a marker).
+marker=.panelkeeper-test-vm
+fresh() {
+  local d
+  [ -n "$1" ] || die "no directory to make afresh"
+  d=$(realpath -m -- "$1")
+  case $d in / | "$(realpath -m -- "$HOME")") die "won't delete $d (PK_VM_WORK=${PK_VM_WORK:-})" ;; esac
+  if [ -e "$d" ]; then
+    case $(basename "$d") in
+      panelkeeper-test-vm | panelkeeper-test-vm-saved) ;;
+      *) [ -f "$d/$marker" ] || die "won't delete $d: test-vm.sh didn't make it. Set PK_VM_WORK to a new directory." ;;
+    esac
+    rm -rf -- "$d"
+  fi
+  mkdir -p -- "$d"
+  touch -- "$d/$marker"
+}
 if $use_saved; then
   [ -f "$saved/disk.qcow2" ] || die "no saved system in $saved; run once without --saved"
   [ "$tarball" -nt "$saved/disk.qcow2" ] &&
     say "note: the saved system has an older agent than $tarball (updates still use the new one)"
 fi
-rm -rf "$work" "$results"
-mkdir -p "$work" "$results"
+fresh "$work"
+rm -rf "$results"
+mkdir -p "$results"
 pids=()
 cleanup() {
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
@@ -237,7 +256,7 @@ while kill -0 $vm 2>/dev/null; do
 done
 say "install finished; booting the installed system"
 # Keep it as installed for --saved; this run goes on in a copy-on-write layer over it.
-rm -rf "$saved" && mkdir -p "$saved"
+fresh "$saved"
 mv "$work/disk.qcow2" "$saved/"
 cp "$work"/ssh_key "$work"/ssh_key.pub "$work"/OVMF_VARS.fd "$saved"/
 qemu-img create -q -f qcow2 -F qcow2 -b "$saved/disk.qcow2" "$work/disk.qcow2"
