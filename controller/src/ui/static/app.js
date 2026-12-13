@@ -78,6 +78,9 @@ const ago = (iso) => {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} d ago`;
 };
+/** A file size in MB, or kB below one MB. */
+const fmtSize = (bytes) =>
+  bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} kB`;
 const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
 const platformName = (p) => (p === 'android' ? 'Android' : p === 'linux' ? 'Linux' : p);
 
@@ -1270,6 +1273,11 @@ async function devicePage(id) {
     z,
     `${Math.round(z * 100)}%`,
   ]);
+  const retries = [0, 10, 30, 60, 300, 900].map((s) => [
+    s,
+    s === 0 ? 'Never' : `After ${fmtDuration(s)}`,
+  ]);
+  const intervals = [10, 30, 60, 300, 900, 1800, 3600].map((s) => [s, fmtDuration(s)]);
   const timeouts = [0, 30, 60, 120, 300, 600, 900, 1800, 3600].map((s) => [
     s,
     s === 0 ? 'Never' : fmtDuration(s),
@@ -1344,9 +1352,8 @@ async function devicePage(id) {
           other: (z) => `${Math.round(z * 100)}%`,
           hint: 'Makes the page larger or smaller.',
         }),
-        numberSetting('Retry a failed page after (seconds)', 'kiosk.reloadOnErrorS', {
-          min: 0,
-          hint: '0 = don’t retry.',
+        selectSetting('Retry a page that failed to load', 'kiosk.reloadOnErrorS', retries, {
+          other: (s) => `After ${fmtDuration(s)}`,
         }),
       ),
       section(
@@ -1462,8 +1469,8 @@ async function devicePage(id) {
         ),
         section(
           'Status',
-          numberSetting('Send status every (seconds)', 'telemetryIntervalS', {
-            min: 10,
+          selectSetting('Send status every', 'telemetryIntervalS', intervals, {
+            other: fmtDuration,
             hint: 'How often the panel reports its battery, Wi-Fi and the like.',
           }),
         ),
@@ -2023,7 +2030,10 @@ async function updatesPage() {
   const uploadStatus = h('p', { class: 'small muted' });
   const updates = h('tbody');
   const installs = h('tbody');
-  const chooser = h('div');
+  // Which panels to install an update on: a dialog over the page.
+  const chooser = h('dialog', { class: 'modal', 'aria-labelledby': 'chooser-title' });
+  chooser.addEventListener('click', (ev) => ev.target === chooser && chooser.close());
+  const outdated = h('div', { class: 'stack outdated' });
 
   /** "2 of 3", the panels of an update's platform that run its version. */
   const onIt = (a) => {
@@ -2033,7 +2043,37 @@ async function updatesPage() {
       : '—';
   };
 
+  /** A line for each platform whose panels don't all run its newest upload. */
+  const drawOutdated = () => {
+    const lines = ['android', 'linux'].flatMap((platform) => {
+      const newest = artifacts
+        .filter((a) => a.platform === platform)
+        .sort((x, y) => Date.parse(y.uploadedAt) - Date.parse(x.uploadedAt))[0];
+      if (!newest) return [];
+      const behind = devices.filter(
+        (d) => d.platform === platform && d.agentVersion !== newest.version,
+      );
+      if (!behind.length) return [];
+      return [
+        h(
+          'div',
+          { class: 'notice warn row' },
+          h(
+            'span',
+            { class: 'grow' },
+            `${behind.length === 1 ? `${behind[0].name} doesn’t` : `${behind.length} ${platformName(platform)} panels don’t`} run the newest ${platformName(platform)} update, `,
+            h('span', { class: 'mono' }, newest.version),
+            '.',
+          ),
+          h('button', { class: 'small', onclick: action(() => choose(newest)) }, 'Install…'),
+        ),
+      ];
+    });
+    outdated.replaceChildren(...lines);
+  };
+
   const drawArtifacts = () => {
+    drawOutdated();
     const rows = artifacts.map((a) =>
       h(
         'tr',
@@ -2041,7 +2081,7 @@ async function updatesPage() {
         h('td', { class: 'wrap mono' }, a.version),
         h('td', {}, platformName(a.platform)),
         h('td', { class: 'nowrap' }, onIt(a)),
-        h('td', { class: 'nowrap' }, `${Math.round(a.size / 1e6)} MB`),
+        h('td', { class: 'nowrap' }, fmtSize(a.size)),
         h('td', { class: 'nowrap' }, fmtShort(a.uploadedAt)),
         h(
           'td',
@@ -2055,7 +2095,6 @@ async function updatesPage() {
               onclick: action(async () => {
                 if (!confirm(`Delete the update ${a.version}? Panels that run it keep it.`)) return;
                 await api(`/artifacts/${encodeURIComponent(a.id)}`, { method: 'DELETE' });
-                chooser.replaceChildren();
                 await loadArtifacts();
               }),
             },
@@ -2128,12 +2167,12 @@ async function updatesPage() {
         box.checked = d.agentVersion !== a.version;
         return { box, d };
       });
-    const close = () => chooser.replaceChildren();
+    const close = () => chooser.close();
     chooser.replaceChildren(
       h(
         'div',
-        { class: 'card stack' },
-        h('h2', {}, `Install ${a.version} on…`),
+        { class: 'stack' },
+        h('h2', { id: 'chooser-title' }, `Install ${a.version} on…`),
         ...(boxes.length
           ? boxes.map(({ box, d }) =>
               h(
@@ -2179,7 +2218,7 @@ async function updatesPage() {
         ),
       ),
     );
-    chooser.scrollIntoView({ block: 'nearest' });
+    if (!chooser.open) chooser.showModal();
   }
 
   // Choosing a file uploads it: there is nothing else to fill in.
@@ -2188,7 +2227,7 @@ async function updatesPage() {
     action(async () => {
       const chosen = file.files[0];
       if (!chosen) return;
-      uploadStatus.textContent = `Uploading ${Math.round(chosen.size / 1e6)} MB…`;
+      uploadStatus.textContent = `Uploading ${fmtSize(chosen.size)}…`;
       file.disabled = true;
       try {
         const a = await api('/artifacts', { method: 'POST', file: chosen });
@@ -2204,6 +2243,7 @@ async function updatesPage() {
 
   main.replaceChildren(
     h('h1', {}, 'Updates'),
+    outdated,
     h(
       'div',
       { class: 'stack' },
@@ -2229,7 +2269,6 @@ async function updatesPage() {
         h('h2', {}, 'Uploaded updates'),
         table(['Version', 'For', 'Panels on it', 'Size', 'Uploaded', ''], updates),
       ),
-      chooser,
       h(
         'div',
         { class: 'card' },
@@ -2237,6 +2276,7 @@ async function updatesPage() {
         table(['Panel', 'Version', 'Status', 'When', ''], installs),
       ),
     ),
+    chooser,
   );
   await Promise.all([loadArtifacts(), loadInstalls()]);
   const refresh = debounce(() => loadInstalls().catch(() => {}), 200);
