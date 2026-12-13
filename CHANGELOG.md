@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Linux installer: `PK_SSH=lan` allows SSH logins only from private addresses, and `PK_SSH=off`
+  turns SSH off. The default, `on`, works as before.
+- Linux tablets: the kiosk and the agent are no longer in the `input` group, which could read every
+  keystroke; the agent reads the touchscreen only, through a udev rule. Tablets installed before
+  keep the group until you run `sudo gpasswd -d kiosk input && sudo gpasswd -d panelkeeper input`
+  after updating, and restart.
+- Linux tablets: `file://` pages are blocked in the kiosk, so a keyboard at the tablet can't show
+  what is on its disk.
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
   page and a **Get started** checklist; a panel's page has Overview, Settings and Activity tabs,
   and everything that is saved is on Settings.

@@ -56,6 +56,7 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$env_file"
 
 cfg[PK_AGENT_TARBALL]=${cfg[PK_AGENT_TARBALL]:-../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz}
+cfg[PK_SSH]=${cfg[PK_SSH]:-on}
 required=(PK_HOSTNAME PK_ADMIN_USER PK_ADMIN_SSH_PUBKEY PK_CONTROLLER_URL PK_ENROLLMENT_TOKEN
   PK_DEVICE_NAME PK_TIMEZONE PK_KEYBOARD)
 # Wi-Fi is all three or none: without it, the tablet uses a network cable only.
@@ -75,6 +76,7 @@ case ${cfg[PK_ADMIN_USER]} in
     die "PK_ADMIN_USER '${cfg[PK_ADMIN_USER]}' is reserved; pick another name" ;;
 esac
 [[ ${cfg[PK_ADMIN_SSH_PUBKEY]} =~ ^(ssh-|ecdsa-|sk-) ]] || die "PK_ADMIN_SSH_PUBKEY doesn't look like a public key"
+[[ ${cfg[PK_SSH]} =~ ^(on|lan|off)$ ]] || die "PK_SSH must be on, lan or off"
 [[ ${cfg[PK_CONTROLLER_URL]} =~ ^https?://[^/]+/?$ ]] || die "PK_CONTROLLER_URL must be like https://panelkeeper.example.com"
 [[ ${cfg[PK_CONTROLLER_URL]} == https://* ]] || $insecure ||
   die "PK_CONTROLLER_URL is http://, so the tablet would send its setup code and credentials unencrypted; use https://, or pass --insecure for a test controller"
@@ -112,6 +114,8 @@ python3 "$here/render.py" "$here/autoinstall.yaml.tmpl" "$work/user-data" "$payl
 for k in "${required[@]}"; do unset "PKR_$k"; done
 unset PK_RENDER_ADMIN_HASH
 printf '%s\n' "${cfg[PK_ADMIN_USER]}" > "$payload/admin-user"
+printf '%s\n' "${cfg[PK_SSH]}" > "$payload/ssh"
+cp "$here/sshd-lan.conf" "$payload/"
 cp "$here/setup-target.sh" "$payload/"
 cp "$here/confirm-wipe.py" "$here/network-up.py" "$payload/"
 cp "$tarball" "$payload/agent.tar.gz"
