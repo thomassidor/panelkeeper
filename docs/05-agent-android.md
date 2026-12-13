@@ -2,8 +2,8 @@
 
 Tested on: Samsung Galaxy Tab A7 10.4 (SM-T500, Android 12) on **stock One UI**, bootloader locked. Other tablets on stock firmware should work the same way; [hardware.md](hardware.md) lists tested hardware and known limits. One APK, package `com.thomassidor.panelkeeper` (final; it can't change once a tablet is provisioned), that is both device owner and kiosk.
 
-- Kotlin, `minSdk 30`, `targetSdk` = latest stable. Plain Views.
-- Dependencies: OkHttp (WebSocket + downloads), kotlinx.serialization, CameraX. Nothing else without justification.
+- Kotlin, `minSdk 30`, `targetSdk 36` (Decision 4). Plain Views.
+- Dependencies: OkHttp (WebSocket + downloads), kotlinx.serialization, CameraX, and `androidx.lifecycle:lifecycle-runtime` (the version CameraX brings is too old for the Kotlin compiler). Nothing else without justification.
 - No Google Play Services dependency.
 
 ## 1. Provisioning
@@ -36,12 +36,12 @@ Notes:
 
 ### ADB (development path)
 ```
-adb install app-debug.apk
+adb install -r -t app-debug.apk
 adb shell dpm set-device-owner com.thomassidor.panelkeeper/.admin.AdminReceiver
 adb shell am start -n com.thomassidor.panelkeeper/.SetupActivity \
   --es controllerUrl https://… --es enrollmentToken pk_enr_… --es name kitchen
 ```
-Only works when no accounts exist on the device. `agent-android/scripts/dev-provision.sh` runs these steps.
+Debug builds are `testOnly` (Decision 5), so `adb install` needs `-t`. Only works when no accounts exist on the device. `agent-android/scripts/dev-provision.sh` runs these steps.
 
 ## 2. Device-owner policies applied on start (idempotent)
 
@@ -56,20 +56,31 @@ Only works when no accounts exist on the device. `agent-android/scripts/dev-prov
 | Auto-grant permissions | `setPermissionGrantState` for CAMERA, POST_NOTIFICATIONS |
 | Hide extra apps | `setApplicationHidden` for `config.android.hiddenPackages` (reversible) |
 | OS update window | `setSystemUpdatePolicy(createWindowedInstallPolicy(…))` from `updates.osWindow` |
-| Block tampering | `addUserRestriction` DISALLOW_FACTORY_RESET, DISALLOW_SAFE_BOOT, DISALLOW_ADD_USER, DISALLOW_MOUNT_PHYSICAL_MEDIA; leave DISALLOW_DEBUGGING_FEATURES **off** in debug builds |
+| Block tampering | `addUserRestriction` DISALLOW_ADD_USER and DISALLOW_MOUNT_PHYSICAL_MEDIA always; DISALLOW_FACTORY_RESET, DISALLOW_SAFE_BOOT and DISALLOW_DEBUGGING_FEATURES in release builds only, so a debug build can be undone over USB (Decision 5) |
+| Time zone | `setTimeZone` from config `timezone` |
 | Brightness | `setSystemSetting(SCREEN_BRIGHTNESS_MODE, manual)` + `setSystemSetting(SCREEN_BRIGHTNESS, …)` |
-| Screen timeout | `setSystemSetting(SCREEN_OFF_TIMEOUT, …)` |
+| Screen timeout | `setSystemSetting(SCREEN_OFF_TIMEOUT, Int.MAX_VALUE)`: Android never turns the screen off by itself. The agent counts `display.screenTimeoutS` from the last touch and turns the screen off |
 
-Provide a hidden **maintenance exit**: 7 taps in the top-left corner within 3 s + a PIN from config `android.maintenancePin` (hash) → temporarily leaves lock task for 5 min. Also exposed as command `kiosk.maintenance { minutes }`. Maintenance turns the screen on and shows the status bar; while it lasts, the screen timeout waits and a new config leaves the status bar alone (Decision 22).
+**Maintenance mode** leaves lock task for a while, so someone can use Android's Settings. There are two ways in:
+- From the controller: command `kiosk.maintenance { minutes }`. The admin UI's **More** menu on a panel's page sends it as "Maintenance mode for 10 min".
+- On the tablet: 7 taps in the top-left corner (64 dp square) within 3 s, then the PIN from config `android.maintenancePin` (a hash, Decision 6) → 5 min. Without a PIN in the config, the taps do nothing.
+
+Maintenance turns the screen on and shows the status bar; while it lasts, the screen timeout waits and a new config leaves the status bar alone (Decision 22).
 
 ## 3. App structure
 
 ```
-admin/AdminReceiver.kt        DeviceAdminReceiver, provisioning callbacks
+app/src/main/kotlin/com/thomassidor/panelkeeper/
+PanelkeeperApp.kt             Application; sets up Panel when the process starts
+SetupActivity.kt              setup over adb (dev-provision.sh): takes the controller URL and token
+admin/AdminReceiver.kt        DeviceAdminReceiver: onProfileProvisioningComplete
+admin/ProvisioningActivity.kt answers GET_PROVISIONING_MODE and ADMIN_POLICY_COMPLIANCE (QR setup)
 admin/Policies.kt             applies section 2 from config
 kiosk/Kiosk.kt                what the kiosk should show; maintenance mode
-kiosk/KioskActivity.kt        full-screen WebView, immersive, lock task
+kiosk/KioskActivity.kt        full-screen WebView, immersive, lock task, corner taps
 kiosk/WebViewController.kt    load/reload/clear cache, error page + retry, touch → event
+kiosk/StatusView.kt           the app's own full-screen views: connecting, a problem, a page that didn't load
+kiosk/PinPad.kt               the maintenance PIN pad
 agent/AgentService.kt         foreground service (type: systemExempted|camera), keeps the process alive
 agent/Panel.kt                the app's single instances; starts the agent
 agent/AndroidDriver.kt        what core's Agent calls to touch the tablet
@@ -79,7 +90,8 @@ media/ScreenCapture.kt        PixelCopy of KioskActivity window → JPEG (no Med
 media/CameraStreamer.kt       CameraX ImageAnalysis → JPEG or H.264 frames, auto-stop on keepalive loss
 media/VideoEncoder.kt         camera pictures → H.264, with MediaCodec
 display/DisplayControl.kt     brightness, screen off (DevicePolicyManager.lockNow), wake (activity setTurnScreenOn + wakelock)
-update/Updater.kt             PackageInstaller session (core's Agent downloads and checks the sha256)
+update/Updater.kt             PackageInstaller session (core's Agent downloads and checks the sha256);
+                              UpdateReceiver hears how the install went
 BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the kiosk, which starts the service
 ```
 
@@ -100,8 +112,8 @@ Use `PixelCopy.request(window, bitmap, …)` on the kiosk activity — captures 
 
 ## 5. Tests
 
-- Unit: config diffing, protocol serialisation (validated against shared JSON Schemas), backoff.
-- Instrumented (emulators API 31, matching the tested Tab A7, and API 34; set device owner via adb in test setup): policies applied, kiosk starts in lock task, PixelCopy returns a JPEG, update flow with a test-signed APK.
+- Unit tests (JUnit) are in `core` and need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers and state diffs; `H264Test` keyframe handling; `WordsTest` the plain-words page errors. CI runs them (`./gradlew :core:test`), with ktlint and a debug build.
+- There are no on-device JUnit tests (Decision 12). `agent-android/scripts/emulator-test.ts` drives a debug build on an emulator through a throwaway controller (`pnpm demo`, enrolled by `dev-provision.sh`) and tries out what the agent does: config, commands, screenshots, cameras, maintenance, reboot. With `UPDATE=` it also installs an update through the controller (Decision 15). It runs by hand, not in CI, and never on a real tablet.
 
 ## 6. Manual setup checklist
 1. Update to the latest One UI, then factory reset.
@@ -130,7 +142,7 @@ Recorded during M4 (December 2026):
 Recorded during M5 (December 2026):
 
 14. **Android checks updates, not the agent.** The agent checks the download's sha256 but not its Ed25519 signature: Android 12 has no Ed25519 without a new library, and Android only installs an update signed with the app's own certificate (`release.jks`), which is a stronger check. The controller refuses an upload with another certificate (409), and Android refuses an older `versionCode`.
-15. **No rollback on Android.** Android can't put an app back without system privileges. A release that installs but can't connect leaves the tablet without remote control until it's factory reset, so try every release with the emulator test (`UPDATE=`) before deploying it.
+15. **No rollback on Android.** Android can't put an app back without system privileges. A release that installs but can't connect leaves the tablet without remote control until it's factory reset, so try every release with the emulator test (`UPDATE=`) before deploying it. (Since then: `UPDATE=` updates one debug build to another, both built with `-PtestOnly=false` (see the top of `scripts/emulator-test.ts`). A release `.pkupdate` can't be tried that way: it is signed with `release.jks`, so Android won't install it over a debug build, and a release build refuses the plain-HTTP controller the test uses. Try the release's commit that way, then deploy the release to one tablet first.)
 16. **The `versionCode` is the time of the last commit, in minutes since 1970** (`git log -1 --format=%ct` / 60). It grows with every commit in any clone, shallow or fresh, so a new repository or a CI checkout can't build what Android takes for an older app. Until 0.2.0 it was the number of commits (under 200), which a fresh clone would have started again at 1. Without git history, as in a source archive, it is 1, and `pnpm release:android` refuses to release that. `-PversionCode` and `-PversionName` build a newer copy of the app, so the emulator test can update to it (`2000000000`, near Android's limit of 2100000000).
 17. **Rotation locks the kiosk activity's orientation** (`requestedOrientation`), not the system's
     `USER_ROTATION` setting, which a device owner can't set without `WRITE_SETTINGS`. `"90"` turns
