@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panelkeeper visual identity</title>
+<meta name="claude:search" content="A proposed visual identity and design system for Panelkeeper, a self-hosted manager for wall-mounted kiosk tablets. It shows the logo mark, colour and type tokens with live contrast checks, UI components, and mock-ups of the admin web UI, the Homey app, and the screens the tablets show themselves. Deep teal with a mint screen-glow accent, in light and dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== Proposed tokens: the same names app.css already uses, plus brand, glow, warn, offline ===== */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#F3F5F4,#0B181D);
+  --card:light-dark(#FFFFFF,#12242A);
+  --ink:light-dark(#0F2229,#E6EFEE);
+  --muted:light-dark(#54666C,#93A8AC);
+  --line:light-dark(#D8E0DF,#24393F);
+  --brand:light-dark(#1F4E5F,#133540);
+  --on-brand:light-dark(#FFFFFF,#FFFFFF);
+  --accent:light-dark(#1F4E5F,#7FE7CF);
+  --on-accent:light-dark(#FFFFFF,#0B181D);
+  --glow:light-dark(#7FE7CF,#7FE7CF);
+  --night:light-dark(#0B181D,#0B181D);
+  --ok:light-dark(#13855D,#5ED6A6);
+  --warn:light-dark(#9A5600,#F0B046);
+  --danger:light-dark(#BF2F2B,#FF8278);
+  --offline:light-dark(#7D8D92,#6C8287);
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --r-ctl:8px;--r-card:12px;--r-frame:20px;
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.dark{color-scheme:dark}.light{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:600;letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.6vw,40px)}
+h3{font-size:19px;line-height:1.25}
+p{margin:0}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{overflow-wrap:anywhere}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.lead{font-size:18px;max-width:62ch;color:var(--muted)}
+.sec-head{display:grid;gap:12px;margin-bottom:28px}
+.note{font-size:13px;color:var(--muted)}
+.grid{display:grid;gap:16px}
+.cols-2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.cols-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px}
+.scroll{overflow-x:auto}
+svg{display:block}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* hero */
+.hero{background:var(--brand);color:var(--on-brand);padding-bottom:0}
+.hero .wrap{display:grid;gap:clamp(24px,4vw,48px);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:end}
+.hero-text{display:grid;gap:20px;align-self:center;padding-bottom:clamp(24px,4vw,48px)}
+.hero h1{font-size:clamp(36px,5vw,52px);line-height:1.05}
+.hero .lead{color:#CFE3E2}
+.brandline{display:flex;align-items:center;gap:12px;font-weight:600;font-size:20px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px;color:#CFE3E2}
+.facts b{color:#fff;font-weight:600}
+.hero-shot{align-self:end;margin-bottom:-1px}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:4px;max-width:1240px;margin-inline:auto;padding-inline:max(5vw,16px)}
+nav.toc a{flex:none;padding:14px 10px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;border-bottom:2px solid transparent}
+nav.toc a:hover{border-color:var(--accent)}
+section.alt{background:var(--card);border-block:1px solid var(--line)}
+
+/* mark */
+.marks{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.mk{border-radius:var(--r-card);aspect-ratio:1;display:grid;place-items:center;position:relative;border:1px solid var(--line)}
+.mk svg{width:46%}
+.mk .lb{position:absolute;left:12px;bottom:10px;font-size:13px}
+.anatomy{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:center}
+.anatomy ul{margin:0;padding-left:20px;display:grid;gap:10px}
+
+/* colour */
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.swc{border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;background:var(--card)}
+.swc .chips{display:grid;grid-template-columns:1fr 1fr;height:64px}
+.swc .chips div{display:flex;align-items:flex-end;padding:6px 8px;font:12px var(--mono)}
+.swc .b{padding:10px 12px;display:grid;gap:2px}
+.swc b{font-family:var(--mono);font-weight:500;font-size:14px}
+.swc p{font-size:14px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:500}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--danger);font-weight:600}
+.pair{display:inline-flex;align-items:center;justify-content:center;width:56px;height:30px;border-radius:6px;font-weight:600;font-size:14px;border:1px solid var(--line)}
+
+/* type */
+.ts{display:grid;gap:0}
+.ts > div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.ts .meta{font:13px/1.4 var(--mono);color:var(--muted)}
+
+/* ===== Components (admin UI) ===== */
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px var(--sans);cursor:pointer;white-space:nowrap}
+.btn svg{width:18px;height:18px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger{color:var(--danger);border-color:currentColor;background:transparent}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{height:34px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.field{display:grid;gap:6px}
+.field label,.field .lbl{font-size:14px;color:var(--muted);font-weight:500}
+.input{height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:var(--r-ctl);padding:0 12px;font:16px/42px var(--sans);width:100%;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.input.mono{font-family:var(--mono);font-size:14px;line-height:42px}
+.hint{font-size:13px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .grow{flex:1 1 180px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
+.dot.off{border:2px solid var(--offline)}
+.dot.err{background:var(--danger)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:99px;font-size:13px;font-weight:500;border:1px solid var(--line);white-space:nowrap}
+.pill.live{background:var(--night);color:var(--glow);border-color:transparent}
+.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--glow)}
+.chip{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-ctl);overflow:hidden;background:var(--bg)}
+.seg span{padding:0 14px;height:42px;display:flex;align-items:center;font-size:15px;font-weight:500;color:var(--muted)}
+.seg span+span{border-left:1px solid var(--line)}
+.seg .on{background:var(--card);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.slider{position:relative;height:44px;display:flex;align-items:center}
+.slider .tr{height:6px;border-radius:3px;background:var(--line);width:100%;position:relative}
+.slider .fill{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--accent)}
+.slider .kn{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:var(--card);border:2px solid var(--accent);transform:translate(-50%,-50%)}
+.switch{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.3)}
+.switch.on{background:var(--accent)}.switch.on::after{left:21px}
+.batt{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.batt i{width:22px;height:11px;border:1.5px solid var(--muted);border-radius:3px;position:relative;display:inline-block}
+.batt i::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:4px;background:var(--muted);border-radius:0 1px 1px 0}
+.batt i b{position:absolute;inset:1px auto 1px 1px;border-radius:1px}
+.toast{display:inline-flex;align-items:center;gap:10px;background:var(--night);color:#E6EFEE;border-radius:var(--r-card);padding:12px 16px;font-size:15px;box-shadow:0 8px 24px rgb(0 0 0/.2)}
+.toast svg{color:var(--glow);width:18px;height:18px}
+.ico{width:16px;height:16px;flex:none}
+.comp{display:grid;gap:14px;align-content:start}
+.comp h3{font-size:16px}
+.comp .note{margin-top:-6px}
+
+/* ===== Browser + admin mock-ups ===== */
+.browser{border-radius:var(--r-card) var(--r-card) 0 0;overflow:hidden;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-bottom:0;box-shadow:0 20px 50px rgb(0 0 0/.25)}
+.browser.full{border-radius:var(--r-card);border-bottom:1px solid var(--line)}
+.chrome{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.chrome i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.chrome .addr{flex:1;margin-left:8px;background:var(--bg);border-radius:6px;padding:3px 10px;font:13px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah{display:flex;align-items:center;gap:20px;padding:0 20px;background:var(--brand);color:var(--on-brand);height:56px;overflow:hidden}
+.ah .bn{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;flex:none}
+.ah nav{display:flex;gap:4px;flex:1;overflow:hidden}
+.ah nav span{padding:0 10px;height:56px;display:flex;align-items:center;font-size:15px;color:#CFE3E2;border-bottom:2px solid transparent;white-space:nowrap}
+.ah nav .on{color:#fff;border-color:var(--glow);font-weight:600}
+.ah .out{font-size:14px;color:#CFE3E2;flex:none}
+.am{padding:20px}
+.am h4{font-size:24px;margin:0;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.am-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.dgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.dc{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:10px;display:grid;gap:8px;font-size:14px}
+.dc .hd{display:flex;align-items:center;gap:8px}
+.dc .hd b{font-size:16px;font-weight:600;flex:1}
+.dc .mt{display:flex;gap:14px;color:var(--muted);align-items:center}
+.dc .mt span{display:inline-flex;align-items:center;gap:5px}
+.dc .url{font:13px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc .ft{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.dc.is-off .thumb{filter:grayscale(1) brightness(.55)}
+.thumbw{position:relative}
+.thumbw .seen{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:500}
+.thumb{container-type:inline-size;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#0D1418}
+
+/* the kiosk's own content (a Homey dashboard), deliberately not in brand colours */
+.dash{width:100%;height:100%;background:#10161A;display:grid;grid-template-columns:1.2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:5%;padding:5%;color:#E8ECEE}
+.dash > div{border-radius:6px;background:#1C252B;padding:6%;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.dash .clk{grid-row:span 2;background:#1C252B}
+.dash .t1{background:#2B3A43}.dash .t2{background:#3A3322}.dash .t3{background:#233A2F}
+.dash i{display:block;height:5px;border-radius:3px;background:rgb(255 255 255/.25)}
+.dash i.w{width:70%}.dash i.s{width:40%}
+.dash .big{font-size:9cqw;font-weight:600;line-height:1}
+.dash.txt{font-size:2.6cqw}
+.dash.txt .big{font-size:6cqw}
+.dash.txt .clk .big{font-size:11cqw}
+
+/* device detail */
+.dd{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
+.dd .card{padding:16px;display:grid;gap:14px}
+.dd h5{font-size:16px;margin:0;font-weight:600}
+.frame{background:#05090B;border-radius:var(--r-frame);padding:14px;position:relative}
+.frame .scr{container-type:inline-size;aspect-ratio:16/10;border-radius:4px;overflow:hidden}
+.frame .cam{position:absolute;top:6px;left:50%;width:4px;height:4px;border-radius:50%;background:#2A3A40;transform:translateX(-50%)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.ev td{font-size:14px}
+.ev td:first-child{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+
+/* enroll + login */
+.qrbox{background:#fff;border-radius:var(--r-card);padding:16px;display:grid;place-items:center;width:min(100%,260px)}
+.qrbox svg{width:100%;height:auto}
+.steps{margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px}
+.login{background:var(--brand);border-radius:var(--r-card);padding:clamp(24px,6vw,56px) 16px;display:grid;place-items:center}
+.login .card{width:min(100%,340px);display:grid;gap:16px;padding:24px}
+
+/* ===== Homey ===== */
+.flow{display:grid;gap:10px}
+.fc{display:flex;align-items:center;gap:12px;background:#fff;color:#1B1B1F;border-radius:12px;padding:10px 14px 10px 10px;box-shadow:0 1px 3px rgb(0 0 0/.15);max-width:420px}
+.fc .ic{width:40px;height:40px;border-radius:10px;background:#1F4E5F;display:grid;place-items:center;flex:none}
+.fc .ic svg{width:26px;color:#fff}
+.fc small{display:block;color:#6A6A73;font-size:13px}
+.fc b{font-weight:600;font-size:15px}
+.fc em{font-style:normal;background:#E8F0F1;border-radius:5px;padding:0 6px;font-weight:600;color:#1F4E5F}
+.flowbg{background:#ECEDF0;border-radius:var(--r-card);padding:20px;display:grid;gap:8px;color:#1B1B1F}
+.flowbg .lbl{font-size:13px;font-weight:600;color:#5C5C66}
+.tiles{display:flex;flex-wrap:wrap;gap:12px}
+.tile{width:116px;height:116px;border-radius:22px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#1B1B1F;box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.tile svg{width:38px;color:#1B1B1F}
+.tile.on{background:#FFFFFF}
+.tile.on svg{color:#1F4E5F}
+.tile.off{background:#D9DADF;color:#4A4A52}
+.tile.off svg{color:#6A6A73}
+.tile b{font-size:14px;font-weight:600;line-height:1.2}
+.tile small{font-size:13px;color:#6A6A73;display:block}
+.phone{width:min(100%,300px);border-radius:34px;background:#111;padding:10px;margin-inline:auto}
+.phone .in{border-radius:26px;background:#F5F5F7;color:#1B1B1F;padding:28px 18px 22px;display:grid;gap:14px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.phone h6{font-size:22px;margin:0;font-weight:700}
+.phone p{font-size:14px;color:#6A6A73}
+.phone .f{display:grid;gap:4px;font-size:13px;font-weight:600;color:#3A3A42}
+.phone .f div{background:#fff;border:1px solid #DADAE0;border-radius:10px;height:42px;padding:0 12px;display:flex;align-items:center;font-weight:400;font-size:15px;color:#1B1B1F}
+.phone .go{height:46px;border-radius:12px;background:#1F4E5F;color:#fff;display:grid;place-items:center;font-weight:600;font-size:16px}
+.phone .ok{font-size:14px;color:#13855D;display:flex;gap:6px;align-items:center}
+.imgs{display:flex;flex-wrap:wrap;gap:16px;align-items:end}
+.imgs figure{margin:0;display:grid;gap:6px}
+.imgs figcaption{font-size:13px;color:var(--muted)}
+
+/* ===== On the panel ===== */
+.panels{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.panels figure{margin:0;display:grid;gap:10px}
+.panels figcaption{font-size:15px}
+.panels figcaption span{display:block;color:var(--muted);font-size:14px}
+.ks{width:100%;height:100%;background:#0B181D;color:#C9D6D8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4%;padding:6%;font-size:clamp(11px,1.25vw,15px);container-type:inline-size}
+.ks .nm{color:#fff;font-size:9cqw;font-weight:600;line-height:1}
+.ks .st{font-size:4.2cqw;color:#E6EFEE}
+.ks .dt{font-size:3.2cqw;color:#8FA3A7}
+.ks .mn{font-family:var(--mono);font-size:3cqw;color:#8FA3A7}
+.ks .kbtn{margin-top:2%;height:11cqw;padding:0 7cqw;border-radius:2.4cqw;background:#7FE7CF;color:#0B181D;display:grid;place-items:center;font-weight:600;font-size:4cqw}
+.ks svg.m{width:16cqw}
+.pulse .pane{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.pulse .pane{animation:none}}
+.pin{display:grid;grid-template-columns:auto auto;gap:7cqw;align-items:center;justify-content:center;width:100%}
+.pin .l{text-align:left;display:grid;gap:2cqw}
+.pin .dots{display:flex;gap:2.4cqw}
+.pin .dots i{width:3cqw;height:3cqw;border-radius:50%;border:.5cqw solid #7FE7CF}
+.pin .dots i.f{background:#7FE7CF}
+.keys{display:grid;grid-template-columns:repeat(3,9.5cqw);gap:1.8cqw}
+.keys span{height:9.5cqw;border-radius:50%;background:#16303A;color:#fff;display:grid;place-items:center;font-size:4cqw;font-weight:500}
+.keys span.x{background:transparent;color:#8FA3A7;font-size:3cqw}
+
+/* words + rollout */
+.dodont{display:grid;gap:10px}
+.dodont > div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.dodont p{padding:12px 14px;border-radius:var(--r-ctl);background:var(--card);border:1px solid var(--line);font-size:15px}
+.dodont p.y{border-color:var(--ok)}
+.dodont p small{display:block;font-size:13px;font-weight:600;margin-bottom:2px}
+.dodont p.y small{color:var(--ok)}.dodont p.n small{color:var(--danger)}
+ol.plan{margin:0;padding-left:22px;display:grid;gap:14px}
+ol.plan b{font-weight:600}
+.ask{display:grid;gap:12px}
+.ask div{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:16px}
+.ask b{display:block;margin-bottom:4px}
+footer{padding:28px max(5vw,16px);color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.ts > div{grid-template-columns:1fr;gap:4px}.ah .out{display:none}.ah{gap:12px;padding:0 12px}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <div class="brandline"><span id="heroMark"></span>Panelkeeper</div>
+      <h1>A lit pane on the wall</h1>
+      <p class="lead">A proposed identity for Panelkeeper: the tablet itself as the mark, one deep teal that Homey already shows, and one mint glow that means "this panel is on and answering". The same tokens run the admin UI, the Homey app and the screens the tablets show when they have nothing else to show.</p>
+      <div class="facts"><span><b>Teal</b> #1F4E5F</span><span><b>Glow</b> #7FE7CF</span><span><b>Night</b> #0B181D</span><span><b>Type</b> Instrument Sans, JetBrains Mono</span></div>
+    </div>
+    <div class="hero-shot" id="heroShot"></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="scroll">
+  <a href="#mark">Mark</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#components">Components</a><a href="#admin">Admin UI</a><a href="#homey">Homey app</a><a href="#panel">On the panel</a><a href="#words">Words</a><a href="#rollout">Rollout</a>
+</div></nav>
+
+<section class="band" id="mark"><div class="wrap">
+  <div class="sec-head">
+    <h2>The mark is a panel with its camera dot</h2>
+    <p class="lead">A wall tablet seen straight on: bezel, lit pane, one glint, and the camera dot on top, which is the "keeper" that watches for people. It is drawn on a 48-unit grid so it holds up at 16 px as a favicon and as a Homey device icon.</p>
+  </div>
+  <div class="marks" id="marks"></div>
+  <div class="anatomy" style="margin-top:28px">
+    <div class="card" id="anatomy"></div>
+    <ul>
+      <li><b>Pane lit = online.</b> The pane is mint only where a real panel is answering. An unlit (grey) pane marks an offline panel and empty states, so the mark doubles as a status icon.</li>
+      <li><b>One colour where the platform tints.</b> Homey recolours device and app icons, so the shipped SVG is one shape with the pane and camera dot cut out. The glint is left out: in one colour it reads as a "no entry" stripe.</li>
+      <li><b>Wordmark:</b> "Panelkeeper" in Instrument Sans 600, normal tracking, sentence case. No lockup tricks; the mark sits left at cap height times 1.6.</li>
+      <li><b>Clear space:</b> the bezel's width (5 units) on every side.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band alt" id="colour"><div class="wrap">
+  <div class="sec-head">
+    <h2>Teal for the frame, mint only for what is lit</h2>
+    <p class="lead">The admin UI keeps its existing variable names (<code>--bg</code>, <code>--card</code>, <code>--text</code>, <code>--muted</code>, <code>--line</code>, <code>--accent</code>, <code>--danger</code>, <code>--ok</code>) so the switch is a change of values, plus four new ones. Each swatch shows light and dark.</p>
+  </div>
+  <div class="sw" id="swatches"></div>
+  <h3 style="margin:36px 0 12px">Contrast, measured from these tokens</h3>
+  <p class="note" style="margin-bottom:12px">Worked out on this page from the values above. Text needs 4.5:1; status dots, borders and focus rings 3:1.</p>
+  <div class="scroll"><table id="contrast"><thead><tr><th>Pair</th><th>Use</th><th>Light</th><th>Dark</th></tr></thead><tbody></tbody></table></div>
+  <p class="note" style="margin-top:12px">Status never relies on hue alone: online is a filled dot with a halo, offline a hollow ring, an error a filled dot with words beside it.</p>
+</div></section>
+
+<section class="band" id="type"><div class="wrap">
+  <div class="sec-head">
+    <h2>Instrument Sans for words, JetBrains Mono for what you copy</h2>
+    <p class="lead">Instrument Sans is compact and calm at small sizes and has real tabular figures for battery and brightness. Mono is kept for things that are typed or copied exactly: URLs, IPs, versions, tokens, device ids. Both are free (OFL) and are bundled as WOFF2 in the controller, since the admin UI must work without the internet.</p>
+  </div>
+  <div class="ts" id="typescale"></div>
+</div></section>
+
+<section class="band alt" id="components"><div class="wrap">
+  <div class="sec-head">
+    <h2>Components</h2>
+    <p class="lead">The admin UI's parts, in this system. All controls are 44 px tall, which suits a mouse and also a tablet held in one hand while standing at the wall.</p>
+  </div>
+  <div class="grid cols-3" id="comps">
+    <div class="comp"><h3>Buttons</h3>
+      <div class="row"><button class="btn primary" type="button">Save</button><button class="btn" type="button" data-ic="refresh">Reload</button><button class="btn danger" type="button" data-ic="power">Reboot</button></div>
+      <div class="row"><button class="btn ghost sm" type="button" data-ic="expand">Large view</button><button class="btn sm" type="button" disabled>Saving…</button></div>
+      <p class="note">One primary per card. Danger is outlined, never filled: it needs a second, deliberate click.</p>
+    </div>
+    <div class="comp"><h3>Status</h3>
+      <div class="row"><span class="pill"><span class="dot on"></span>Online</span><span class="pill"><span class="dot off"></span>Offline 2 h</span><span class="pill" style="color:var(--danger)"><span class="dot err"></span>Page failed</span></div>
+      <div class="row"><span class="pill live">Live</span><span class="chip">Android</span><span class="chip">Linux</span></div>
+      <div class="row"><span class="batt" id="b1"></span><span class="batt" id="b2"></span><span class="batt" id="b3"></span></div>
+    </div>
+    <div class="comp"><h3>Fields</h3>
+      <div class="field"><span class="lbl">Kiosk URL</span><div class="row"><div class="input mono grow">https://dashboard.example/kitchen</div><button class="btn primary" type="button">Show</button></div><span class="hint">Saved for this panel. Keeps showing after a restart.</span></div>
+    </div>
+    <div class="comp"><h3>Brightness and switches</h3>
+      <div class="field"><span class="lbl">Brightness · 70%</span><div class="slider"><div class="tr"><div class="fill" style="width:70%"></div><div class="kn" style="left:70%"></div></div></div></div>
+      <div class="row" style="justify-content:space-between"><span>Screen on</span><span class="switch on"></span></div>
+    </div>
+    <div class="comp"><h3>Choice</h3>
+      <div class="seg"><span>Auto</span><span class="on">0°</span><span>90°</span><span>180°</span><span>270°</span></div>
+      <p class="note">Segments for 2–5 fixed options (rotation, platform, camera). More than five: a select.</p>
+    </div>
+    <div class="comp"><h3>Feedback</h3>
+      <div><span class="toast" id="toast">Reloaded Kitchen</span></div>
+      <p class="note">Toasts are night-coloured in both themes, bottom right, gone after 4 s. Errors stay until closed and say what to do next.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="admin"><div class="wrap">
+  <div class="sec-head">
+    <h2>Admin UI: the panels at a glance, one click to the live screen</h2>
+    <p class="lead">The teal header carries the brand; everything below it is quiet so the screenshots of the panels are the brightest thing on the page. The device detail is shown in the dark theme.</p>
+    <p class="note">Panel names, URLs, versions and readings here are sample data.</p>
+  </div>
+  <div class="grid">
+    <div id="adminDetail"></div>
+    <div class="grid cols-2">
+      <div id="adminEnroll"></div>
+      <div class="login" id="adminLogin"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="homey"><div class="wrap">
+  <div class="sec-head">
+    <h2>Homey app: brand through the icon and the teal, never by restyling Homey</h2>
+    <p class="lead">Homey draws its own tiles, Flow editor and settings forms, so the app keeps Homey's components as they are. The identity shows through three things: <code>brandColor</code> #1F4E5F (already set in <code>app.json</code>), the one-colour mark for the app and the <code>panel</code> driver, and the store and driver images.</p>
+  </div>
+  <div class="grid cols-2">
+    <div class="grid" style="gap:20px">
+      <div class="flowbg">
+        <span class="lbl">When…</span>
+        <div class="fc"><span class="ic" data-m="mono"></span><span><b>A person was seen</b><small>Kitchen · front camera</small></span></div>
+        <span class="lbl">And…</span>
+        <div class="fc"><span class="ic" data-m="mono"></span><span><b>Kitchen is showing a URL containing <em>dashboard</em></b></span></div>
+        <span class="lbl">Then…</span>
+        <div class="fc"><span class="ic" data-m="mono"></span><span><b>Wake the screen for <em>30</em> seconds</b><small>Kitchen</small></span></div>
+      </div>
+      <p class="note">Flow cards get their colour from <code>brandColor</code>. Card titles follow the words rules below: the panel's name, then what happens.</p>
+      <div class="tiles">
+        <div class="tile on"><span data-m="mono"></span><span><b>Kitchen</b><small>On · 70%</small></span></div>
+        <div class="tile on"><span data-m="mono"></span><span><b>Hallway</b><small>On · 40%</small></span></div>
+        <div class="tile off"><span data-m="monooff"></span><span><b>Bedroom</b><small>Tablet offline</small></span></div>
+      </div>
+      <p class="note">Device tiles as Homey draws them: our icon, Homey's colours.</p>
+    </div>
+    <div class="grid" style="gap:20px">
+      <div class="phone"><div class="in">
+        <h6>Panelkeeper</h6>
+        <p>How Homey reaches your Panelkeeper controller.</p>
+        <div class="f">Controller address<div>https://panelkeeper.example</div></div>
+        <div class="f">API token<div>••••••••••••••••••</div></div>
+        <span class="go">Test and save</span>
+        <span class="ok"><span class="dot on"></span>Saved. Connected; 3 panels.</span>
+      </div></div>
+      <p class="note" style="text-align:center">The settings page keeps Homey's own form styles. Only the button takes the brand teal, through Homey's theme.</p>
+    </div>
+  </div>
+  <h3 style="margin:36px 0 12px">Store and driver images</h3>
+  <div class="imgs" id="imgs"></div>
+</div></section>
+
+<section class="band" id="panel"><div class="wrap">
+  <div class="sec-head">
+    <h2>On the panel: night colours, big type, one action</h2>
+    <p class="lead">What the tablet shows when it has no dashboard: while it connects, when a page fails, and at the maintenance PIN. These hang in hallways and kitchens, often in the dark, so they use Night #0B181D, low-light text, the name large enough to read from across the room, and at most one button, 64 px or bigger.</p>
+  </div>
+  <div class="panels">
+    <figure><div class="frame"><span class="cam"></span><div class="scr"><div class="ks pulse" id="ksConnect">
+      <span class="mk-slot"></span><span class="nm">Hallway</span><span class="st">Connecting to the controller…</span><span class="dt">Tried 3 times. Trying again in 8 s.</span><span class="mn">10.0.40.12 · panelkeeper.example</span>
+    </div></div></div><figcaption>Starting up<span>Linux local page (<code>localui.ts</code>) and the Android kiosk's status view. The pane pulses while it connects.</span></figcaption></figure>
+    <figure><div class="frame"><span class="cam"></span><div class="scr"><div class="ks" id="ksError">
+      <span class="mk-slot"></span><span class="st">Can't load the dashboard</span><span class="mn">dashboard.example/kitchen</span><span class="dt">The server didn't answer. Trying again in 30 s.</span><span class="kbtn">Try now</span>
+    </div></div></div><figcaption>Page failed<span>Replaces the plain grey text in <code>WebViewController.kt</code> and Chrome's own error page on Linux.</span></figcaption></figure>
+    <figure><div class="frame"><span class="cam"></span><div class="scr"><div class="ks">
+      <div class="pin"><div class="l"><span class="nm" style="font-size:6cqw">Maintenance</span><span class="dt">Enter the PIN to leave the kiosk for 5 minutes.</span><span class="dots"><i class="f"></i><i class="f"></i><i></i><i></i></span></div>
+      <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="x">Cancel</span><span>0</span><span class="x">⌫</span></div></div>
+    </div></div></div><figcaption>Maintenance PIN<span>A full-screen keypad in place of Android's small dialog after the 7-tap gesture.</span></figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band alt" id="words"><div class="wrap">
+  <div class="sec-head">
+    <h2>Words: say what happened, then what to do</h2>
+    <p class="lead">The current copy is already short and plain; these rules keep it that way across the four codebases.</p>
+  </div>
+  <div class="dodont" id="dodont"></div>
+</div></section>
+
+<section class="band" id="rollout"><div class="wrap">
+  <div class="sec-head">
+    <h2>Rollout: values first, then icons, then the panel screens</h2>
+    <p class="lead">Each step is one small commit and changes no protocol.</p>
+  </div>
+  <div class="grid cols-2" style="align-items:start">
+    <ol class="plan">
+      <li><b>Tokens in <code>controller/src/ui/static/app.css</code>.</b> Swap the values of the existing variables, add <code>--brand</code>, <code>--glow</code>, <code>--warn</code>, <code>--offline</code>; teal header; dots and battery as shown. Bundle the two fonts as WOFF2 under <code>static/fonts/</code> (about 90 KB together).</li>
+      <li><b>Mark and favicon.</b> One SVG source in a new <code>assets/brand/</code> folder; inline it in the admin header; favicon from the same file.</li>
+      <li><b>Homey.</b> Replace <code>homey-app/assets/icon.svg</code> and the <code>panel</code> driver icon with the one-colour mark; regenerate <code>small/large/xlarge.png</code> for the app and driver. <code>brandColor</code> stays #1F4E5F.</li>
+      <li><b>Android.</b> Adaptive launcher icon (teal background, mark foreground) in place of <code>ic_launcher.xml</code>; status, error and PIN screens in <code>KioskActivity</code> and <code>WebViewController</code> with the night colours.</li>
+      <li><b>Linux.</b> The connecting page in <code>agent-linux/src/localui.ts</code>, and the same error page served locally for Chrome to show when the dashboard fails.</li>
+    </ol>
+    <div class="ask">
+      <div><b>Decide: "panel" everywhere?</b>The Homey app says panel, the admin UI says device. Proposal: <i>panel</i> in all user-facing text, <i>device</i> stays in the API and protocol.</div>
+      <div><b>Decide: the mint glow</b>It echoes the mint in today's Android launcher icon. If it feels too close to "online green", the alternative is a cool white glow (#DDF6F2) with the same rules.</div>
+      <div><b>Decide: the night screens</b>Fully dark is calm at night but harder to read in a sunny kitchen. They could follow the panel's brightness schedule instead: night colours only inside the night window.</div>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">Panelkeeper visual identity, proposal. The QR code, dashboards and readings in the mock-ups are illustrations, not real data.</div></footer>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+/* ---- icons (24-unit stroke) ---- */
+const IC = {
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  power:'<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+  camera:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
+  expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  check:'<path d="m5 12 5 5 9-10"/>',
+  upload:'<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>',
+  person:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'
+};
+const icon = (n, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+for (const b of $$('[data-ic]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic));
+$('#toast').insertAdjacentHTML('afterbegin', icon('check'));
+
+/* ---- the mark ---- */
+const BEZEL = 'M10 8h28a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H10a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7z';
+const PANE = 'M11 13h26a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V16a3 3 0 0 1 3-3z';
+const EYE = 'M24 9.1a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8z';
+const GLINT = 'M25 13h7L20 35h-7z';
+function mark({bezel = '#1F4E5F', pane = '#7FE7CF', eye = pane, glint = 'rgb(255 255 255/.45)', cls = ''} = {}) {
+  return `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true"><path d="${BEZEL}" fill="${bezel}"/><path class="pane" d="${PANE}" fill="${pane}"/><path class="pane" d="${GLINT}" fill="${glint}"/><path d="${EYE}" fill="${eye}"/></svg>`;
+}
+const markMono = (extra = '') => `<svg viewBox="0 0 48 48" aria-hidden="true" ${extra}><path fill="currentColor" fill-rule="evenodd" d="${BEZEL}${PANE}${EYE}"/></svg>`;
+const markOff = () => `<svg viewBox="0 0 48 48" aria-hidden="true" style="opacity:.55"><path fill="currentColor" fill-rule="evenodd" d="${BEZEL}${PANE}${EYE}"/></svg>`;
+
+$('#heroMark').innerHTML = mark({bezel:'#0B181D', cls:''});
+$('#heroMark svg').style.width = '34px';
+
+const marks = [
+  ['On white', '#FFFFFF', '#0F2229', mark()],
+  ['On teal', '#1F4E5F', '#FFFFFF', mark({bezel:'#0B181D'})],
+  ['On night', '#0B181D', '#C9D6D8', mark({bezel:'#1F4E5F'})],
+  ['Offline, unlit', '#FFFFFF', '#0F2229', mark({pane:'#C5CFD1', eye:'#C5CFD1', glint:'rgb(255 255 255/.5)'})],
+  ['One colour, for Homey', '#FFFFFF', '#0F2229', `<span style="color:#0F2229;width:46%">${markMono()}</span>`],
+  ['Android launcher', '#E9EEED', '#0F2229', `<span style="width:62%;aspect-ratio:1;border-radius:50%;background:#1F4E5F;display:grid;place-items:center"><span style="width:66%">${mark({bezel:'#0B181D'})}</span></span>`]
+];
+$('#marks').innerHTML = marks.map(([n, bg, fg, svg]) => `<div class="mk" style="background:${bg};color:${fg}">${svg}<span class="lb">${n}</span></div>`).join('');
+for (const s of $$('.mk > span > svg, .mk > span > span > svg')) s.style.width = '100%';
+
+$('#anatomy').innerHTML = `<svg viewBox="0 0 48 48" style="width:100%;max-width:340px;margin:auto">
+  <defs><pattern id="g" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M4 0H0V4" fill="none" stroke="var(--line)" stroke-width=".15"/></pattern></defs>
+  <rect width="48" height="48" fill="url(#g)"/>
+  <path d="${BEZEL}" fill="#1F4E5F"/><path d="${PANE}" fill="#7FE7CF"/><path d="${GLINT}" fill="rgb(255 255 255/.45)"/><path d="${EYE}" fill="#7FE7CF"/>
+  <g font-family="Instrument Sans,system-ui" font-size="2.1" fill="var(--ink)">
+    <text x="27.5" y="5.4">camera dot</text><path d="M27 4.7l-2.4 4.4" stroke="var(--ink)" stroke-width=".18"/>
+    <text x="34" y="45.5">bezel 5u</text><path d="M38 43.4l1-3.8" stroke="var(--ink)" stroke-width=".18"/>
+    <text x="1" y="45.5">lit pane 32×22</text><path d="M8 43.4l3-8.6" stroke="var(--ink)" stroke-width=".18"/>
+  </g></svg>`;
+
+/* ---- tokens -> swatches + contrast ---- */
+const TOK = [
+  ['brand', 'Header band, Homey brandColor, store tiles.'],
+  ['glow', 'The lit pane. Live badge, focus on dark, kiosk buttons.'],
+  ['night', 'Panel screens, toasts, the live-view frame.'],
+  ['bg', 'Page ground.'],
+  ['card', 'Cards, header bar, inputs on bg.'],
+  ['ink', 'Text. Named --text in app.css today.'],
+  ['muted', 'Labels, hints, secondary readings.'],
+  ['line', 'Borders and table rules.'],
+  ['accent', 'Links, primary buttons, focus. Teal by day, glow at night.'],
+  ['ok', 'Online dot, success text.'],
+  ['warn', 'Battery under 25%, update pending.'],
+  ['danger', 'Errors, reboot, delete.'],
+  ['offline', 'Hollow offline ring, unlit pane.']
+];
+const raw = getComputedStyle(document.documentElement);
+const val = (n) => {
+  const s = raw.getPropertyValue('--' + n).trim();
+  const m = s.match(/light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)/);
+  return m ? {light: m[1].toUpperCase(), dark: m[2].toUpperCase()} : {light: s, dark: s};
+};
+const lum = (hex) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const fgOn = (hex) => (lum(hex) > 0.3 ? '#0B181D' : '#FFFFFF');
+$('#swatches').innerHTML = TOK.map(([n, use]) => {
+  const v = val(n);
+  const chip = (h) => `<div style="background:${h};color:${fgOn(h)}">${h}</div>`;
+  return `<div class="swc"><div class="chips">${chip(v.light)}${chip(v.dark)}</div><div class="b"><b>--${n}</b><p>${use}</p></div></div>`;
+}).join('');
+
+const PAIRS = [
+  ['ink', 'bg', 'Body text', 4.5], ['ink', 'card', 'Text on cards', 4.5], ['muted', 'card', 'Labels, hints', 4.5],
+  ['accent', 'card', 'Links', 4.5], ['on-accent', 'accent', 'Primary button', 4.5], ['on-brand', 'brand', 'Header text', 4.5],
+  ['ok', 'card', 'Online dot and text', 4.5], ['warn', 'card', 'Low battery', 4.5], ['danger', 'card', 'Errors', 4.5],
+  ['offline', 'card', 'Offline ring', 3], ['line', 'card', 'Borders (decorative)', 1], ['glow', 'night', 'Panel buttons, live badge', 4.5]
+];
+$('#contrast tbody').innerHTML = PAIRS.map(([f, b, use, need]) => {
+  const fv = val(f), bv = val(b);
+  const cell = (t) => {
+    const r = ratio(fv[t], bv[t]);
+    const ok = need <= 1 || r >= need;
+    return `<td><span class="pair" style="background:${bv[t]};color:${fv[t]}">Aa</span> <span class="${need <= 1 ? '' : ok ? 'pass' : 'fail'}">${r.toFixed(1)}:1</span></td>`;
+  };
+  return `<tr><td><code>--${f}</code> on <code>--${b}</code></td><td>${use}${need > 1 ? ` · needs ${need}:1` : ''}</td>${cell('light')}${cell('dark')}</tr>`;
+}).join('');
+
+/* ---- type scale ---- */
+const TS = [
+  ['Display', '44 / 48 · 600', 'font-size:44px;line-height:48px;font-weight:600;letter-spacing:-.01em', 'Kitchen'],
+  ['Page title', '26 / 32 · 600', 'font-size:26px;line-height:32px;font-weight:600', 'Panels'],
+  ['Section', '18 / 24 · 600', 'font-size:18px;line-height:24px;font-weight:600', 'Controls'],
+  ['Body', '15 / 22 · 400', 'font-size:15px;line-height:22px', 'Shows the page and keeps it there after a restart.'],
+  ['Label', '14 / 20 · 500', 'font-size:14px;line-height:20px;font-weight:500;color:var(--muted)', 'Brightness'],
+  ['Small', '13 / 18 · 400', 'font-size:13px;line-height:18px;color:var(--muted)', 'Last seen 2 hours ago, at 19:02'],
+  ['Mono', '13 / 18 · 400', 'font:13px/18px var(--mono)', 'pk_enr_7Qm2… · 1.8.2 · 10.0.40.12'],
+  ['Panel screen', '9% of width', 'font-size:40px;line-height:1;font-weight:600', 'Hallway']
+];
+$('#typescale').innerHTML = TS.map(([n, m, st, s]) => `<div><span class="meta">${n}<br>${m}</span><span style="${st}">${s}</span></div>`).join('');
+
+/* ---- battery ---- */
+const batt = (lvl, charging) => {
+  const c = lvl < 15 ? 'var(--danger)' : lvl < 25 ? 'var(--warn)' : 'var(--ok)';
+  return `<span class="batt"><i><b style="width:calc(${lvl}% - 2px);background:${c}"></b></i>${lvl}%${charging ? icon('bolt') : ''}</span>`;
+};
+$('#b1').outerHTML = batt(100, true); $('#b2').outerHTML = batt(22); $('#b3').outerHTML = batt(9);
+
+/* ---- kiosk content (a Homey dashboard) ---- */
+const dash = (txt) => txt
+  ? `<div class="dash txt"><div class="clk"><span>Saturday 12 Dec</span><span class="big">21:14</span><span>Sunset 15:38</span></div>
+     <div class="t1"><span>Living room</span><span class="big">21.4°</span></div><div class="t2"><span>Lights</span><span class="big">4 on</span></div>
+     <div><span>Outside</span><span class="big">3°</span></div><div class="t3"><span>Front door</span><span class="big" style="font-size:4.4cqw">Locked</span></div></div>`
+  : `<div class="dash"><div class="clk"><i class="s"></i><span class="big">21:14</span><i class="w"></i></div><div class="t1"><i class="s"></i><i class="w"></i></div><div class="t2"><i class="s"></i><i class="w"></i></div><div><i class="s"></i><i class="w"></i></div><div class="t3"><i class="s"></i><i class="w"></i></div></div>`;
+
+/* ---- admin chrome ---- */
+const PAGES = ['Panels', 'Enroll', 'Updates', 'Settings'];
+const adminHead = (on) => `<div class="ah"><span class="bn">${mark({bezel:'#0B181D'}).replace('<svg', '<svg style="width:28px"')}Panelkeeper</span><nav>${PAGES.map((p) => `<span class="${p === on ? 'on' : ''}">${p}</span>`).join('')}</nav><span class="out">Sign out</span></div>`;
+const browser = (path, on, body, full, theme = '') => `<div class="browser ${full ? 'full' : ''} ${theme}"><div class="chrome"><i></i><i></i><i></i><span class="addr">panelkeeper.example${path}</span></div>${adminHead(on)}<div class="am">${body}</div></div>`;
+
+const DEV = [
+  {n:'Kitchen', p:'Android', m:'Galaxy Tab A7', on:true, b:100, ch:true, br:70, u:'dashboard.example/kitchen', v:'1.8.2'},
+  {n:'Hallway', p:'Linux', m:'Venue 11 Pro', on:true, b:64, br:40, u:'dashboard.example/hall', v:'1.8.2'},
+  {n:'Office', p:'Android', m:'Galaxy Tab A9+', on:true, b:22, br:55, u:'dashboard.example/office', v:'1.8.1'},
+  {n:'Bedroom', p:'Android', m:'Galaxy Tab A7', on:false, b:12, br:10, u:'dashboard.example/night', v:'1.8.2', seen:'Last seen 19:02'}
+];
+const devCard = (d) => `<div class="dc ${d.on ? '' : 'is-off'}">
+  <div class="thumbw"><div class="thumb">${dash()}</div>${d.on ? '' : `<span class="seen">${d.seen}</span>`}</div>
+  <div class="hd"><span class="dot ${d.on ? 'on' : 'off'}"></span><b>${d.n}</b><span class="chip">${d.p}</span></div>
+  <div class="mt">${batt(d.b, d.ch)}<span>${icon('sun')}${d.br}%</span></div>
+  <div class="url">${d.u}</div>
+  <div class="ft"><span>${d.m}</span><span class="mono">${d.v}</span></div></div>`;
+const devicesBody = `<div class="am-top"><h4>Panels</h4><span class="note">4 panels · 3 online</span></div><div class="dgrid">${DEV.map(devCard).join('')}</div>`;
+$('#heroShot').innerHTML = browser('/', 'Panels', devicesBody, false, 'light');
+
+const EV = [
+  ['21:14:03', 'Touched', 'at 0.42, 0.71'], ['21:12:40', 'Person seen', 'front camera, 87%'],
+  ['21:02:11', 'Page loaded', 'dashboard.example/kitchen'], ['20:58:30', 'Came online', 'after updating to 1.8.2']
+];
+const detailBody = `<div class="am-top"><h4><span class="dot on"></span>Kitchen <span class="chip">Android</span></h4><div class="row"><button class="btn sm" type="button" tabindex="-1">${icon('camera')}Front camera</button><button class="btn sm" type="button" tabindex="-1">${icon('expand')}Large view</button></div></div>
+<div class="dd">
+  <div class="grid" style="gap:16px">
+    <div class="frame"><span class="cam"></span><div class="scr">${dash(true)}</div><span class="pill live" style="position:absolute;top:22px;right:22px">Live</span></div>
+    <div class="card"><h5>Recent events</h5><div class="scroll"><table class="ev"><tbody>${EV.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></div>
+  </div>
+  <div class="grid" style="gap:16px">
+    <div class="card"><h5>Controls</h5>
+      <div class="field"><span class="lbl">Kiosk URL</span><div class="row"><div class="input mono grow">https://dashboard.example/kitchen</div><button class="btn primary" type="button" tabindex="-1">Show</button></div></div>
+      <div class="field"><span class="lbl">Brightness · 70%</span><div class="slider"><div class="tr"><div class="fill" style="width:70%"></div><div class="kn" style="left:70%"></div></div></div></div>
+      <div class="field"><span class="lbl">Rotation</span><div class="seg"><span class="on">Auto</span><span>0°</span><span>90°</span><span>180°</span><span>270°</span></div></div>
+      <div class="row" style="justify-content:space-between"><span>Screen on</span><span class="switch on"></span></div>
+      <div class="row"><button class="btn" type="button" tabindex="-1">${icon('refresh')}Reload</button><button class="btn danger" type="button" tabindex="-1">${icon('power')}Reboot</button></div>
+    </div>
+    <div class="card"><h5>State</h5><dl class="kv"><dt>Battery</dt><dd>${batt(100, true)} · 31 °C</dd><dt>Agent</dt><dd class="mono">1.8.2</dd><dt>Address</dt><dd class="mono">10.0.40.21</dd><dt>Model</dt><dd>Galaxy Tab A7 10.4</dd><dt>Online since</dt><dd>20:58</dd></dl></div>
+  </div>
+</div>`;
+$('#adminDetail').innerHTML = browser('/devices/kitchen', 'Panels', detailBody, true, 'dark');
+
+/* fake QR, for illustration only */
+const qr = () => {
+  const N = 29; let s = 7, out = '';
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const finder = (x, y) => x < 8 && y < 8 || x > N - 9 && y < 8 || x < 8 && y > N - 9;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = rnd(); if (!finder(x, y) && r > 0.52) out += `M${x} ${y}h1v1h-1z`; }
+  const f = (x, y) => `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`;
+  return `<svg viewBox="-2 -2 ${N + 4} ${N + 4}" aria-label="QR code (illustration)"><path fill="#0B181D" fill-rule="evenodd" d="${out}${f(0, 0)}${f(N - 7, 0)}${f(0, N - 7)}"/><rect x="${N / 2 - 3}" y="${N / 2 - 3}" width="6" height="6" rx="1.2" fill="#fff"/><g transform="translate(${N / 2 - 2.6} ${N / 2 - 2.6}) scale(.11)">${mark().replace(/<\/?svg[^>]*>/g, '')}</g></svg>`;
+};
+const enrollBody = `<div class="am-top"><h4>Enroll a panel</h4></div>
+<div class="grid" style="gap:16px">
+  <div class="seg"><span class="on">Android</span><span>Linux</span></div>
+  <div class="row" style="align-items:flex-start;gap:20px">
+    <div class="qrbox">${qr()}</div>
+    <div class="grid" style="gap:12px;flex:1 1 200px">
+      <ol class="steps"><li>Factory-reset the tablet.</li><li>Tap the welcome screen 6 times.</li><li>Scan this code. Wi-Fi and the token are in it.</li></ol>
+      <div class="field"><span class="lbl">Token, valid 24 h</span><div class="input mono">pk_enr_7Qm2…Xa</div></div>
+      <div class="row"><button class="btn primary" type="button" tabindex="-1">${icon('expand')}Full screen</button><button class="btn" type="button" tabindex="-1">${icon('copy')}Copy</button></div>
+    </div>
+  </div>
+</div>`;
+$('#adminEnroll').innerHTML = browser('/enroll', 'Enroll', enrollBody, true, 'light');
+
+$('#adminLogin').innerHTML = `<div class="card light" style="background:var(--card);color:var(--ink)">
+  <div class="brandline" style="font-size:20px">${mark().replace('<svg', '<svg style="width:34px"')}Panelkeeper</div>
+  <div class="field"><span class="lbl">Password</span><div class="input">••••••••••••</div></div>
+  <button class="btn primary" type="button" tabindex="-1" style="justify-content:center">Sign in</button>
+  <span class="hint">panelkeeper.example · controller 1.8.2</span></div>`;
+
+/* ---- Homey bits ---- */
+for (const el of $$('[data-m]')) el.innerHTML = el.dataset.m === 'monooff' ? markOff() : markMono();
+
+const scene = (w, h, bg) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;border-radius:10px" role="img" aria-label="Wall with a glowing tablet">
+  <rect width="${w}" height="${h}" fill="${bg}"/>
+  ${bg === '#1F4E5F' ? `<rect y="${h * .78}" width="${w}" height="${h * .22}" fill="#18414F"/><ellipse cx="${w / 2}" cy="${h * .45}" rx="${w * .34}" ry="${h * .36}" fill="#7FE7CF" opacity=".12"/>` : ''}
+  <g transform="translate(${w / 2 - h * .38} ${h * .45 - h * .38}) scale(${h * .76 / 48})">${mark({bezel:'#0B181D'}).replace(/<\/?svg[^>]*>/g, '')}</g></svg>`;
+const IMGS = [
+  ['App xlarge.png · 1000×700', 320, 224, '#1F4E5F'], ['App small.png · 250×175', 140, 98, '#1F4E5F'],
+  ['Driver large.png · 500×500, white', 180, 180, '#FFFFFF']
+];
+$('#imgs').innerHTML = IMGS.map(([c, w, h, bg]) => `<figure style="width:min(100%,${w}px)">${scene(w, h, bg)}<figcaption>${c}</figcaption></figure>`).join('');
+$('#imgs figure:last-child svg').style.border = '1px solid var(--line)';
+
+/* ---- panel screens ---- */
+for (const el of $$('.ks .mk-slot')) el.outerHTML = mark({bezel:'#1F4E5F', cls:'m'});
+const err = $('#ksError svg.m');
+err.outerHTML = mark({bezel:'#1F4E5F', pane:'#3A4E55', eye:'#3A4E55', glint:'rgb(255 255 255/.12)', cls:'m'});
+
+/* ---- words ---- */
+const WORDS = [
+  ['Tablet offline since 19:02', 'Error: device disconnected!', 'Say what happened and when. No exclamation marks.'],
+  ["Can't load the dashboard. Trying again in 30 s.", 'net::ERR_CONNECTION_REFUSED', 'The plain cause first; the code goes in the event log.'],
+  ['Brightness · 70%', 'BRIGHTNESS: 0.7', 'Sentence case, units the way people say them.'],
+  ['Kitchen: wake the screen for 30 seconds', 'Execute display.setPower on panel_kitchen', 'In Homey, the panel name and the outcome. Protocol names stay in the API.'],
+  ['Reboot Kitchen? It will be back in about a minute.', 'Are you sure?', 'A confirm names the panel and what happens next.']
+];
+$('#dodont').innerHTML = WORDS.map(([y, n, why]) => `<div><p class="y"><small>Write</small>${y}</p><p class="n"><small>Not</small>${n}</p><p style="border:0;background:none;color:var(--muted)">${why}</p></div>`).join('');
+}
+</script>
+</body>
+</html>

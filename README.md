@@ -78,7 +78,8 @@ The design is in [`docs/`](docs): [architecture](docs/01-architecture.md),
 made along the way, and why.
 
 Design: the visual identity (mark, colours, type, the screens on the tablets) is described in
-[docs/design.md](docs/design.md); the mark's SVG sources are in [assets/brand/](assets/brand/).
+[docs/design.md](docs/design.md), with mock-ups of every screen in
+[docs/identity.html](docs/identity.html); the mark's SVG sources are in [assets/brand/](assets/brand/).
 
 ## Contributing
 

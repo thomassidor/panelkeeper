@@ -2,6 +2,8 @@
 
 One identity for the admin UI, the Homey app and the screens the tablets show themselves. The idea: a wall tablet seen straight on, its screen lit. Teal is the frame, and mint is used only for what is lit.
 
+[identity.html](identity.html) is the visual target: the proposal page with the mark, colours, type, components and mock-ups of every screen. Open it in a browser. Where the build and that page differ, the build is brought in line with the page (Decision 6).
+
 ## 1. The mark
 
 A tablet: the bezel, a lit pane, one glint and the camera dot on top, which is the "keeper" that watches for people. It is drawn on a 48-unit grid: the bezel is 5 units wide and the pane 32 × 22.
@@ -88,4 +90,5 @@ What the tablet shows when it has no dashboard: while it connects, when the page
 3. **Panel screens are always in night colours** (December 2026), whatever the time. Following the brightness schedule instead would mean two looks to test for a screen people rarely see.
 4. **Fonts are bundled, not loaded from Google** (December 2026), because the controller is often on a network without internet access, and the admin page shouldn't call out.
 5. **The admin page is made to work on a phone** (December 2026), because a panel is often looked after from the hallway it hangs in. The layout shrinks with the screen rather than having a separate mobile view, so there is one page to test. A test checks the two CSS habits that once made pages wider than a phone: a bare `1fr` grid track and a `fieldset` without `min-inline-size: 0`.
-6. **What acts now and what is saved are kept apart** (December 2026). A setting changed from two places, or a button that quietly saves, leaves people unsure what the panel will do after a restart. So saved settings live in one place (a panel's Settings tab) and quick actions say that they aren't saved. See `03-controller.md` Decision 31.
+6. **`identity.html` is the target, not a record** (December 2026). The proposal page is kept as it was published; where what is built differs from it (wording, the panel screens, the PIN keypad, the admin screens), the build changes to match. Its three open questions are settled by Decisions 1–3. It is left out of Prettier so it stays byte for byte the page it was published as.
+7. **What acts now and what is saved are kept apart** (December 2026). A setting changed from two places, or a button that quietly saves, leaves people unsure what the panel will do after a restart. So saved settings live in one place (a panel's Settings tab) and quick actions say that they aren't saved. See `03-controller.md` Decision 31. This structure and its words (the three-page navigation, *Add a panel*, a panel's tabs) come after `identity.html`, whose admin mock-ups still show the earlier layout: for the admin UI's structure and wording, this Decision and `03-controller.md` §5 win over the mock-ups, which stay the target for the look (Decision 6).
