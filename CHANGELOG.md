@@ -87,6 +87,8 @@ All notable changes are listed here. The format follows
   a network cable only.
 - Linux agent: the bundled Node.js is pinned to one release and its SHA-256, so two builds of a
   commit bundle the same Node; `pnpm --filter @panelkeeper/agent-linux update-node` moves the pin.
+- Controller: `PK_RTSP_ALLOW` limits who can connect to the live-video (RTSP) port, for example to
+  Homey's address; the controller hangs up on anyone else and logs their address.
 
 ## [0.2.0] - 2026-12-13
 
