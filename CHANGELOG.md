@@ -89,6 +89,9 @@ All notable changes are listed here. The format follows
   commit bundle the same Node; `pnpm --filter @panelkeeper/agent-linux update-node` moves the pin.
 - Controller: `PK_RTSP_ALLOW` limits who can connect to the live-video (RTSP) port, for example to
   Homey's address; the controller hangs up on anyone else and logs their address.
+- A fork can build signed tablet updates with GitHub Actions: the **Tablet updates** workflow signs
+  them with keys stored as repository secrets, or with throwaway keys to try it
+  ([docs/updates.md](docs/updates.md)).
 
 ## [0.2.0] - 2026-12-13
 

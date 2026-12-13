@@ -1,0 +1,144 @@
+name: Tablet updates
+
+# Builds signed tablet updates (.pkupdate files) with your own keys, for a fork that wants them
+# built by GitHub Actions instead of on your own computer. Every installation signs its own
+# updates, so this repository holds no key: add yours to your fork as repository secrets
+# (docs/updates.md, "Building updates with GitHub Actions"), then run this workflow by hand from
+# the Actions tab. The updates are attached to the run as an artifact; upload them on your
+# controller's Updates page.
+#
+# "Throwaway keys" builds with keys made for this run only, to try the workflow: no tablet or
+# controller accepts what it makes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which tablets
+        type: choice
+        options: [both, linux, android]
+        default: both
+      throwaway_keys:
+        description: Use throwaway keys (to try the workflow; no tablet accepts the result)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: tablet-updates-${{ github.ref }}
+
+jobs:
+  linux:
+    if: inputs.platform != 'android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Update signing key
+        env:
+          THROWAWAY: ${{ inputs.throwaway_keys }}
+          SIGNING_KEY: ${{ secrets.PK_SIGNING_KEY }}
+        run: |
+          umask 077
+          key=$RUNNER_TEMP/signing.key
+          if [ "$THROWAWAY" = true ]; then
+            openssl genpkey -algorithm ed25519 -out "$key"
+          elif [ -n "$SIGNING_KEY" ]; then
+            printf '%s\n' "$SIGNING_KEY" > "$key"
+          else
+            echo "::error::No PK_SIGNING_KEY secret: add the contents of your secrets/signing.key as a repository secret (docs/updates.md), or run with throwaway keys"
+            exit 1
+          fi
+          echo "PK_SIGNING_KEY=$key" >> "$GITHUB_ENV"
+      - name: Build and sign
+        run: pnpm release:linux
+      - name: Summary
+        env:
+          THROWAWAY: ${{ inputs.throwaway_keys }}
+        run: |
+          {
+            echo '### Linux'
+            for f in agent-linux/dist/*.pkupdate; do echo "- \`$(basename "$f")\`"; done
+            echo
+            if [ "$THROWAWAY" = true ]; then
+              echo 'Signed with a throwaway key: no tablet or controller accepts it.'
+            else
+              echo "Signed with the key whose public half is \`$(pnpm --silent signing-key | sed -n 's/^ *PK_ARTIFACT_PUBLIC_KEY=//p')\`: the controller's \`PK_ARTIFACT_PUBLIC_KEY\` must say the same."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-update
+          path: agent-linux/dist/*.pkupdate
+          if-no-files-found: error
+
+  android:
+    if: inputs.platform != 'linux'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Signing keys
+        env:
+          THROWAWAY: ${{ inputs.throwaway_keys }}
+          SIGNING_KEY: ${{ secrets.PK_SIGNING_KEY }}
+          KEYSTORE: ${{ secrets.PK_ANDROID_KEYSTORE }}
+          KEYSTORE_PROPERTIES: ${{ secrets.PK_ANDROID_KEYSTORE_PROPERTIES }}
+        run: |
+          umask 077
+          key=$RUNNER_TEMP/signing.key
+          echo "PK_SIGNING_KEY=$key" >> "$GITHUB_ENV"
+          if [ "$THROWAWAY" = true ]; then
+            openssl genpkey -algorithm ed25519 -out "$key"
+            pnpm android-key
+            exit 0
+          fi
+          missing=''
+          [ -n "$SIGNING_KEY" ] || missing="$missing PK_SIGNING_KEY"
+          [ -n "$KEYSTORE" ] || missing="$missing PK_ANDROID_KEYSTORE"
+          [ -n "$KEYSTORE_PROPERTIES" ] || missing="$missing PK_ANDROID_KEYSTORE_PROPERTIES"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (docs/updates.md), or run with throwaway keys"
+            exit 1
+          fi
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          # Where keystore.properties says the keystore is doesn't matter here: it goes to
+          # secrets/release.jks, gitignored like the properties file, so the build isn't -dirty.
+          mkdir -p agent-android/secrets
+          printf '%s' "$KEYSTORE" | base64 -d > agent-android/secrets/release.jks
+          printf '%s\n' "$KEYSTORE_PROPERTIES" | sed '/^storeFile=/d' > agent-android/keystore.properties
+          echo 'storeFile=secrets/release.jks' >> agent-android/keystore.properties
+      - name: Build and sign
+        run: pnpm release:android
+      - name: Summary
+        env:
+          THROWAWAY: ${{ inputs.throwaway_keys }}
+        run: |
+          {
+            echo '### Android'
+            for f in agent-android/dist/*.pkupdate; do echo "- \`$(basename "$f")\`"; done
+            echo
+            if [ "$THROWAWAY" = true ]; then
+              echo 'Signed with throwaway keys: no tablet or controller accepts it.'
+            else
+              echo "Signed with the key whose public half is \`$(pnpm --silent signing-key | sed -n 's/^ *PK_ARTIFACT_PUBLIC_KEY=//p')\`: the controller's \`PK_ARTIFACT_PUBLIC_KEY\` must say the same."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-update
+          path: agent-android/dist/*.pkupdate
+          if-no-files-found: error
