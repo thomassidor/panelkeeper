@@ -20,7 +20,7 @@ Request:
   "hardware": { "manufacturer": "Dell Inc.", "model": "Venue 11 Pro 7130 MS", "serial": "ABC1234" },
   "agentVersion": "0.1.0", "name": "hallway" }
 ```
-`platform` is `"linux"` or `"android"`. `hardware` fields are `null` when unknown. `name` is optional.
+`platform` is `"linux"` or `"android"`. `hardware` fields are `null` when unknown. `name` is optional. Neither agent sends a `serial` yet, so it is always `null`: the Linux agent runs unprivileged and can't read the firmware's serial (root only), and the Android agent doesn't ask for it.
 
 Response `201`:
 <!-- example: enroll-response -->
@@ -48,9 +48,11 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 | Code | Meaning | Agent behaviour |
 |---|---|---|
 | 4001 | No/invalid hello | Reconnect with backoff |
-| 4003 | Auth failed / device revoked | Stop reconnecting, show "Device not registered" screen, retry every 15 min |
+| 4003 | Auth failed / device revoked | Stop reconnecting, say "Device not registered", retry every 15 min |
 | 4009 | Replaced by a newer connection for the same device | Do not reconnect from this connection |
-| 4010 | Protocol version unsupported | Don't reconnect; show "Update required"; retry hourly |
+| 4010 | Protocol version unsupported | Don't reconnect; say "Update required"; retry hourly |
+
+How the agent says so differs per platform. The Android agent covers the kiosk page with a status screen. The Linux agent only changes the text of its local status page (`04-agent-linux.md` Part B) and leaves the kiosk where it is, so the message is seen only while the kiosk still shows that page; once it shows the configured page, that page stays up.
 | 1013 | Try again later: the controller is busy checking other devices (`03-controller.md` Decision 30) | Reconnect with backoff, like any other code |
 
 ## 2. Message envelope
@@ -165,7 +167,7 @@ Platform sections are ignored by agents on the other platform.
 | `video.encoder` | Where live video becomes H.264: `"auto"` (the tablet if it has `camera.h264`, otherwise the controller), `"tablet"` or `"controller"`. For the controller; agents ignore it | `"auto"` |
 | `detection.cameraId` | The camera to watch for people, or `null` for none. The camera stays on while it is watched | `null` |
 | `detection.where` | Where pictures are looked at: `"auto"` (the tablet if it has `camera.detect`, otherwise the controller), `"tablet"` or `"controller"`. The agent watches only if this is `"tablet"`, or `"auto"` and it has `camera.detect` | `"auto"` |
-| `detection.wakeScreen` | Turn the screen on when someone comes. Whoever watches does it: the agent itself, or the controller with `display.setPower` | `false` |
+| `detection.wakeScreen` | Turn the screen on when someone comes, and off again when they have gone if this is what turned it on. Whoever watches does it: the agent itself (only the Linux agent has `camera.detect`), or the controller with `display.setPower` (`03-controller.md` Decision 24) | `false` |
 | `cameras.<id>.rotation` | Optional. Turns that camera's picture clockwise: `"normal"`, `"90"`, `"180"`, `"270"`, for pictures, video and person detection alike. `<id>` is the camera's id in `hello.cameras`; a camera that isn't listed isn't turned | `{}` |
 | `android.maintenancePin` | Hash of the maintenance PIN, never plaintext. `null` disables the tap-gesture exit | `null` |
 | `android.rotation` | Optional. `"auto"` (the tablet's own auto-rotate setting, also when missing), or locked: `"normal"`, `"90"`, `"180"`, `"270"` | `"auto"` |
@@ -210,12 +212,12 @@ Sent every 5 s for each active stream while it has viewers (§5 rules).
 | `logs.tail` | `{ lines: 1–1000 }` | `{ lines: string[] }` | always |
 | `input.touch` | `{ action: "down" \| "move" \| "up", x: 0–1, y: 0–1 }` | `{}` | `input` |
 | `input.key` | `{ key }` (`Enter`, `Backspace`, `Delete`, `Tab`, `Escape`, `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Home`, `End`, `PageUp`, `PageDown`) or `{ text: 1–1000 chars }` | `{}` | `input` |
-| `system.exec` | `{ cmd: string[], timeoutMs }` | `{ exitCode, stdout, stderr }` (each capped 64 KB; `exitCode` is `null` if killed) | `system.exec`, only if config `linux.execAllowed` |
+| `system.exec` | `{ cmd: string[], timeoutMs }` | `{ exitCode, stdout, stderr }` (each the last 64 KB; `exitCode` is `null` if the agent killed the command, at the timeout or when it wrote over 256 KB to one stream, and `stderr` then ends with `[killed after <timeoutMs> ms]`) | `system.exec` (Linux agent, always reported; answers `forbidden` unless config `linux.execAllowed`) |
 
 Rules:
 - Unknown command → `not_supported`. Params that don't match the catalogue → `invalid_params`.
 - The controller never sends a command whose capability the device didn't report.
-- Commands are processed sequentially per device, except stream start/stop and `agent.update`, which may interleave.
+- Commands are processed sequentially per device, except stream start/stop and `agent.update`, which may interleave: the agent runs them as they arrive, outside its queue (`UNQUEUED_COMMANDS` in `packages/agent-core`).
 - `input.touch` is one finger, as a fraction of the screen picture (`screen.capture`), so the controller needs to know nothing of the panel's size, rotation or zoom. A touch is a `down`, any `move`s, then an `up`, sent in order. `input.key` presses a named key, or types `text` into whatever has focus. Both act on the kiosk page only.
 - `codec` is `jpeg` unless given. `h264` needs the capability `camera.h264`, for which a device needs a hardware encoder; `quality` then means nothing. A device may be asked for both kinds from one camera at once.
 - The agent auto-stops a stream if the controller hasn't sent `stream.keepalive { streamId }` for 15 s (prevents orphaned camera use).
@@ -241,14 +243,14 @@ bytes 25–   : payload: a JPEG, or one picture of H.264 in a stream that was st
 
 1. Controller sends `agent.update` with an artifact URL on the controller, `sha256` and Ed25519 `signature` over the sha256 (its 32 bytes, not the hex).
 2. Agent emits `event agent.updating`, downloads with its device credentials, verifies the hash, and answers with the `result`. The signature is checked where the update is installed.
-3. Linux: a root-owned updater verifies the signature, unpacks to `/opt/panelkeeper/releases/<version>`, installs the system files in it, atomically swaps the `current` symlink and restarts the agent. If the controller doesn't accept the new version's connection within 60 s, it puts everything back and the old version sends `event agent.updateFailed` (`04-agent-linux.md` Decision 18).
+3. Linux: a root-owned updater verifies the signature, unpacks to `/opt/panelkeeper/releases/<version>`, installs the system files in it, atomically swaps the `current` symlink and restarts the agent. If the controller doesn't accept the new version's connection within 60 s, or a restarted kiosk doesn't stay up, it puts everything back and the old version sends `event agent.updateFailed` (`04-agent-linux.md` Decision 18).
    Android: installs via `PackageInstaller` session (silent as device owner); the app restarts itself on `MY_PACKAGE_REPLACED`. Android checks the APK's certificate instead of the agent checking the signature, and refusals come back as `event agent.updateFailed` with Android's reason. There is no rollback (`05-agent-android.md` Decisions 14–15).
 4. Result: the new agent's `hello.agentVersion` confirms success; the controller marks the deployment done.
 
 ## 8. Versioning
 
 - `v` in every message = `PROTOCOL_VERSION`. Additive changes (new optional fields, new commands, new events, new capabilities) don't bump it.
-- The controller supports the current and previous protocol version.
+- The controller accepts the protocol versions in `SUPPORTED_PROTOCOL_VERSIONS` (`packages/protocol/src/version.ts`). Only version 1 exists so far, so that is the only one. When a version 2 comes, the plan is to accept the previous version too, so tablets can be updated one at a time.
 - So receivers must tolerate unknown fields, capabilities, event names and command names. Enumerations that are closed (`platform`, `result.error.code`, frame kind) only change with a version bump.
 
 ### Decisions
@@ -280,6 +282,6 @@ Recorded during M0 (December 2026):
     it. Fields added later must be optional for that reason, even though the controller always
     sends them.
 
-16. **Cameras turn on their own, by id** (December 2026): `cameras.<id>.rotation`, not a rotation that follows the screen. A camera can sit in the tablet at any angle: on the tested Dell Venue 11 Pro, hung upside down with `linux.rotation` "180", the front camera's picture is already upright, so following the screen would turn it over. The agent turns the picture where it is made, so the controller, Homey and person detection all get it upright, and the controller doesn't need to know. A map by id rather than a single value, because front and rear cameras can sit differently. Additive and optional, so `PROTOCOL_VERSION` stays 1; an older agent ignores the section.
+16. **Cameras turn on their own, by id** (December 2026): `cameras.<id>.rotation`, not a rotation that follows the screen. A camera can sit in the tablet at any angle: on the tested Dell Venue 11 Pro, hung upside down with `linux.rotation` "180", the front camera's picture is already upright, so following the screen would turn it over. The agent turns the picture where it is made, so the controller, Homey and person detection all get it upright, and the controller doesn't need to know. A map by id rather than a single value, because front and rear cameras can sit differently. Additive and optional, so `PROTOCOL_VERSION` stays 1; an older agent ignores the section. (Since then: on that tablet, hung Windows-logo-up with `linux.rotation` "180", the front camera turned out to need `rotation` 180 as well ([hardware.md](hardware.md)); the example was wrong, but the reason stands, since cameras don't always sit like the screen, and front and rear can differ.)
 17. **Remote touch and keys act on the kiosk page** (December 2026): capability `input`, commands `input.touch` and `input.key`. Each agent gives them to its own kiosk: the Linux agent through Chrome's DevTools connection (`Input.dispatchTouchEvent`, `Input.dispatchKeyEvent`, `Input.insertText`), the Android agent to the kiosk window. So neither needs a virtual input device or an accessibility service, and nothing outside the kiosk can be touched (Android Settings in maintenance mode, for one). Points are fractions of the screen picture, because that is what the admin sees and clicks. One finger only. Text is typed as text, not as key presses, so any character works. Additive, so `PROTOCOL_VERSION` stays 1. The controller audits where each touch starts and which key is pressed, but never the text, which may be a password.
 18. **Kiosk addresses are http, https or `about:blank`** (December 2026), in `kiosk.url` and `kiosk.loadUrl`. A `javascript:` address would run in the page the tablet shows (a dashboard with its own login), and `file:` or `data:` would open what the kiosk isn't meant to show, so an API token could do more than choose the page. The schema refuses the rest, so the controller answers 400 and agents refuse them too; the Android agent already did. No `PROTOCOL_VERSION` bump: no agent showed those addresses on purpose.
