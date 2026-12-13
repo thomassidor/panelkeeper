@@ -6,12 +6,17 @@
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --wifi
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --cancel
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --update
+#   ./test-vm.sh --saved --update
 #
 # --wifi installs over Wi-Fi instead of Ethernet: a simulated access point and Wi-Fi card inside
 # the VM (mac80211_hwsim), with the VM's wired network only reachable through that access point.
 #
 # --update then also updates the installed system through the controller (test/vm-update.sh): a
 # good update, two broken ones and a power cut that must undo themselves, and one while it's off.
+#
+# --saved skips the install and boots (a copy of) the system the last full run installed, enrolled
+# anew. Minutes faster for trying the steps after the install, such as --update; it doesn't test
+# the installer, so a full run must still pass before an installer goes on a USB stick.
 #
 # --cancel checks the other answer instead: nobody confirms, so after the 10-minute countdown the
 # VM must power off by itself with its disk still blank.
@@ -39,6 +44,7 @@ keep=false
 cancel=false
 wifi=false
 update=false
+use_saved=false
 deadline_s=$((20 * 60))
 while [ $# -gt 0 ]; do
   case $1 in
@@ -47,12 +53,17 @@ while [ $# -gt 0 ]; do
     --cancel) cancel=true; shift ;;
     --wifi) wifi=true; shift ;;
     --update) update=true; shift ;;
-    *) echo "usage: $0 --iso <ubuntu-server.iso> [--wifi] [--update] [--keep | --cancel]" >&2; exit 2 ;;
+    --saved) use_saved=true; shift ;;
+    *) echo "usage: $0 (--iso <ubuntu-server.iso> | --saved) [--wifi] [--update] [--keep | --cancel]" >&2; exit 2 ;;
   esac
 done
 die() { echo "test-vm: FAIL: $*" >&2; exit 1; }
 say() { printf '[%4ds] %s\n' $((SECONDS)) "$*"; }
-[ -f "$iso" ] || die "no ISO given (--iso)"
+if $use_saved; then
+  $cancel && die "--cancel tests the installer; it can't use --saved"
+else
+  [ -f "$iso" ] || die "no ISO given (--iso)"
+fi
 for t in qemu-system-x86_64 qemu-img xorriso python3 openssl ssh-keygen curl; do
   command -v $t >/dev/null || die "needs $t (sudo apt install qemu-system-x86 qemu-utils ovmf xorriso)"
 done
@@ -68,7 +79,14 @@ tarball=$repo/agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz
 # The disk image and QMP socket live on a Linux filesystem (WSL's /mnt drives are slow for the
 # disk and can't hold Unix sockets); logs and screenshots are copied to out/vm at the end.
 work=${PK_VM_WORK:-$HOME/.cache/panelkeeper-test-vm}
+# The last full run's installed system (before its first boot), for --saved.
+saved=$work-saved
 results=$here/out/vm
+if $use_saved; then
+  [ -f "$saved/disk.qcow2" ] || die "no saved system in $saved; run once without --saved"
+  [ "$tarball" -nt "$saved/disk.qcow2" ] &&
+    say "note: the saved system has an older agent than $tarball (updates still use the new one)"
+fi
 rm -rf "$work" "$results"
 mkdir -p "$work" "$results"
 pids=()
@@ -97,6 +115,7 @@ api() { curl -fsS -H "authorization: Bearer $api_token" -H 'content-type: applic
 enroll=$(api -X POST -d '{"label":"test-vm","platform":"linux"}' "http://127.0.0.1:$port/api/v1/enrollment-tokens" |
   python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 
+if ! $use_saved; then
 say "building the installer ISO"
 ssh-keygen -q -t ed25519 -N '' -C test-vm -f "$work/ssh_key"
 cat >"$work/test.env" <<ENV
@@ -131,6 +150,10 @@ PY
 fi
 qemu-img create -q -f qcow2 "$work/disk.qcow2" 20G
 cp "$ovmf_vars" "$work/OVMF_VARS.fd"
+else
+  cp "$saved"/ssh_key "$saved"/ssh_key.pub "$saved"/OVMF_VARS.fd "$work"/
+  qemu-img create -q -f qcow2 -F qcow2 -b "$saved/disk.qcow2" "$work/disk.qcow2"
+fi
 
 # exec: started with &, the pid must be qemu's own, not a subshell's, or cleanup's kill misses it
 # and its wait hangs with the VM still running.
@@ -173,6 +196,7 @@ vm_ssh() {
     -o LogLevel=ERROR -o ConnectTimeout=5 pkadmin@127.0.0.1 "$@"
 }
 
+if ! $use_saved; then
 say "installing (unattended; the VM powers off when done)"
 # As a USB stick, not a CD: that's how tablets boot it, through a different part of the image.
 qemu -drive if=none,id=stick,format=raw,snapshot=on,file="$work/panelkeeper-installer.iso" \
@@ -212,9 +236,25 @@ while kill -0 $vm 2>/dev/null; do
   sleep 10
 done
 say "install finished; booting the installed system"
+# Keep it as installed for --saved; this run goes on in a copy-on-write layer over it.
+rm -rf "$saved" && mkdir -p "$saved"
+mv "$work/disk.qcow2" "$saved/"
+cp "$work"/ssh_key "$work"/ssh_key.pub "$work"/OVMF_VARS.fd "$saved"/
+qemu-img create -q -f qcow2 -F qcow2 -b "$saved/disk.qcow2" "$work/disk.qcow2"
+fi
 
 qemu -serial file:"$work/boot-serial.log" &
 pids+=($!)
+if $use_saved; then
+  # It still has the last run's enrollment token, which this controller doesn't know.
+  say "enrolling the saved system with this controller"
+  for _ in $(seq 60); do vm_ssh true 2>/dev/null && break; sleep 2; done
+  python3 -c 'import json,sys; print(json.dumps({"controllerUrl": sys.argv[1], "enrollmentToken": sys.argv[2], "name": "Test VM"}))' \
+    "http://10.0.2.2:$port" "$enroll" |
+    vm_ssh 'sudo systemctl stop panelkeeper-agent && sudo rm -f /etc/panelkeeper/device.json &&
+      sudo install -o panelkeeper -g panelkeeper -m 600 /dev/stdin /etc/panelkeeper/bootstrap.json &&
+      sudo systemctl start panelkeeper-agent' || die "couldn't enroll the saved system"
+fi
 online=''
 while [ $SECONDS -lt $deadline_s ]; do
   online=$(api "http://127.0.0.1:$port/api/v1/devices" | python3 -c '

@@ -78,6 +78,11 @@ It starts a throwaway controller, builds an installer for it, confirms the wipe 
 `PASS` and a screenshot in `out/vm/screen.png`. `--keep` leaves the VM running
 (`ssh -i ~/.cache/panelkeeper-test-vm/ssh_key -p 2222 pkadmin@127.0.0.1`).
 
+Each full run keeps the system it installed. `--saved` (instead of `--iso`) boots a copy of it and
+enrolls it with the new controller, which skips building and installing: minutes faster when you
+work on what comes after the install, such as `./test-vm.sh --saved --update`. It doesn't test
+the installer, so a full run must still pass before an installer goes on a USB stick.
+
 ## The installed system
 
 | What | Where |

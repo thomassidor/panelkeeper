@@ -48,8 +48,8 @@ The other parts need more:
   in the gitignored `.env` and `secrets/` files. Commit a `*.example` file instead.
 - Devices only connect out to the controller; don't add network ports on them (localhost is
   fine). Remote commands (`system.exec`) stay off unless a device's config turns them on.
-- An installer change must pass `installer-linux/test-vm.sh` before anyone puts it on a USB
-  stick. Say in the pull request which hardware you tried a change on, if any; CI has none.
+- An installer change must pass a full `installer-linux/test-vm.sh` run (not `--saved`) before
+  anyone puts it on a USB stick. Say in the pull request which hardware you tried a change on, if any; CI has none.
 
 ## Releases
 
