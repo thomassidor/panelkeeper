@@ -157,7 +157,9 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     holding Shift through QMP, after seeing the notice on the serial port.
     The disk is the largest one that is neither the install media nor removable nor attached
     by USB (`/sys/block/*/removable`, and `/usb` in its place in the device tree, since USB hard
-    disks often say they aren't removable). Once confirmed, it is pinned in `/autoinstall.yaml`
+    disks often say they aren't removable) nor an SD card (`device/type` reads `SD`; eMMC reads
+    `MMC`): the kernel never marks an MMC disk removable, and a card reader built into the
+    machine isn't on USB, so a card in it would otherwise count as internal. Once confirmed, it is pinned in `/autoinstall.yaml`
     (`storage.layout.match.path`), so Subiquity erases the disk that was shown rather than
     choosing again. Without such a disk it says so and powers off. (Until 0.2.0 Subiquity chose
     the largest disk itself, which could be an external USB drive.)

@@ -7,7 +7,7 @@ Venue 11 Pro 7130; [docs/hardware.md](../docs/hardware.md) says what other table
 > **⚠️ This installer ERASES THE INTERNAL DISK of the machine it boots on.** It asks first: a
 > screen names the disk and waits until you **hold a finger on the screen (or any key or mouse
 > button) for 3 seconds**. Without that it powers off after 10 minutes and erases nothing. It
-> erases the largest internal disk, never a removable or USB one, and exactly the disk it showed.
+> erases the largest internal disk, never a removable or USB disk or an SD card, and exactly the disk it showed.
 > Still, **unplug any other drives first**, check the name on the screen before you confirm, and
 > keep the stick away from computers you care about.
 
