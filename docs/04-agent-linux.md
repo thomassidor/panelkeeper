@@ -44,7 +44,7 @@ PK_AGENT_TARBALL=../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz   # bund
 8. Unattended-upgrades for security updates, reboot window taken from config (`updates.osWindow`, default 03:00–05:00).
 
 ### Testing (mandatory before an installer goes on a real tablet)
-`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a controller running locally in Docker, and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end.
+`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a demo controller run by Node in WSL (Decision 10), and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end.
 
 ## Part B — Kiosk stack
 
@@ -104,8 +104,10 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
    non-default profile anyway).
 2. **Node is bundled with the agent.** The tarball holds the official Node 24 linux-x64 binary
    (SHA-256 checked against nodejs.org's `SHASUMS256.txt` at build time), `agent.mjs` (the agent
-   and its workspace packages bundled by esbuild, so no `node_modules` on the tablet) and
-   `VERSION`. No NodeSource, and an agent update (M5) can update Node with it.
+   and its workspace packages bundled by esbuild) and `VERSION`. No NodeSource, and an agent
+   update (M5) can update Node with it. It also holds `rootfs/` (Decision 18), and since
+   Decision 23 a `node_modules/` with ONNX Runtime, which esbuild can't bundle, and `model/`:
+   everything else is in `agent.mjs`.
 3. **Wi-Fi: only the WPA PSK is written.** `build.sh` derives the 256-bit PSK from SSID and
    passphrase (PBKDF2, as `wpa_passphrase` does) and puts that into netplan, so the passphrase
    itself never reaches the ISO or the tablet. netplan's networkd backend needs the Wi-Fi interface
