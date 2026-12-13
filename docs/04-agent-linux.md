@@ -94,7 +94,7 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
 
 ### Permissions
 - udev rule: backlight writable by group `video`.
-- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a narrowly-scoped sudoers entry and `systemd-run` (Decisions 7 and 29) — off by default.
+- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a sudoers entry the owner adds by hand, which lets the agent run any command as root, and `systemd-run` (Decisions 7 and 29) — off by default.
 
 ### Tests
 - Unit tests with mocked sysfs (temp dir) and mocked CDP.
@@ -320,3 +320,6 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     `execAsRoot` means; only the admin can turn it on (`03-controller.md` Decision 26). An entry
     that names commands directly (`/usr/bin/apt`) no longer matches; one can still be narrowed
     by matching the `systemd-run` command line with sudoers wildcards.
+
+30. **The touch reporter lives in an isolated world** (December 2026). `pkTouch` is bound only in a DevTools world named `panelkeeper`, where the script that listens for taps runs (`Page.addScriptToEvaluateOnNewDocument` with `worldName`). The page shares the DOM and its events with that world but can't reach its globals, so a dashboard can't fake touches to keep the screen awake or tell Homey someone is there. `pkRetry` stays in the page's world, because the error page's own button calls it, and counts only while that page is showing. The local page on 127.0.0.1:8471 answers only requests addressed to `127.0.0.1` or `localhost`, so a site that points its own name at 127.0.0.1 can't read the panel's name and address from `/status`.
+31. **A config is applied part by part** (December 2026). The kiosk, the charge limit, `kiosk.env` and person detection are each tried even when one before them failed, and `config.applied` names what failed. The charge limit is compared with the one last set, not with the previous config's, so a failure is tried again with the next config. An `agent.updateFailed` that couldn't be sent, because the agent was offline, is sent on the next connect instead of being marked as told.

@@ -84,13 +84,13 @@ agent.on('accepted', () => {
 agent.on('disconnected', (code: number) => {
   status.status =
     code === CloseCode.AuthFailed
-      ? 'Device not registered'
+      ? 'Panel not registered'
       : code === CloseCode.ProtocolUnsupported
         ? 'Update required'
         : 'Connecting to the controller…';
   status.detail =
     code === CloseCode.AuthFailed
-      ? 'The controller does not know this device (revoked?). Retrying every 15 minutes.'
+      ? 'The controller does not know this panel (removed?). Retrying every 15 minutes.'
       : '';
 });
 

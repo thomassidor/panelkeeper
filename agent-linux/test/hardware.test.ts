@@ -288,6 +288,14 @@ describe('system', () => {
     const slow = await runCommand([node, '-e', 'setTimeout(() => {}, 5000)'], 200, false);
     expect(slow.exitCode).toBeNull();
     expect(slow.stderr).toMatch(/killed after 200 ms/);
+    const chatty = await runCommand(
+      [node, '-e', 'process.stdout.write("x".repeat(2e6))'],
+      5000,
+      false,
+    );
+    expect(chatty.exitCode).toBeNull();
+    expect(chatty.stderr).toMatch(/more than \d+ bytes of output/);
+    expect(chatty.stderr).not.toMatch(/killed after/);
     await expect(runCommand(['no-such-binary-pk'], 1000, false)).rejects.toMatchObject({
       code: 'invalid_params',
     });

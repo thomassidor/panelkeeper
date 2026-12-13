@@ -88,7 +88,8 @@ class FakeChrome {
           return reply({ userAgent: 'Mozilla/5.0 Chrome/140' });
         case 'Page.navigate':
           this.url = String(params.url);
-          if (this.url.includes('unreachable'))
+          // The host, not the whole address: the error page names the page that failed.
+          if (new URL(this.url).hostname.includes('unreachable'))
             return reply({ frameId: 'f', errorText: 'net::ERR_NAME_NOT_RESOLVED' });
           reply({ frameId: 'f' });
           return setTimeout(() => this.emit('Page.loadEventFired', {}), 10);
@@ -162,6 +163,7 @@ beforeAll(async () => {
   put('class/power_supply/BAT0/type', 'Battery');
   put('class/power_supply/BAT0/capacity', 77);
   put('class/power_supply/BAT0/status', 'Discharging');
+  put('class/power_supply/BAT0/charge_control_end_threshold', 100);
   put('class/dmi/id/sys_vendor', 'Dell Inc.');
   put('class/dmi/id/product_name', 'Venue 11 Pro 7130 vPro');
 
@@ -277,6 +279,47 @@ describe('Linux agent', () => {
 
     expect((await cmd('kiosk.loadUrl', { url: 'https://example.com/' })).ok).toBe(true);
     await until(() => chrome.url === 'https://example.com/' && agent.state.kiosk.loaded, 'back');
+
+    // Any other page could call the binding too: only the error page's Try now counts.
+    const navigations = () => chrome.calls.filter((c) => c.method === 'Page.navigate').length;
+    const settled = navigations();
+    chrome.tryNow();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(navigations()).toBe(settled);
+  });
+
+  it("keeps the touch reporter out of the page's reach", () => {
+    // Bound only in an isolated world, so a page can't pretend to be touched.
+    expect(chrome.calls).toContainEqual({
+      method: 'Runtime.addBinding',
+      params: { name: 'pkTouch', executionContextName: 'panelkeeper' },
+    });
+    const scripts = chrome.calls.filter(
+      (c) => c.method === 'Page.addScriptToEvaluateOnNewDocument',
+    );
+    const reporter = scripts.find((c) => String(c.params.source).includes('pkTouch'));
+    expect(reporter?.params.worldName).toBe('panelkeeper');
+  });
+
+  it('applies the rest of a config when one part fails, and says which', async () => {
+    const kiosk = (driver as unknown as { kiosk: { configure: () => Promise<void> } }).kiosk;
+    const configure = kiosk.configure;
+    kiosk.configure = () => Promise.reject(new Error('DevTools timed out'));
+    try {
+      const v = stub.pushConfig(deviceId, {
+        linux: { ...stub.devices.get(deviceId)!.config.linux, chargeLimit: 70 },
+      });
+      const { message } = await stub.waitFor(
+        (m) => m.type === 'config.applied' && m.configVersion === v,
+      );
+      expect(message).toMatchObject({ ok: false });
+      expect(JSON.stringify(message)).toContain('DevTools timed out');
+      expect(
+        readFileSync(sys('class/power_supply/BAT0/charge_control_end_threshold'), 'utf8'),
+      ).toBe('70');
+    } finally {
+      kiosk.configure = configure;
+    }
   });
 
   it('restarts the kiosk browser when rotation changes', async () => {
