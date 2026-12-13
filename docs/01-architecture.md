@@ -59,7 +59,7 @@ A command that changes something also covered by config (e.g. `display.setBright
 ## Network
 
 - Tablets may sit on their own IoT network or VLAN. The controller usually runs on a NAS or small home server on the main LAN.
-- Tablets need to reach the controller's HTTPS port: the reverse proxy's 443, or the container's port (default `8470/tcp`). If a firewall separates their network from the controller's host, allow that port and nothing else.
+- Tablets need to reach the controller's HTTPS port, which is the reverse proxy's 443. The container listens on `8470/tcp`, which `deploy/docker-compose.yml` publishes on `127.0.0.1` only, for the proxy. Tablets reach `8470` directly only in development, with `PK_ALLOW_INSECURE_HTTP=true`. If a firewall separates their network from the controller's host, allow the HTTPS port and nothing else.
 - Homey → controller on the same port, plus the RTSP port (`8554/tcp`) for live video.
 - Agents never accept inbound connections. Chromium's DevTools port binds to `127.0.0.1`.
 - Never expose the controller's port or the RTSP port to the internet. For access from outside, use a VPN into the home network.
