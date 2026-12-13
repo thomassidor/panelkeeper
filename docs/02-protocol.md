@@ -217,7 +217,7 @@ Sent every 5 s for each active stream while it has viewers (§5 rules).
 Rules:
 - Unknown command → `not_supported`. Params that don't match the catalogue → `invalid_params`.
 - The controller never sends a command whose capability the device didn't report.
-- Commands are processed sequentially per device, except stream start/stop and `agent.update`, which may interleave: the agent runs them as they arrive, outside its queue (`UNQUEUED_COMMANDS` in `packages/agent-core`).
+- Commands are processed sequentially per device, except stream start/stop and `agent.update`, which may interleave: controller and agent run them as they arrive, outside the queue (`INTERLEAVING_COMMANDS` in `packages/protocol`).
 - `input.touch` is one finger, as a fraction of the screen picture (`screen.capture`), so the controller needs to know nothing of the panel's size, rotation or zoom. A touch is a `down`, any `move`s, then an `up`, sent in order. `input.key` presses a named key, or types `text` into whatever has focus. Both act on the kiosk page only.
 - `codec` is `jpeg` unless given. `h264` needs the capability `camera.h264`, for which a device needs a hardware encoder; `quality` then means nothing. A device may be asked for both kinds from one camera at once.
 - The agent auto-stops a stream if the controller hasn't sent `stream.keepalive { streamId }` for 15 s (prevents orphaned camera use).
