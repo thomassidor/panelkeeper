@@ -14,6 +14,9 @@ All notable changes are listed here. The format follows
   after updating, and restart.
 - Linux tablets: `file://` pages are blocked in the kiosk, so a keyboard at the tablet can't show
   what is on its disk.
+- Linux tablets: SATA and PCIe link power saving are off by default, because some hardware gets
+  disk or Wi-Fi errors with them. `{"sata": true, "pcie": true}` in `/etc/panelkeeper-power.json`
+  turns them back on.
 - The admin page is reorganised: Panels · Updates · Settings, with **Add a panel** on the Panels
   page and a **Get started** checklist; a panel's page has Overview, Settings and Activity tabs,
   and everything that is saved is on Settings.

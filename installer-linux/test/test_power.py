@@ -82,16 +82,29 @@ class PowerTest(unittest.TestCase):
     def config(self, text):
         self.put("etc/panelkeeper-power.json", text)
 
-    def test_saves_power_everywhere(self):
+    def test_saves_power_everywhere_that_is_safe(self):
         self.power().apply()
         self.assertEqual(self.get(GOVERNOR), "powersave")
         self.assertEqual(self.get(EPB), "15")
-        self.assertEqual(self.get(SATA), "med_power_with_dipm")
-        self.assertEqual(self.get(ASPM), "powersave")
         self.assertEqual(self.get(AUDIO), "1")
         self.assertEqual(self.get(AUDIO_PCI), "auto")
         self.assertEqual(self.get(CAMERA), "auto")
         self.assertEqual(self.wifi, "on")
+
+    def test_leaves_sata_and_pcie_links_alone(self):
+        # Some hardware gets disk or Wi-Fi errors with link power saving, and a wall tablet is on
+        # mains anyway (Decision 37).
+        self.power().apply()
+        self.assertEqual(self.get(SATA), "max_performance")
+        self.assertEqual(self.get(ASPM), VENUE[ASPM])
+        saved = json.loads((self.root / power.STATE).read_text())
+        self.assertFalse({SATA, ASPM} & {key for key, _ in saved})
+
+    def test_sata_and_pcie_can_be_turned_on(self):
+        self.config('{"sata": true, "pcie": true}')
+        self.power().apply()
+        self.assertEqual(self.get(SATA), "med_power_with_dipm")
+        self.assertEqual(self.get(ASPM), "powersave")
 
     def test_leaves_turbo_and_other_devices_alone(self):
         self.power().apply()
@@ -106,10 +119,10 @@ class PowerTest(unittest.TestCase):
         self.assertEqual(self.get(TURBO), "1")
 
     def test_a_group_can_be_turned_off(self):
-        self.config('{"wifi": false, "sata": false}')
+        self.config('{"wifi": false, "audio": false}')
         self.power().apply()
         self.assertEqual(self.wifi, "off")
-        self.assertEqual(self.get(SATA), "max_performance")
+        self.assertEqual(self.get(AUDIO), "0")
         self.assertEqual(self.get(CAMERA), "auto")
 
     def test_a_broken_config_means_the_defaults(self):
@@ -120,7 +133,7 @@ class PowerTest(unittest.TestCase):
                 self.assertIn("panelkeeper-power.json", self.logged[-1])
 
     def test_restore_puts_everything_back(self):
-        self.config('{"noTurbo": true}')
+        self.config('{"noTurbo": true, "sata": true, "pcie": true}')
         before = {rel: self.get(rel) for rel in VENUE}
         self.power().apply()
         self.power().restore()
@@ -157,6 +170,7 @@ class PowerTest(unittest.TestCase):
         power.Power(empty, self.iw).restore()
 
     def test_one_failure_does_not_stop_the_rest(self):
+        self.config('{"pcie": true}')
         self.wifi = None  # no iw
         original = power.write
         self.addCleanup(setattr, power, "write", original)
