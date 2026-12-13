@@ -237,6 +237,34 @@ describe('media', () => {
     await until(() => a1.activeStreams.length === 0, 2000, 'agent stream to stop');
   });
 
+  it('drops a viewer who leaves while the stream is still starting', async () => {
+    const id = a1.deviceId!;
+    const sim = (a1 as unknown as { sim: { openStream: (...args: unknown[]) => Promise<unknown> } })
+      .sim;
+    const open = sim.openStream.bind(sim);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    sim.openStream = async (...args) => {
+      await gate;
+      return open(...args);
+    };
+    try {
+      const ctl = new AbortController();
+      const view = env
+        .api(`/api/v1/devices/${id}/screen.mjpeg?fps=10&maxWidth=160`, { signal: ctl.signal })
+        .catch(() => null);
+      await until(() => env.c.relay.activeStreams().length === 1, 2000, 'stream to start');
+      ctl.abort();
+      await view;
+      await sleep(100); // the controller sees the closed connection
+      release();
+      await until(() => env.c.relay.activeStreams().length === 0, 2000, 'relay stream to stop');
+      await until(() => a1.activeStreams.length === 0, 2000, 'agent stream to stop');
+    } finally {
+      sim.openStream = open;
+    }
+  });
+
   it('streams each camera of a device separately; no cameraId means the first', async () => {
     const id = a3.deviceId!;
     const started: unknown[] = [];
@@ -264,6 +292,32 @@ describe('media', () => {
     ctl.abort();
     a3.off('command', record);
     await until(() => a3.activeStreams.length === 0, 2000, 'agent streams to stop');
+  });
+
+  it('ends streams of a connection that a newer one replaces', async () => {
+    const old = env.agent(5, { enrollmentToken: await env.enrollToken('linux') });
+    const ready = new Promise((r) => old.once('config', r));
+    await old.start();
+    await ready;
+    const id = old.deviceId!;
+    const ctl = new AbortController();
+    const view = await env.api(`/api/v1/devices/${id}/screen.mjpeg?fps=10&maxWidth=160`, {
+      signal: ctl.signal,
+    });
+    await readMjpegFrames(view, 1);
+    expect(env.c.relay.activeStreams().map((x) => x.deviceId)).toContain(id);
+
+    const fresh = env.agent(5, { credentials: old.credentials });
+    await fresh.start();
+    await until(
+      () => !env.c.relay.activeStreams().some((x) => x.deviceId === id),
+      2000,
+      'old stream to end',
+    );
+    expect(env.c.hub.isOnline(id)).toBe(true);
+    ctl.abort();
+    await fresh.stop();
+    await old.stop();
   });
 
   it('refuses a camera the device does not have', async () => {

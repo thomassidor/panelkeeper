@@ -140,6 +140,15 @@ describe('three simulated agents against the stub controller', () => {
     await patch;
   });
 
+  it('refuses a config with an unknown time zone and keeps working', async () => {
+    const applied = stub.waitFor((m) => m.type === 'config.applied' && m.ok === false);
+    stub.pushConfig(a1.deviceId!, { timezone: 'Europe/Berln' });
+    const { message } = await applied;
+    expect(message).toMatchObject({ errors: [expect.objectContaining({ path: '/timezone' })] });
+    expect(ok(await stub.command(a1.deviceId!, 'kiosk.reload', {}))).toEqual({});
+    stub.pushConfig(a1.deviceId!, { timezone: 'Europe/Berlin' });
+  });
+
   it('round-trips display and kiosk commands', async () => {
     const id = a1.deviceId!;
     const patch = stub.waitFor(
@@ -302,5 +311,52 @@ describe('enrollment errors', () => {
     await expect(makeAgent(12, { enrollmentToken: 'pk_enr_nope' }).enroll()).rejects.toThrow(
       /401 invalid_token/,
     );
+  });
+});
+
+describe('a controller that goes quiet', () => {
+  it('is given up on and reconnected to after offlineAfterMs without a ping', async () => {
+    const quiet = new StubController({ helloTimeoutMs: 500, pingIntervalMs: 0 });
+    quiet.addToken('pk_enr_quiet', 1);
+    const quietUrl = await quiet.listen();
+    const agent = makeAgent(20, {
+      controllerUrl: quietUrl,
+      enrollmentToken: 'pk_enr_quiet',
+      timing: { ...fastTiming, offlineAfterMs: 300 },
+    });
+    try {
+      const first = once(agent, 'connected');
+      await agent.start();
+      await first;
+      const [code] = await once<[number]>(agent, 'disconnected', 2000);
+      expect(code).toBe(1006);
+      await once(agent, 'connected', 2000);
+    } finally {
+      await agent.stop();
+      await quiet.close();
+    }
+  });
+
+  it('stays connected while the controller pings', async () => {
+    const pinging = new StubController({ helloTimeoutMs: 500, pingIntervalMs: 100 });
+    pinging.addToken('pk_enr_ping', 1);
+    const pingUrl = await pinging.listen();
+    const agent = makeAgent(21, {
+      controllerUrl: pingUrl,
+      enrollmentToken: 'pk_enr_ping',
+      timing: { ...fastTiming, offlineAfterMs: 300 },
+    });
+    try {
+      const first = once(agent, 'connected');
+      await agent.start();
+      await first;
+      let dropped = false;
+      agent.on('disconnected', () => (dropped = true));
+      await new Promise((r) => setTimeout(r, 1000));
+      expect(dropped).toBe(false);
+    } finally {
+      await agent.stop();
+      await pinging.close();
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
-import { MediaId, Percent, Timestamp, type Capability } from './common.ts';
+import { KioskUrl, MediaId, Percent, Timestamp, type Capability } from './common.ts';
 
 const Fps = Type.Integer({ minimum: 1, maximum: 15 });
 const MaxWidth = Type.Integer({ minimum: 16, maximum: 7680 });
@@ -54,7 +54,7 @@ export const Commands = {
     'display.power',
   ),
   'kiosk.loadUrl': define(
-    Type.Object({ url: Type.String({ minLength: 1 }), persist: Type.Optional(Type.Boolean()) }),
+    Type.Object({ url: KioskUrl, persist: Type.Optional(Type.Boolean()) }),
     Type.Object({ url: Type.String() }),
     'kiosk',
   ),

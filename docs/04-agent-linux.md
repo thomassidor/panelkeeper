@@ -44,7 +44,7 @@ PK_AGENT_TARBALL=../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz   # bund
 8. Unattended-upgrades for security updates, reboot window taken from config (`updates.osWindow`, default 03:00–05:00).
 
 ### Testing (mandatory before an installer goes on a real tablet)
-`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a controller running locally in Docker, and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end.
+`installer-linux/test-vm.sh` boots the built ISO in QEMU (UEFI via OVMF, virtio disk, user-mode networking, no Wi-Fi so Ethernet path is tested) against a demo controller run by Node in WSL (Decision 10), and asserts that the VM enrols and reaches `online` within 20 minutes. Run headless in CI-like fashion; screenshot the VM console via QMP at the end.
 
 ## Part B — Kiosk stack
 
@@ -75,7 +75,7 @@ Node.js 24 LTS, TypeScript, shares `packages/protocol`.
 | `detection` | Watches a camera for people (`camera.detect`) | `packages/detect`: ONNX Runtime with YOLOX-nano, ffmpeg for the pictures (Decision 23) |
 | `telemetry` | Battery (`/sys/class/power_supply`), temps (`/sys/class/thermal`), Wi-Fi (`iw dev`), uptime, memory, disk | |
 | `update` | OTA per protocol §7: downloads, and asks the updater to install | The updater is `rootfs/opt/panelkeeper/lib/update.py` (Decision 18) |
-| `exec` | `system.exec` | `child_process.execFile` with timeout, no shell, gated by config |
+| `exec` | `system.exec` | `child_process.execFile` with timeout, no shell, gated by config; as root through `sudo` and `systemd-run` (Decision 29) |
 | `localui` | Status page on 127.0.0.1:8471 | |
 
 ### Wake on touch
@@ -86,7 +86,7 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
 
 ### Permissions
 - udev rule: backlight writable by group `video`.
-- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a narrowly-scoped sudoers entry — off by default.
+- `panelkeeper` user in `video`, `input`, and `render` for the video encoder. `device.reboot` via a polkit rule allowing `org.freedesktop.login1.reboot` for that user. `system.exec` runs as `panelkeeper` (not root) unless config `linux.execAsRoot: true`, implemented via a narrowly-scoped sudoers entry and `systemd-run` (Decisions 7 and 29) — off by default.
 
 ### Tests
 - Unit tests with mocked sysfs (temp dir) and mocked CDP.
@@ -104,8 +104,10 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
    non-default profile anyway).
 2. **Node is bundled with the agent.** The tarball holds the official Node 24 linux-x64 binary
    (SHA-256 checked against nodejs.org's `SHASUMS256.txt` at build time), `agent.mjs` (the agent
-   and its workspace packages bundled by esbuild, so no `node_modules` on the tablet) and
-   `VERSION`. No NodeSource, and an agent update (M5) can update Node with it.
+   and its workspace packages bundled by esbuild) and `VERSION`. No NodeSource, and an agent
+   update (M5) can update Node with it. It also holds `rootfs/` (Decision 18), and since
+   Decision 23 a `node_modules/` with ONNX Runtime, which esbuild can't bundle, and `model/`:
+   everything else is in `agent.mjs`.
 3. **Wi-Fi: only the WPA PSK is written.** `build.sh` derives the 256-bit PSK from SSID and
    passphrase (PBKDF2, as `wpa_passphrase` does) and puts that into netplan, so the passphrase
    itself never reaches the ISO or the tablet. netplan's networkd backend needs the Wi-Fi interface
@@ -127,8 +129,9 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
    output off.
 7. **Sudo.** The admin user logs in with an SSH key only and has no known password, so it gets
    passwordless sudo (`/etc/sudoers.d/90-panelkeeper-admin`); the SSH key is the credential.
-   The `panelkeeper` user gets no sudo by default: `linux.execAsRoot` uses `sudo -n`, and
-   reports `forbidden` until the owner adds `/etc/sudoers.d/panelkeeper-exec` by hand.
+   The `panelkeeper` user gets no sudo by default: `linux.execAsRoot` uses `sudo -n` (with
+   `systemd-run`, Decision 29), and reports `forbidden` until the owner adds
+   `/etc/sudoers.d/panelkeeper-exec` by hand.
    Rebooting and restarting the kiosk go through polkit rules for that user only.
 8. **The Dell Venue 11 Pro's charge limit is in its BIOS** (Dell "Primarily AC use"), which doesn't expose
    `charge_control_end_threshold`. The agent writes the threshold where sysfs has it and
@@ -157,7 +160,9 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     holding Shift through QMP, after seeing the notice on the serial port.
     The disk is the largest one that is neither the install media nor removable nor attached
     by USB (`/sys/block/*/removable`, and `/usb` in its place in the device tree, since USB hard
-    disks often say they aren't removable). Once confirmed, it is pinned in `/autoinstall.yaml`
+    disks often say they aren't removable) nor an SD card (`device/type` reads `SD`; eMMC reads
+    `MMC`): the kernel never marks an MMC disk removable, and a card reader built into the
+    machine isn't on USB, so a card in it would otherwise count as internal. Once confirmed, it is pinned in `/autoinstall.yaml`
     (`storage.layout.match.path`), so Subiquity erases the disk that was shown rather than
     choosing again. Without such a disk it says so and powers off. (Until 0.2.0 Subiquity chose
     the largest disk itself, which could be an external USB drive.)
@@ -202,7 +207,8 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     - switches `current`, restarts the agent, and restarts the kiosk if a system file changed;
     - waits up to 60 seconds for the new agent to be accepted by the controller, and checks that
       the kiosk stays up. If not, it restores every file and the old version, which then reports
-      why. If the tablet loses power meanwhile, `panelkeeper-update-recover.service` restores it
+      why. Units that the release dropped, and so disabled and stopped, are enabled and started
+      again if they were before (`trial.json` lists them). If the tablet loses power meanwhile, `panelkeeper-update-recover.service` restores it
       at the next boot, before the agent starts.
 
     It is Python with only what Ubuntu itself installs (`python3`, `openssl`), so no update to
@@ -286,3 +292,16 @@ On start, if `charge_control_end_threshold` exists, write `config.linux.chargeLi
     doesn't start and the update undoes itself (Decision 18).
 27. **A camera's picture is turned in each viewer's ffmpeg**, by a filter ahead of the scaling (`transpose=clock`, `hflip,vflip`, `transpose=cclock`), so `maxWidth` is the width of the turned picture. The camera's own ffmpeg copies its JPEGs untouched, as before. A viewer takes the rotation it starts with: a stream that is running keeps it until it is started again (the device page starts its picture again when the rotation changes). Person detection starts again at once, because it needs people upright. Decision 24's sway transform has nothing to do with it: the cameras don't follow the screen (`02-protocol.md` Decision 16).
 28. **The local pages follow `docs/design.md` §6** (December 2026). The start page (`localui.ts`) has the night colours, the mark (pulsing while it connects, unlit when something is wrong) and the panel's name large. When the page doesn't load, the kiosk sends Chrome to the local `/error` page instead of leaving Chrome's own: it says why in plain words (the same list as the Android app's), when it tries again, and has a *Try now* button, which calls the `pkRetry` DevTools binding so the agent loads the page again. `kiosk.error` still carries Chrome's message, and that page's load doesn't count as the page loading. After a crash Chrome's own page stays.
+29. **Root commands run in a unit of their own, through `systemd-run`.** With
+    `linux.execAsRoot`, `system.exec` runs `sudo -n /usr/bin/systemd-run --wait --pipe --quiet
+    --collect --property=RuntimeMaxSec=<timeout> -- <argv>`, still without a shell. A child of
+    the agent inherits its sandbox, where `ProtectSystem=full` makes `/usr`, `/boot` and `/etc`
+    read-only even for root (and `ProtectHome` hides `/root`), so `sudo apt install …`, which
+    Decisions 21 and 26 ask for, failed. systemd starts the command outside the sandbox, passes
+    its output and exit code back, and stops it at the timeout, which killing `sudo` wouldn't.
+    The agent restarting doesn't cut it off. The sudoers entry has to allow `systemd-run`, e.g.
+    `panelkeeper ALL=(root) NOPASSWD: /usr/bin/systemd-run` (`sudo visudo -f
+    /etc/sudoers.d/panelkeeper-exec`). That is root for any command, which is what
+    `execAsRoot` means; only the admin can turn it on (`03-controller.md` Decision 26). An entry
+    that names commands directly (`/usr/bin/apt`) no longer matches; one can still be narrowed
+    by matching the `systemd-run` command line with sudoers wildcards.

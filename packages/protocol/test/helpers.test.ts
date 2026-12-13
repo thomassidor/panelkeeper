@@ -119,6 +119,34 @@ describe('command validation', () => {
       code: 'invalid_params',
     });
   });
+  it('accepts only IANA time zones', () => {
+    const withZone = (timezone: string) => validateConfig({ ...DEFAULT_CONFIG, timezone }).ok;
+    expect(withZone('Europe/Berlin')).toBe(true);
+    expect(withZone('UTC')).toBe(true);
+    expect(withZone('Europe/Berln')).toBe(false);
+  });
+  it('accepts only http, https and about:blank as kiosk addresses', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'file:///etc/passwd',
+      'data:text/html,x',
+      'chrome://gpu',
+    ]) {
+      expect(validateCommandParams('kiosk.loadUrl', { url })).toMatchObject({
+        ok: false,
+        code: 'invalid_params',
+      });
+      expect(
+        validateConfig({ ...DEFAULT_CONFIG, kiosk: { ...DEFAULT_CONFIG.kiosk, url } }).ok,
+      ).toBe(false);
+    }
+    for (const url of ['https://dash.example/x', 'HTTP://10.0.0.2:8123/', 'about:blank']) {
+      expect(validateCommandParams('kiosk.loadUrl', { url })).toEqual({ ok: true });
+      expect(
+        validateConfig({ ...DEFAULT_CONFIG, kiosk: { ...DEFAULT_CONFIG.kiosk, url } }).ok,
+      ).toBe(true);
+    }
+  });
   it('accepts good params and results', () => {
     expect(validateCommandParams('display.setBrightness', { value: 40, persist: true })).toEqual({
       ok: true,

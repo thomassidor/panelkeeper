@@ -39,9 +39,17 @@ def read(path):
 
 
 def external(sys_block, name):
-    """True for disks that can be unplugged: USB sticks, card readers and USB drives."""
+    """True for disks that can be unplugged: USB sticks, memory cards and USB drives."""
     try:
         if read(os.path.join(sys_block, name, "removable")).strip() == "1":
+            return True
+    except OSError:
+        pass
+    # The kernel never marks an MMC disk removable, and a card reader built into the machine
+    # (SDHCI, rtsx) isn't on USB, so an SD card in it looks internal. Its card type gives it away:
+    # "SD" for a memory card, "MMC" for soldered-on eMMC.
+    try:
+        if read(os.path.join(sys_block, name, "device", "type")).strip() == "SD":
             return True
     except OSError:
         pass

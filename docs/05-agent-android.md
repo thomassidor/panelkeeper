@@ -57,10 +57,10 @@ Only works when no accounts exist on the device. `agent-android/scripts/dev-prov
 | Hide extra apps | `setApplicationHidden` for `config.android.hiddenPackages` (reversible) |
 | OS update window | `setSystemUpdatePolicy(createWindowedInstallPolicy(…))` from `updates.osWindow` |
 | Block tampering | `addUserRestriction` DISALLOW_FACTORY_RESET, DISALLOW_SAFE_BOOT, DISALLOW_ADD_USER, DISALLOW_MOUNT_PHYSICAL_MEDIA; leave DISALLOW_DEBUGGING_FEATURES **off** in debug builds |
-| Brightness | `setSystemSetting(SCREEN_BRIGHTNESS_MODE, manual)` + `setSystemSetting(SCREEN_BRIGHTNESS, …)` and the activity window's `screenBrightness` |
+| Brightness | `setSystemSetting(SCREEN_BRIGHTNESS_MODE, manual)` + `setSystemSetting(SCREEN_BRIGHTNESS, …)` |
 | Screen timeout | `setSystemSetting(SCREEN_OFF_TIMEOUT, …)` |
 
-Provide a hidden **maintenance exit**: 7 taps in the top-left corner within 3 s + a PIN from config `android.maintenancePin` (hash) → temporarily leaves lock task for 5 min. Also exposed as command `kiosk.maintenance { minutes }`.
+Provide a hidden **maintenance exit**: 7 taps in the top-left corner within 3 s + a PIN from config `android.maintenancePin` (hash) → temporarily leaves lock task for 5 min. Also exposed as command `kiosk.maintenance { minutes }`. Maintenance turns the screen on and shows the status bar; while it lasts, the screen timeout waits and a new config leaves the status bar alone (Decision 22).
 
 ## 3. App structure
 
@@ -80,7 +80,7 @@ media/CameraStreamer.kt       CameraX ImageAnalysis → JPEG or H.264 frames, au
 media/VideoEncoder.kt         camera pictures → H.264, with MediaCodec
 display/DisplayControl.kt     brightness, screen off (DevicePolicyManager.lockNow), wake (activity setTurnScreenOn + wakelock)
 update/Updater.kt             PackageInstaller session (core's Agent downloads and checks the sha256)
-BootReceiver.kt               BOOT_COMPLETED → start service + kiosk
+BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the kiosk, which starts the service
 ```
 
 ### Screen capture
@@ -145,3 +145,5 @@ Recorded during M5 (December 2026):
 19. **No person detection on the tablet yet** (December 2026). The app doesn't report `camera.detect`, so with `where` "auto" the controller watches its camera instead (`03-controller.md` Decision 24). The plan is MediaPipe's object detector (Apache-2.0) on the CameraX pictures it already makes.
 20. **A camera's picture is turned by CameraX**, by adding `cameras.<id>.rotation` to the target rotation that already turns it upright for the screen. That turns JPEGs and H.264 alike, without copying. CameraX turns a rear camera's picture by (sensor − target) and a front camera's by (sensor + target), so turning it further clockwise is target − r for the rear camera and target + r for the front. A new rotation takes effect at once on the open camera; the video encoder starts again at the new size, as it does for any size change. Not yet checked on a tablet.
 21. **The app's own screens follow `docs/design.md` §6** (December 2026): connecting, a problem, a page that didn't load, and the maintenance PIN are night-coloured full-screen views (`kiosk/StatusView.kt`, `kiosk/PinPad.kt`) instead of plain text and a system dialog. A page that didn't load says why in plain words (`core/Words.kt`, the same list as the Linux agent's), when it tries again, and has a *Try now* button; `kiosk.error` still carries the WebView's own message. The PIN pad stays open after a wrong PIN and says how many tries are left. The launcher icon is adaptive: the mark on teal, with a one-colour layer for themed icons.
+22. **Maintenance pauses the kiosk's screen policies** (December 2026). A technician in Settings doesn't touch the kiosk, so the agent's `display.screenTimeoutS` would switch the screen off under them: the timeout waits during maintenance and counts from its end. Starting maintenance turns the screen on, and a config that arrives meanwhile (every reconnect resends it) leaves the status bar shown; the end of maintenance applies the config's `android.statusBar`. A `display.setPower` command still works.
+23. **A package that can't be unhidden stays on the list of hidden ones** (December 2026), is reported in `config.applied`, and is tried again with the next config, instead of being forgotten while still hidden. Android's `setApplicationHidden` answers `false` when nothing changed, so the app asks `isApplicationHidden` afterwards instead.

@@ -1,4 +1,4 @@
-import { parsePublicKey } from '@panelkeeper/protocol';
+import { isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
 
 /** Controller settings, from `PK_*` environment variables (docs/03-controller.md §1). */
 export interface Settings {
@@ -79,6 +79,8 @@ export function validateSettings(s: Settings): void {
         'ed25519:<base64>. `pnpm signing-key` makes the key pair and prints it (docs/updates.md).',
     );
   }
+  if (!isTimeZone(s.defaultTimezone))
+    throw new Error(`PK_TIMEZONE is not a time zone: ${s.defaultTimezone} (e.g. Europe/Berlin)`);
   if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535)
     throw new Error('PK_PORT is invalid');
   const { rtspPort } = s;

@@ -27,6 +27,7 @@
       ],
       "properties": {
         "url": {
+          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?://.+|about:blank)$",
           "type": "string"
         },
         "reloadOnErrorS": {

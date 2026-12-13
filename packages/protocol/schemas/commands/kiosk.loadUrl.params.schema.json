@@ -6,7 +6,7 @@
   ],
   "properties": {
     "url": {
-      "minLength": 1,
+      "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?://.+|about:blank)$",
       "type": "string"
     },
     "persist": {

@@ -13,6 +13,7 @@ import android.os.UserManager
 import android.provider.Settings
 import android.webkit.WebView
 import com.thomassidor.panelkeeper.BuildConfig
+import com.thomassidor.panelkeeper.agent.Panel
 import com.thomassidor.panelkeeper.agent.Store
 import com.thomassidor.panelkeeper.core.DeviceConfig
 import com.thomassidor.panelkeeper.kiosk.KioskActivity
@@ -78,7 +79,8 @@ class Policies(private val context: Context, private val store: Store) {
         check(isDeviceOwner) { "not device owner" }
         val a = Attempts()
         a.failed += applyBase()
-        a.attempt("status bar") { dpm.setStatusBarDisabled(admin, !config.statusBar) }
+        // Maintenance shows it until it ends, and then applies the config's choice (docs/05 Decision 22).
+        if (!Panel.kiosk.inMaintenance) a.attempt("status bar") { dpm.setStatusBarDisabled(admin, !config.statusBar) }
         a.attempt("time zone") { dpm.setTimeZone(admin, config.timezone.id) }
         a.attempt("OS update window") {
             fun minutes(hhmm: String) = hhmm.substringBefore(':').toInt() * 60 + hhmm.substringAfter(':').toInt()
@@ -112,11 +114,20 @@ class Policies(private val context: Context, private val store: Store) {
                 continue
             }
             runCatching {
-                dpm.setApplicationHidden(admin, pkg, hide)
+                // It also answers false when nothing changed, so ask afterwards.
+                val changed = dpm.setApplicationHidden(admin, pkg, hide)
                 if (hide) {
                     if (dpm.isApplicationHidden(admin, pkg)) hidden += pkg else failed += "$pkg isn't installed"
+                } else if (!changed && dpm.isApplicationHidden(admin, pkg)) {
+                    // Kept, to try again with the next config (docs/05 Decision 23).
+                    hidden += pkg
+                    failed += "$pkg is still hidden"
                 }
-            }.onFailure { failed += "$pkg: ${it.message}" }
+            }.onFailure {
+                // An unhide that threw is tried again too.
+                if (!hide) hidden += pkg
+                failed += "$pkg: ${it.message}"
+            }
         }
         store.hiddenPackages = hidden
     }

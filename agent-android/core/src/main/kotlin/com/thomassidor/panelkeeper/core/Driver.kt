@@ -58,6 +58,9 @@ interface Driver {
     /** Leaves the kiosk for a while; returns the ISO end time. */
     fun maintenance(minutes: Int): String
 
+    /** Whether maintenance mode is on, however it was started. The screen timeout waits meanwhile. */
+    val inMaintenance: Boolean get() = false
+
     /** One JPEG. */
     fun capture(source: MediaSource, options: CaptureOptions): ByteArray
 

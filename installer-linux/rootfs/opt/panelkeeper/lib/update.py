@@ -295,6 +295,8 @@ class Updater:
             rel for rel in sorted(old_files.keys() - new_files.keys())
             if (self.root / rel).is_file()
         ]
+        # Removing a unit disables (and mostly stops) it; going back must undo that too.
+        units = [Path(rel).name for rel in removed if is_unit(rel)]
         shutil.rmtree(self.backup, ignore_errors=True)
         self.backup.mkdir(mode=0o700)
         existed = []
@@ -311,6 +313,11 @@ class Updater:
             "removed": removed,
             "existed": existed,
             "kiosk": self.system.systemctl("is-active", "--quiet", KIOSK),
+            "enabled": [u for u in units if self.system.systemctl("is-enabled", "--quiet", u)],
+            "active": [
+                u for u in units
+                if stops(u) and self.system.systemctl("is-active", "--quiet", u)
+            ],
         }
 
     def switch(self, release, trial):
@@ -383,6 +390,13 @@ class Updater:
         self.point_current_at(trial["old"])
         os.sync()
         self.reload(trial)
+        # Units the release dropped were disabled and stopped. (A trial written by an older
+        # updater doesn't list them.) --no-block: at boot `recover` runs before the agent and
+        # the kiosk, so waiting for a unit ordered after it would never end.
+        for unit in trial.get("enabled", []):
+            self.system.systemctl("enable", unit)
+        for unit in trial.get("active", []):
+            self.system.systemctl("start", "--no-block", unit)
         # Before the restart: the old agent reports it when it connects.
         write_json(self.own / "result.json", self.result(trial["version"], why))
         self.trial_file.unlink(missing_ok=True)
@@ -419,8 +433,7 @@ class Updater:
     def remove_system_file(self, rel):
         path = self.root / rel
         if is_unit(rel) and path.is_file():
-            # Never stop the updater's own units: that could be us.
-            now = [] if path.name.startswith("panelkeeper-update") else ["--now"]
+            now = ["--now"] if stops(path.name) else []
             self.system.systemctl("disable", *now, path.name)
         path.unlink(missing_ok=True)
 
@@ -449,6 +462,11 @@ def system_files(release):
 
 def is_unit(rel):
     return re.fullmatch(r"etc/systemd/system/[^/]+\.(service|path|timer|socket)", rel) is not None
+
+
+def stops(unit):
+    """Whether removing a unit stops it. Never the updater's own units: that could be us."""
+    return not unit.startswith("panelkeeper-update")
 
 
 def file_mode(path):

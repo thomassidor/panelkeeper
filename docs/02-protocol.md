@@ -40,6 +40,7 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 
 ### 1.3 Keepalive and reconnect
 - WebSocket ping every 20 s from the controller; agent considered offline after 45 s without pong.
+- The other way round, an agent that hears nothing from the controller (no ping, no message) for 45 s drops the connection and reconnects with backoff, so a controller that vanished without closing (a power cut, a changed route) is noticed in under a minute, not when TCP gives up.
 - Agent reconnects with exponential backoff: 1 s, 2 s, 4 s … capped at 60 s, with ±20 % jitter.
 - On reconnect the controller re-sends `config` and the agent sends a full `state`.
 
@@ -50,6 +51,7 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 | 4003 | Auth failed / device revoked | Stop reconnecting, show "Device not registered" screen, retry every 15 min |
 | 4009 | Replaced by a newer connection for the same device | Do not reconnect from this connection |
 | 4010 | Protocol version unsupported | Don't reconnect; show "Update required"; retry hourly |
+| 1013 | Try again later: the controller is busy checking other devices (`03-controller.md` Decision 30) | Reconnect with backoff, like any other code |
 
 ## 2. Message envelope
 
@@ -167,7 +169,7 @@ Platform sections are ignored by agents on the other platform.
 | `cameras.<id>.rotation` | Optional. Turns that camera's picture clockwise: `"normal"`, `"90"`, `"180"`, `"270"`, for pictures, video and person detection alike. `<id>` is the camera's id in `hello.cameras`; a camera that isn't listed isn't turned | `{}` |
 | `android.maintenancePin` | Hash of the maintenance PIN, never plaintext. `null` disables the tap-gesture exit | `null` |
 | `android.rotation` | Optional. `"auto"` (the tablet's own auto-rotate setting, also when missing), or locked: `"normal"`, `"90"`, `"180"`, `"270"` | `"auto"` |
-| `linux.execAsRoot` | Run `system.exec` as root via a narrow sudoers entry | `false` |
+| `linux.execAsRoot` | Run `system.exec` as root, through `sudo` and `systemd-run` (`04-agent-linux.md` Decision 29); needs a sudoers entry the owner adds | `false` |
 | `linux.rotation` | `"normal"`, `"90"`, `"180"`, `"270"`. No `"auto"`: the Linux agent ignores the accelerometer | `"normal"` |
 | `linux.chargeLimit` | Battery charge threshold, 50–100 %, if the hardware supports it | `80` |
 
@@ -280,3 +282,4 @@ Recorded during M0 (December 2026):
 
 16. **Cameras turn on their own, by id** (December 2026): `cameras.<id>.rotation`, not a rotation that follows the screen. A camera can sit in the tablet at any angle: on the tested Dell Venue 11 Pro, hung upside down with `linux.rotation` "180", the front camera's picture is already upright, so following the screen would turn it over. The agent turns the picture where it is made, so the controller, Homey and person detection all get it upright, and the controller doesn't need to know. A map by id rather than a single value, because front and rear cameras can sit differently. Additive and optional, so `PROTOCOL_VERSION` stays 1; an older agent ignores the section.
 17. **Remote touch and keys act on the kiosk page** (December 2026): capability `input`, commands `input.touch` and `input.key`. Each agent gives them to its own kiosk: the Linux agent through Chrome's DevTools connection (`Input.dispatchTouchEvent`, `Input.dispatchKeyEvent`, `Input.insertText`), the Android agent to the kiosk window. So neither needs a virtual input device or an accessibility service, and nothing outside the kiosk can be touched (Android Settings in maintenance mode, for one). Points are fractions of the screen picture, because that is what the admin sees and clicks. One finger only. Text is typed as text, not as key presses, so any character works. Additive, so `PROTOCOL_VERSION` stays 1. The controller audits where each touch starts and which key is pressed, but never the text, which may be a password.
+18. **Kiosk addresses are http, https or `about:blank`** (December 2026), in `kiosk.url` and `kiosk.loadUrl`. A `javascript:` address would run in the page the tablet shows (a dashboard with its own login), and `file:` or `data:` would open what the kiosk isn't meant to show, so an API token could do more than choose the page. The schema refuses the rest, so the controller answers 400 and agents refuse them too; the Android agent already did. No `PROTOCOL_VERSION` bump: no agent showed those addresses on purpose.

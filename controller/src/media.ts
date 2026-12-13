@@ -3,6 +3,9 @@ import { HttpError } from './errors.ts';
 import type { AgentHub, Logger } from './hub.ts';
 import type { Settings } from './settings.ts';
 
+/** One-shot frames held per device while its captures wait for their `result`. */
+const MAX_ONE_SHOT_PER_DEVICE = 4;
+
 export type MediaSource = 'screen' | 'camera';
 
 export interface SnapshotOptions {
@@ -46,6 +49,8 @@ interface SharedStream {
 export class MediaRelay {
   /** One-shot frames by mediaId, waiting for their `result` (the frame arrives first). */
   private readonly oneShot = new Map<string, { frame: MediaFrame; expires: number }>();
+  /** Captures waiting for a one-shot frame, by device: frames from other devices are dropped. */
+  private readonly capturing = new Map<string, number>();
   private readonly cache = new Map<string, { jpeg: Buffer; capturedAt: number; expires: number }>();
   private readonly inflight = new Map<string, Promise<{ jpeg: Buffer; capturedAt: number }>>();
   private readonly streams = new Map<string, SharedStream>();
@@ -76,9 +81,18 @@ export class MediaRelay {
       for (const v of stream.viewers.values()) v.onFrame(jpeg, frame.capturedAt);
       return;
     }
+    // Hold a one-shot frame only while a capture waits for one from this device, and only a few,
+    // so a device can't fill the controller's memory with frames nobody asked for.
+    if (!this.capturing.has(deviceId)) return;
     const now = Date.now();
-    for (const [id, f] of this.oneShot) if (f.expires < now) this.oneShot.delete(id);
-    this.oneShot.set(`${deviceId}/${frame.id}`, { frame, expires: now + 30_000 });
+    const prefix = `${deviceId}/`;
+    const own: string[] = [];
+    for (const [id, f] of this.oneShot) {
+      if (f.expires < now) this.oneShot.delete(id);
+      else if (id.startsWith(prefix)) own.push(id);
+    }
+    while (own.length >= MAX_ONE_SHOT_PER_DEVICE) this.oneShot.delete(own.shift()!);
+    this.oneShot.set(prefix + frame.id, { frame, expires: now + 30_000 });
   }
 
   private onOffline(deviceId: string): void {
@@ -119,7 +133,15 @@ export class MediaRelay {
     if (opts.quality !== undefined) params.quality = opts.quality;
     if (source === 'camera' && opts.cameraId !== undefined) params.cameraId = opts.cameraId;
     // Snapshots are polled (Homey, thumbnails); keep them out of the audit log.
-    const res = await this.hub.command(deviceId, name, params, { actor, audit: false });
+    this.capturing.set(deviceId, (this.capturing.get(deviceId) ?? 0) + 1);
+    let res;
+    try {
+      res = await this.hub.command(deviceId, name, params, { actor, audit: false });
+    } finally {
+      const left = this.capturing.get(deviceId)! - 1;
+      if (left > 0) this.capturing.set(deviceId, left);
+      else this.capturing.delete(deviceId);
+    }
     if (!res.ok) throw new HttpError(502, res.error.code, res.error.message);
     const id = String(res.data.mediaId);
     const entry = this.oneShot.get(`${deviceId}/${id}`);

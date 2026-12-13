@@ -3,6 +3,7 @@ import { TypeCompiler, type TypeCheck } from '@sinclair/typebox/compiler';
 import { Commands, isKnownCommand } from './schemas/commands.ts';
 import { DeviceConfig } from './schemas/config.ts';
 import { EnrollRequest, EnrollResponse } from './schemas/enroll.ts';
+import { isTimeZone } from './schedule.ts';
 import { AgentMessage, ControllerMessage, Events } from './schemas/messages.ts';
 
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -81,7 +82,17 @@ export function validateEventData(event: string, data: unknown): Validated<unkno
   return validate(Events[event as keyof typeof Events], data);
 }
 
-export const validateConfig = (value: unknown) => validate(DeviceConfig, value);
+/** Validates a full config; also checks `timezone` is a zone the runtime knows. */
+export function validateConfig(value: unknown): Validated<Static<typeof DeviceConfig>> {
+  const res = validate(DeviceConfig, value);
+  if (res.ok && !isTimeZone(res.value.timezone)) {
+    return {
+      ok: false,
+      errors: [{ path: '/timezone', message: 'Expected an IANA time zone, e.g. Europe/Berlin' }],
+    };
+  }
+  return res;
+}
 export const validateEnrollRequest = (value: unknown) => validate(EnrollRequest, value);
 export const validateEnrollResponse = (value: unknown) => validate(EnrollResponse, value);
 

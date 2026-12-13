@@ -67,8 +67,10 @@ class AgentOptions(
  * enrollment, connection, state, config, commands, streams and the local schedules.
  *
  * Threads: [loop] owns the timers and the connection and never blocks for long. [work] runs
- * config and commands one after another. [media] starts and stops streams, so they don't wait
- * behind commands. Fields are guarded by [lock], which is never held while calling the driver.
+ * config and commands one after another. [media] starts and stops streams, and [power] turns the
+ * screen on for a touch, so they don't wait behind commands. Fields are guarded by [lock], which
+ * is never held while calling the driver; [powerLock] keeps the screen's power in step with the
+ * state.
  */
 class Agent(private val driver: Driver, private val options: AgentOptions, private val listener: AgentListener) {
     private val timing = options.timing
@@ -77,6 +79,8 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private val work: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "pk-work") }
     private val media: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "pk-media") }
     private val updates: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "pk-update") }
+    private val power: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "pk-power") }
+    private val powerLock = Any()
 
     // The controller pings too, but only our own pings tell us that the connection is dead.
     private val http = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).apply {
@@ -137,7 +141,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         }
         socket?.close(1000, "stopping")
         stopAllStreams("stopping")
-        listOf(loop, work, media, updates).forEach { it.shutdown() }
+        listOf(loop, work, media, updates, power).forEach { it.shutdown() }
         http.dispatcher.executorService.shutdown()
     }
 
@@ -157,13 +161,14 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             (screenOn() == false && config?.wakeOnTouch == true) to send
         }
         update(mapOf("lastInteractionAt" to Instant.ofEpochMilli(now).toString()))
-        if (wake) submit(work) { runCatching { setPower(true) } }
+        // Not behind the commands: a camera snapshot would keep the screen black for seconds.
+        if (wake) submit(power) { runCatching { setPower(true) } }
         if (sendEvent) event("touch", emptyMap())
         return wake
     }
 
-    /** The screen was switched on at the tablet; catch up with it. */
-    fun turnScreenOn() = submit(work) { setPower(true) }
+    /** The screen was switched on at the tablet, or should be; catch up with it. */
+    fun turnScreenOn() = submit(power) { setPower(true) }
 
     fun event(name: String, data: Map<String, Any?>) {
         send("event", mapOf("event" to name, "data" to data))
@@ -472,7 +477,8 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         update(mapOf("screen" to mapOf("brightness" to value)))
     }
 
-    private fun setPower(on: Boolean) {
+    /** From [work] and [power]; one at a time, so the state ends up as the screen does. */
+    private fun setPower(on: Boolean) = synchronized(powerLock) {
         driver.setPower(on)
         synchronized(lock) { if (on) lastInteraction = System.currentTimeMillis() }
         update(mapOf("screen" to mapOf("on" to on)))
@@ -704,6 +710,12 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         if (brightness != lastScheduled) {
             lastScheduled = brightness
             runCatching { setBrightness(brightness) }.onFailure { log("scheduled brightness failed: ${it.message}") }
+        }
+        // Someone is working on the tablet, outside the kiosk, so no touches reach us. The timeout
+        // counts from the end of maintenance (docs/05-agent-android.md Decision 22).
+        if (driver.inMaintenance) {
+            synchronized(lock) { lastInteraction = System.currentTimeMillis() }
+            return
         }
         val idle = synchronized(lock) {
             cfg.screenTimeoutS > 0 &&

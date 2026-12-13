@@ -21,6 +21,8 @@ export type LoginResult = { session: string } | { failed: 'wrong' | 'busy' };
 
 /** Logins waiting for their turn, beyond which more are refused outright. */
 const LOGIN_QUEUE = 8;
+/** Of those, how many one client address may hold, so one address can't lock the admin out. */
+const LOGIN_QUEUE_PER_CLIENT = 2;
 const LOGIN_MAX_DELAY_MS = 30_000;
 
 /**
@@ -35,6 +37,7 @@ export class Auth {
   /** Logins take turns (Decision 25), so guesses can't run in parallel. */
   private loginTurn: Promise<unknown> = Promise.resolve();
   private loginsWaiting = 0;
+  private readonly waitingByClient = new Map<string, number>();
   private failures = 0;
 
   constructor(store: Store, settings: Settings, opts: { loginDelayMs?: number } = {}) {
@@ -49,15 +52,25 @@ export class Auth {
 
   /**
    * One password check at a time. Each wrong password holds the next login back for longer
-   * (1 s, 2 s, 4 s … up to 30 s) until the right one is given. It needs no client address, so
-   * it works the same behind any proxy.
+   * (1 s, 2 s, 4 s … up to 30 s) until the right one is given. The delay doesn't depend on the
+   * client address, so it works the same behind any proxy; the address only limits how many of
+   * the waiting logins one client may hold.
    */
-  login(password: string): Promise<LoginResult> {
-    if (this.loginsWaiting >= LOGIN_QUEUE) return Promise.resolve({ failed: 'busy' });
+  login(password: string, client = ''): Promise<LoginResult> {
+    const mine = this.waitingByClient.get(client) ?? 0;
+    if (this.loginsWaiting >= LOGIN_QUEUE || mine >= LOGIN_QUEUE_PER_CLIENT) {
+      return Promise.resolve({ failed: 'busy' });
+    }
     this.loginsWaiting++;
+    this.waitingByClient.set(client, mine + 1);
     const turn = this.loginTurn.then(() => this.checkPassword(password));
     this.loginTurn = turn.catch(() => undefined);
-    return turn.finally(() => this.loginsWaiting--);
+    return turn.finally(() => {
+      this.loginsWaiting--;
+      const left = this.waitingByClient.get(client)! - 1;
+      if (left > 0) this.waitingByClient.set(client, left);
+      else this.waitingByClient.delete(client);
+    });
   }
 
   private async checkPassword(password: string): Promise<LoginResult> {

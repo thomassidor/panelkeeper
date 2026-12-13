@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, type DeviceConfig } from '@panelkeeper/protocol';
 import { hashSecret, tokenHash, verifySecret } from '../src/crypto.ts';
+import { isOlderVersion } from '../src/deployments.ts';
 import { DeviceService, patchConfig, withDefaults } from '../src/devices.ts';
 import { EventBus } from '../src/events.ts';
 import { mergePatch } from '../src/merge-patch.ts';
@@ -138,6 +139,13 @@ describe('event bus replay', () => {
 describe('settings', () => {
   it('requires a public URL and refuses plain http unless allowed', () => {
     expect(() => settingsFromEnv({})).toThrow(/PK_PUBLIC_URL/);
+    expect(() =>
+      settingsFromEnv({
+        PK_PUBLIC_URL: 'https://pk.test',
+        PK_ARTIFACT_PUBLIC_KEY: KEY,
+        PK_TIMEZONE: 'Europe/Berln',
+      }),
+    ).toThrow(/PK_TIMEZONE/);
     expect(() => settingsFromEnv({ PK_PUBLIC_URL: 'http://nas:8470' })).toThrow(
       /PK_ALLOW_INSECURE_HTTP/,
     );
@@ -184,5 +192,15 @@ describe('database backups', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('isOlderVersion', () => {
+  it('compares major.minor.patch numerically and ignores builds and odd versions', () => {
+    expect(isOlderVersion('0.1.9', '0.2.0-8578d8d')).toBe(true);
+    expect(isOlderVersion('0.9.0', '0.10.0')).toBe(true);
+    expect(isOlderVersion('0.10.0', '0.9.0')).toBe(false);
+    expect(isOlderVersion('0.2.0-abc', '0.2.0-def')).toBe(false);
+    expect(isOlderVersion('dev', '0.2.0')).toBe(false);
   });
 });

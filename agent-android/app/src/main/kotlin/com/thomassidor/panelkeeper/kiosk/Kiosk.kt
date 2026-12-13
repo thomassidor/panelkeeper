@@ -19,6 +19,8 @@ import javax.crypto.spec.PBEKeySpec
  */
 class Kiosk {
     private var activity: KioskActivity? = null
+
+    @Volatile
     private var maintenanceUntil = 0L
 
     var url: String? = null
@@ -30,6 +32,7 @@ class Kiosk {
     var status: Pair<String, String>? = null
         private set
 
+    /** Any thread. */
     val inMaintenance: Boolean get() = System.currentTimeMillis() < maintenanceUntil
 
     /** The kiosk's window, if it is what the screen shows. */
@@ -99,13 +102,20 @@ class Kiosk {
         if (on) Panel.agent?.turnScreenOn() else Panel.agent?.update(mapOf("screen" to mapOf("on" to false)))
     }
 
+    /**
+     * Leaves lock task for [minutes], with the screen on and the status bar shown. Meanwhile the
+     * screen timeout waits and a config leaves the status bar alone
+     * (docs/05-agent-android.md Decision 22).
+     */
     fun startMaintenance(minutes: Int): String {
+        // Before anything changes: a failure must leave the kiosk locked.
+        val kiosk = checkNotNull(activity) { "the kiosk isn't open" }
         maintenanceUntil = System.currentTimeMillis() + minutes * 60_000L
         Panel.main.removeCallbacks(endMaintenance)
         Panel.main.postDelayed(endMaintenance, minutes * 60_000L)
         setBlack(false)
+        Panel.agent?.turnScreenOn()
         runCatching { Panel.policies.setStatusBar(true) }
-        val kiosk = checkNotNull(activity) { "the kiosk isn't open" }
         kiosk.unlock()
         kiosk.withoutLockScreen { kiosk.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return Instant.ofEpochMilli(maintenanceUntil).toString()

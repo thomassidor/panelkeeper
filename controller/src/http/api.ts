@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DeviceRow } from '../store.ts';
+import { isOlderVersion } from '../deployments.ts';
 import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
 import type { MediaSource } from '../media.ts';
@@ -235,26 +236,45 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const boundary = 'pkframe';
     let ready = false; // frames are dropped until the response headers are out
     let closed = false;
+    // Starting a stream takes a round trip to the tablet; the viewer may leave meanwhile.
+    let gone = false;
+    const onGone = () => (gone = true);
+    res.once('close', onGone);
     const end = () => {
       if (closed) return;
       closed = true;
-      res.end();
+      // Before the headers are out, the failed start answers with its error instead.
+      if (ready) res.end();
     };
-    const unwatch = await c.relay.watch(
-      d.id,
-      source,
-      opts,
-      (jpeg) => {
-        if (!ready || closed || res.writableLength > 1024 * 1024) return; // slow viewer: drop frames
-        res.write(
-          `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`,
-        );
-        res.write(jpeg);
-        res.write('\r\n');
-      },
-      end,
-      actorName(actor),
-    );
+    let unwatch: () => void;
+    try {
+      unwatch = await c.relay.watch(
+        d.id,
+        source,
+        opts,
+        (jpeg) => {
+          if (!ready || closed || res.writableLength > 1024 * 1024) return; // slow viewer: drop frames
+          res.write(
+            `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`,
+          );
+          res.write(jpeg);
+          res.write('\r\n');
+        },
+        end,
+        actorName(actor),
+      );
+    } finally {
+      res.off('close', onGone);
+    }
+    if (gone || res.destroyed) {
+      reply.hijack();
+      unwatch();
+      return;
+    }
+    if (closed) {
+      unwatch();
+      throw new HttpError(502, 'failed', 'the stream ended as it started');
+    }
     reply.hijack();
     res.writeHead(200, {
       'content-type': `multipart/x-mixed-replace; boundary=${boundary}`,
@@ -472,6 +492,17 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       const d = deviceOr404(id);
       if (d.platform !== artifact.platform)
         throw new HttpError(400, 'invalid_request', `${d.name} is not ${artifact.platform}`);
+      // Going back to an older release can bring back what a newer one fixed (Decision 29).
+      if (
+        actor.kind !== 'admin' &&
+        d.agentVersion &&
+        isOlderVersion(artifact.version, d.agentVersion)
+      )
+        throw new HttpError(
+          403,
+          'forbidden',
+          `${d.name} runs ${d.agentVersion}; only the admin may install the older ${artifact.version}`,
+        );
     }
     const deployments = c.deployments.create(artifact.id, ids);
     for (const d of deployments) {

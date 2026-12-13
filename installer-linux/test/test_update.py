@@ -36,6 +36,7 @@ class FakeSystem(update.System):
         self.broken = set()  # versions whose agent never connects
         self.no_kiosk = set()  # versions whose kiosk keeps crashing
         self.power_cut = False
+        self.off = set()  # units that are neither enabled nor running
         self.now = 0.0
         self.free = 10**12
 
@@ -44,6 +45,8 @@ class FakeSystem(update.System):
 
     def systemctl(self, *args):
         self.calls.append(" ".join(args))
+        if args[0] in ("is-enabled", "is-active"):
+            return args[-1] not in self.off
         if args == ("restart", update.AGENT):
             if self.power_cut:
                 raise KeyboardInterrupt
@@ -333,6 +336,20 @@ class Refusing(Tablet):
 
 
 class GoingBack(Tablet):
+    OLD_UNIT = "etc/systemd/system/panelkeeper-old.service"
+    OLD_PATH = "etc/systemd/system/panelkeeper-update-old.path"
+
+    def old_units(self):
+        """1.0 has two units that 2.0 drops: a service, and one of the updater's own."""
+        for rel in (self.OLD_UNIT, self.OLD_PATH):
+            for top in (self.opt / "releases/1.0/rootfs", self.root):
+                (top / rel).parent.mkdir(parents=True, exist_ok=True)
+                (top / rel).write_text("[Unit]\n")
+
+    def after(self, call):
+        """The calls after the first one that is `call`."""
+        return self.system.calls[self.system.calls.index(call) + 1:]
+
     def test_when_the_new_agent_does_not_connect(self):
         self.system.broken = {"2.0"}
         self.package()
@@ -372,6 +389,59 @@ class GoingBack(Tablet):
         self.updater.recover()
         self.assert_untouched("restarted")
         self.assertNotIn(f"restart {update.AGENT}", self.system.calls)  # it hasn't started yet
+
+    def test_units_the_release_dropped_are_enabled_and_started_again(self):
+        self.old_units()
+        self.system.broken = {"2.0"}
+        self.package()
+        self.assertFalse(self.updater.apply())
+        self.assertEqual(self.text(self.OLD_UNIT), "[Unit]\n")
+        later = self.after("disable --now panelkeeper-old.service")
+        self.assertIn("disable panelkeeper-update-old.path", self.system.calls)  # never stopped
+        self.assertIn("enable panelkeeper-old.service", later)
+        self.assertIn("enable panelkeeper-update-old.path", later)
+        self.assertIn("start --no-block panelkeeper-old.service", later)
+        self.assertNotIn("start --no-block panelkeeper-update-old.path", later)
+        # Before the old agent starts again.
+        restarts = self.after("enable panelkeeper-old.service").count(f"restart {update.AGENT}")
+        self.assertEqual(restarts, 1)
+
+    def test_dropped_units_that_were_off_stay_off(self):
+        self.old_units()
+        self.system.off = {"panelkeeper-old.service"}
+        self.system.broken = {"2.0"}
+        self.package()
+        self.assertFalse(self.updater.apply())
+        later = self.after("disable --now panelkeeper-old.service")
+        self.assertNotIn("enable panelkeeper-old.service", later)
+        self.assertNotIn("start --no-block panelkeeper-old.service", later)
+
+    def test_dropped_units_come_back_at_boot_after_a_power_cut(self):
+        self.old_units()
+        self.system.power_cut = True
+        self.package()
+        with self.assertRaises(KeyboardInterrupt):
+            self.updater.apply()
+        self.assertFalse((self.root / self.OLD_UNIT).exists())
+        self.system.power_cut = False
+        self.system.calls.clear()
+        self.updater.recover()
+        self.assertTrue((self.root / self.OLD_UNIT).exists())
+        self.assertIn("enable panelkeeper-old.service", self.system.calls)
+        # Without blocking: at boot the units start after `recover` has finished.
+        self.assertIn("start --no-block panelkeeper-old.service", self.system.calls)
+
+    def test_a_trial_from_an_older_updater_still_recovers(self):
+        self.system.power_cut = True
+        self.package()
+        with self.assertRaises(KeyboardInterrupt):
+            self.updater.apply()
+        trial = json.loads(self.updater.trial_file.read_text())
+        del trial["enabled"], trial["active"]
+        self.updater.trial_file.write_text(json.dumps(trial))
+        self.system.power_cut = False
+        self.updater.recover()
+        self.assertEqual(self.system.version(), "1.0")
 
     def test_recover_does_nothing_after_a_good_update(self):
         self.package()

@@ -32,11 +32,16 @@ autoinstall:
 """
 
 
-def make_disk(root, name, model, sectors, removable="0", usb=False):
-    """A /sys/block entry; a USB disk is a link into a USB controller's part of the tree."""
+def make_disk(root, name, model, sectors, removable="0", usb=False, card_type=None):
+    """A /sys/block entry; a USB disk is a link into a USB controller's part of the tree.
+
+    card_type is what an MMC disk's device/type says: "MMC" for eMMC, "SD" for a memory card.
+    """
     d = Path(root, "devices", "usb1", "1-1", name) if usb else Path(root, name)
     (d / "device").mkdir(parents=True)
     (d / "device" / "model").write_text(model + "  \n")
+    if card_type:
+        (d / "device" / "type").write_text(card_type + "\n")
     (d / "size").write_text(f"{sectors}\n")
     (d / "removable").write_text(removable + "\n")
     if usb:
@@ -203,6 +208,25 @@ class DiskChoice(unittest.TestCase):
             make_disk(root, "sdb", "Card Reader", 500_000_000, removable="1")
             make_disk(root, "sdc", "USB Backup Drive", 4_000_000_000, usb=True)
             self.assertEqual(confirm.target_disk(root, ""), ("mmcblk0", "eMMC (32 GB, mmcblk0)"))
+
+    def test_never_picks_an_sd_card_in_a_built_in_reader(self):
+        # An SD card in an SDHCI/rtsx slot: not removable as far as the kernel says, not on USB,
+        # and bigger than the eMMC.
+        with tempfile.TemporaryDirectory() as root:
+            make_disk(root, "mmcblk0", "eMMC", 62_000_000, card_type="MMC")
+            make_disk(root, "mmcblk1", "SD Card", 250_000_000, card_type="SD")
+            self.assertEqual(confirm.target_disk(root, ""), ("mmcblk0", "eMMC (32 GB, mmcblk0)"))
+
+    def test_an_sd_card_alone_is_no_internal_disk(self):
+        with tempfile.TemporaryDirectory() as root:
+            make_disk(root, "mmcblk1", "SD Card", 250_000_000, card_type="SD")
+            self.assertIsNone(confirm.target_disk(root, ""))
+
+    def test_a_scsi_disk_type_is_not_mistaken_for_a_card(self):
+        # SATA/SCSI disks have a numeric device/type ("0" for a disk).
+        with tempfile.TemporaryDirectory() as root:
+            make_disk(root, "sda", "Internal SSD", 500118192, card_type="0")
+            self.assertEqual(confirm.target_disk(root, "")[0], "sda")
 
     def test_says_so_when_there_is_no_internal_disk(self):
         with tempfile.TemporaryDirectory() as root:

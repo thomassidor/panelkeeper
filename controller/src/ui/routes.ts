@@ -106,7 +106,7 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
     const body = req.body as { password?: unknown } | null;
     const password = typeof body?.password === 'string' ? body.password : '';
     if (!password) return reply.redirect('/login?failed=1', 303);
-    const result = await c.auth.login(password);
+    const result = await c.auth.login(password, req.ip);
     if ('failed' in result) {
       if (result.failed === 'busy') return reply.redirect('/login?failed=busy', 303);
       c.store.audit({ actor: 'admin', action: 'login.failed', params: { ip: req.ip } });

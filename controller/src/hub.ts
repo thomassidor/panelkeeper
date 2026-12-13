@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -27,6 +28,14 @@ import { HttpError } from './errors.ts';
 import type { EventBus } from './events.ts';
 import type { Settings } from './settings.ts';
 import type { DeviceRow, Store } from './store.ts';
+
+/** How long a device secret that passed argon2 is accepted by its SHA-256 alone. */
+const KNOWN_SECRET_TTL_MS = 60 * 60_000;
+/** Argon2 checks of device secrets that may run at once, and wait for a turn, before more are refused. */
+const SECRET_CHECKS_RUNNING = 4;
+const SECRET_CHECKS_WAITING = 32;
+/** The standard WebSocket close code for "try again later": agents reconnect with backoff. */
+const TRY_AGAIN_LATER = 1013;
 
 export interface Logger {
   info(obj: object | string, msg?: string): void;
@@ -64,6 +73,13 @@ export class AgentHub extends EventEmitter {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
   private readonly connections = new Map<string, Connection>();
   private readonly pending = new Map<string, Pending>();
+  /** SHA-256 of secrets that passed argon2, by device; device secrets are long and random. */
+  private readonly knownSecrets = new Map<
+    string,
+    { phc: string; digest: Buffer; expires: number }
+  >();
+  private secretChecks = 0;
+  private readonly secretCheckQueue: (() => void)[] = [];
   private readonly store: Store;
   private readonly bus: EventBus;
   private readonly settings: Settings;
@@ -106,24 +122,61 @@ export class AgentHub extends EventEmitter {
     // Verify before upgrading so no message can arrive before the handlers are attached.
     void this.authenticate(req.headers.authorization)
       .catch((err: unknown) => {
+        if (err instanceof HttpError && err.code === 'busy') return 'busy' as const;
         this.log.warn({ err: String(err) }, 'agent auth error');
         return null;
       })
       .then((device) => {
         this.wss.handleUpgrade(req, socket, head, (ws) => {
-          if (device) this.accept(ws, device.id);
+          if (device === 'busy') ws.close(TRY_AGAIN_LATER, 'busy');
+          else if (device) this.accept(ws, device.id);
           else ws.close(CloseCode.AuthFailed, 'auth failed');
         });
       });
   }
 
-  /** The device a `Bearer <deviceId>:<secret>` header belongs to. */
+  /**
+   * The device a `Bearer <deviceId>:<secret>` header belongs to. Throws a 503 `busy` HttpError
+   * when too many secrets are waiting to be checked, so the device tries again soon.
+   */
   async authenticate(authorization: string | undefined): Promise<DeviceRow | null> {
     const m = /^Bearer ([^:\s]+):(\S+)$/.exec(authorization ?? '');
     if (!m) return null;
     const device = this.store.getDevice(m[1]!);
     if (!device || device.revokedAt) return null;
-    return (await verifySecret(m[2]!, device.secretHash)) ? device : null;
+    // Argon2 is slow on purpose, so a known secret skips it and unknown ones take turns: anyone
+    // who knows a device id could otherwise keep the controller busy hashing.
+    const digest = createHash('sha256').update(m[2]!).digest();
+    const known = this.knownSecrets.get(device.id);
+    if (known && known.phc === device.secretHash && known.expires > Date.now()) {
+      if (timingSafeEqual(known.digest, digest)) return device;
+    }
+    if (!(await this.checkSecret(m[2]!, device.secretHash))) return null;
+    this.knownSecrets.set(device.id, {
+      phc: device.secretHash,
+      digest,
+      expires: Date.now() + KNOWN_SECRET_TTL_MS,
+    });
+    return device;
+  }
+
+  /** `verifySecret`, a few at a time; throws `busy` at once when too many are waiting. */
+  private async checkSecret(secret: string, phc: string): Promise<boolean> {
+    if (this.secretChecks >= SECRET_CHECKS_RUNNING) {
+      if (this.secretCheckQueue.length >= SECRET_CHECKS_WAITING)
+        throw new HttpError(503, 'busy', 'too many devices are signing in; try again soon');
+      await new Promise<void>((r) => this.secretCheckQueue.push(r));
+    } else {
+      this.secretChecks++;
+    }
+    try {
+      return await verifySecret(secret, phc);
+    } finally {
+      const next = this.secretCheckQueue.shift();
+      if (next)
+        next(); // hands its turn on
+      else this.secretChecks--;
+    }
   }
 
   private accept(ws: WebSocket, deviceId: string): void {
@@ -199,7 +252,9 @@ export class AgentHub extends EventEmitter {
     }
     const previous = this.connections.get(conn.deviceId);
     if (previous && previous !== conn) {
-      this.connections.delete(conn.deviceId);
+      // The agent dropped that connection's streams and commands; end them here too, but
+      // don't announce the device offline: it is back already.
+      this.endSession(previous, false);
       previous.ws.close(CloseCode.Replaced, 'replaced by a newer connection');
     }
     conn.hello = msg;
@@ -228,6 +283,14 @@ export class AgentHub extends EventEmitter {
   private onClose(conn: Connection): void {
     if (conn.pingTimer) clearInterval(conn.pingTimer);
     if (this.connections.get(conn.deviceId) !== conn) return; // replaced, or never said hello
+    this.endSession(conn, true);
+  }
+
+  /**
+   * Ends a connection's session: its commands fail and its streams end (the `offline` event).
+   * `announce` publishes `device.offline`; not when a newer connection replaced it.
+   */
+  private endSession(conn: Connection, announce: boolean): void {
     this.connections.delete(conn.deviceId);
     this.store.touchDevice(conn.deviceId);
     for (const [id, p] of this.pending) {
@@ -236,8 +299,12 @@ export class AgentHub extends EventEmitter {
       this.pending.delete(id);
       p.reject(new HttpError(409, 'device_offline', 'device disconnected before answering'));
     }
-    this.log.info({ deviceId: conn.deviceId }, 'device offline');
-    this.bus.publish({ type: 'device.offline', deviceId: conn.deviceId, data: {} });
+    if (announce) {
+      this.log.info({ deviceId: conn.deviceId }, 'device offline');
+      this.bus.publish({ type: 'device.offline', deviceId: conn.deviceId, data: {} });
+    } else {
+      this.log.info({ deviceId: conn.deviceId }, 'device reconnected; old connection replaced');
+    }
     this.emit('offline', conn.deviceId);
   }
 

@@ -106,6 +106,8 @@ export class AgentCore extends EventEmitter {
   private telemetryTimer: NodeJS.Timeout | null = null;
   private patchTimer: NodeJS.Timeout | null = null;
   private fullStateTimer: NodeJS.Timeout | null = null;
+  /** Fires when the controller has gone quiet for too long: the connection is dead. */
+  private silenceTimer: NodeJS.Timeout | null = null;
   private readonly logLines: string[] = [];
   readonly context: AgentContext;
 
@@ -159,7 +161,13 @@ export class AgentCore extends EventEmitter {
       await this.applyConfig(this.opts.config.config, this.opts.config.version, false);
     await this.refreshTelemetry();
     this.rescheduleTelemetry();
-    this.every(this.timing.scheduleTickMs, () => void this.scheduleTick());
+    this.every(
+      this.timing.scheduleTickMs,
+      () =>
+        void this.scheduleTick().catch((err: unknown) =>
+          this.log(`schedule tick failed: ${errorMessage(err)}`),
+        ),
+    );
     if (!this.credentials) await this.enroll();
     this.connect();
   }
@@ -252,9 +260,23 @@ export class AgentCore extends EventEmitter {
     });
     this.ws = ws;
     let accepted = false;
+    // The controller pings every 20 s. Without that, a connection whose other end vanished
+    // (a power cut, a changed route) would look alive until TCP gave up, many minutes later.
+    const heard = () => {
+      if (this.silenceTimer) clearTimeout(this.silenceTimer);
+      this.silenceTimer = setTimeout(() => {
+        if (this.ws !== ws) return;
+        this.log(
+          `no word from the controller for ${this.timing.offlineAfterMs / 1000}s; reconnecting`,
+        );
+        ws.terminate();
+      }, this.timing.offlineAfterMs);
+    };
+    ws.on('ping', heard);
 
     ws.on('open', () => {
       if (this.ws !== ws) return;
+      heard();
       this.attempt = 0;
       this.log(`connected to ${wsUrl}`);
       this.sendHello();
@@ -266,6 +288,7 @@ export class AgentCore extends EventEmitter {
       this.emit('connected');
     });
     ws.on('message', (data, isBinary) => {
+      heard();
       if (isBinary) return;
       const buf = Array.isArray(data)
         ? Buffer.concat(data)
@@ -345,8 +368,10 @@ export class AgentCore extends EventEmitter {
   private clearConnectionTimers(): void {
     if (this.patchTimer) clearTimeout(this.patchTimer);
     if (this.fullStateTimer) clearInterval(this.fullStateTimer);
+    if (this.silenceTimer) clearTimeout(this.silenceTimer);
     this.patchTimer = null;
     this.fullStateTimer = null;
+    this.silenceTimer = null;
   }
 
   // ------------------------------------------------------------------ outgoing
@@ -419,12 +444,14 @@ export class AgentCore extends EventEmitter {
     const msg = parsed.value;
     switch (msg.type) {
       case 'config':
-        this.queue = this.queue.then(() => this.applyConfig(msg.config, msg.configVersion, true));
+        this.enqueue(`config v${msg.configVersion}`, () =>
+          this.applyConfig(msg.config, msg.configVersion, true),
+        );
         break;
       case 'cmd':
         this.emit('command', msg);
         if (UNQUEUED_COMMANDS.test(msg.name)) void this.runCommand(msg);
-        else this.queue = this.queue.then(() => this.runCommand(msg));
+        else this.enqueue(msg.name, () => this.runCommand(msg));
         break;
       case 'stream.keepalive': {
         const stream = this.streams.get(msg.streamId);
@@ -432,6 +459,13 @@ export class AgentCore extends EventEmitter {
         break;
       }
     }
+  }
+
+  /** Runs `fn` after the queued work; a failure is logged and doesn't stop what comes after. */
+  private enqueue(what: string, fn: () => Promise<void>): void {
+    this.queue = this.queue
+      .then(fn)
+      .catch((err: unknown) => this.log(`${what} failed: ${errorMessage(err)}`));
   }
 
   private async applyConfig(config: unknown, version: number, report: boolean): Promise<void> {
