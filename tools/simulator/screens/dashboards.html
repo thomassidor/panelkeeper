@@ -1,0 +1,340 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: IS;
+        src: url(../../../controller/src/ui/static/fonts/instrument-sans-400.woff2);
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: IS;
+        src: url(../../../controller/src/ui/static/fonts/instrument-sans-500.woff2);
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: IS;
+        src: url(../../../controller/src/ui/static/fonts/instrument-sans-600.woff2);
+        font-weight: 600;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        width: 1280px;
+        height: 800px;
+        overflow: hidden;
+      }
+      body {
+        font-family: IS, sans-serif;
+        padding: 36px 40px;
+        display: grid;
+        gap: 20px;
+      }
+      .card {
+        border-radius: 22px;
+        padding: 24px 26px;
+        position: relative;
+      }
+      .label {
+        font-size: 17px;
+        font-weight: 500;
+        opacity: 0.62;
+        letter-spacing: 0.01em;
+      }
+      .big {
+        font-size: 44px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .clock {
+        font-size: 128px;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+        line-height: 1;
+      }
+      .date {
+        font-size: 26px;
+        font-weight: 500;
+        opacity: 0.7;
+        margin-top: 10px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .list {
+        display: grid;
+        gap: 14px;
+        margin-top: 16px;
+        font-size: 22px;
+      }
+      .list div {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .pill {
+        font-size: 16px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 99px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+        margin-top: 16px;
+      }
+      .tile {
+        border-radius: 16px;
+        padding: 16px 18px;
+        font-size: 20px;
+        font-weight: 500;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .tile small {
+        font-size: 16px;
+        opacity: 0.65;
+        font-weight: 400;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .fc {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-top: 18px;
+        text-align: center;
+        font-size: 18px;
+      }
+      .fc b {
+        display: block;
+        font-size: 22px;
+        margin-top: 8px;
+        font-weight: 600;
+      }
+      svg {
+        display: block;
+      }
+
+      /* Kitchen: light and warm */
+      body.kitchen {
+        background: #f6f1ea;
+        color: #2a211b;
+        grid-template-columns: 1.15fr 1fr 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .kitchen .card {
+        background: #ffffff;
+        box-shadow: 0 1px 0 rgba(60, 40, 20, 0.06);
+      }
+      .kitchen .hero {
+        grid-column: 1;
+        grid-row: 1 / 3;
+        background: #e9592c;
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .kitchen .on {
+        background: #ffe9c7;
+      }
+      .kitchen .off {
+        background: #f3eee8;
+      }
+
+      /* Hallway: dark */
+      body.hallway {
+        background: #12161c;
+        color: #eceff3;
+        grid-template-columns: 1fr 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .hallway .card {
+        background: #1c222b;
+      }
+      .hallway .hero {
+        grid-column: 1 / 3;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        background: linear-gradient(135deg, #2b3a55, #1c222b);
+      }
+      .hallway .ok {
+        background: rgba(94, 214, 166, 0.16);
+        color: #7be3b8;
+      }
+      .hallway .tile {
+        background: #252d38;
+      }
+      .avatar {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 22px;
+        color: #12161c;
+      }
+
+      /* Office: cool light */
+      body.office {
+        background: #eef2f7;
+        color: #18202b;
+        grid-template-columns: 1.3fr 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .office .card {
+        background: #fff;
+      }
+      .office .ev {
+        display: grid;
+        grid-template-columns: 90px 6px 1fr;
+        gap: 16px;
+        align-items: center;
+        font-size: 22px;
+        padding: 10px 0;
+      }
+      .office .ev time {
+        font-size: 19px;
+        opacity: 0.6;
+        font-weight: 500;
+      }
+      .office .ev i {
+        width: 6px;
+        height: 46px;
+        border-radius: 3px;
+      }
+      .office .ev small {
+        display: block;
+        font-size: 16px;
+        opacity: 0.6;
+        margin-top: 2px;
+      }
+
+      /* Bedroom: night */
+      body.bedroom {
+        background: #07090d;
+        color: #c9ced6;
+        grid-template-columns: 1fr;
+        place-items: center;
+        align-content: center;
+      }
+      .bedroom .clock {
+        font-size: 230px;
+        font-weight: 400;
+        color: #e6e2d8;
+      }
+      .bedroom .sub {
+        display: flex;
+        gap: 56px;
+        font-size: 28px;
+        margin-top: 34px;
+        justify-content: center;
+        opacity: 0.7;
+      }
+      .bedroom .sub span {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+    </style>
+  </head>
+  <body class="kitchen">
+    <script>
+      const which = location.hash.slice(1) || 'kitchen';
+      document.body.className = which;
+      const icon = {
+        sun: (c = '#FFC94A') =>
+          `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="${c}"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="30" y="4" width="4" height="10" rx="2" fill="${c}" transform="rotate(${a} 32 32)"/>`).join('')}</svg>`,
+        cloud: (c = '#fff', s = 64) =>
+          `<svg width="${s}" height="${s}" viewBox="0 0 64 64"><circle cx="20" cy="38" r="12" fill="${c}"/><circle cx="34" cy="30" r="16" fill="${c}"/><circle cx="46" cy="40" r="10" fill="${c}"/><rect x="20" y="38" width="26" height="12" fill="${c}"/></svg>`,
+        part: (s = 96) =>
+          `<svg width="${s}" height="${s}" viewBox="0 0 64 64"><circle cx="40" cy="24" r="12" fill="#FFD36B"/><circle cx="20" cy="42" r="11" fill="#fff"/><circle cx="33" cy="36" r="14" fill="#fff"/><circle cx="45" cy="44" r="9" fill="#fff"/><rect x="20" y="42" width="25" height="11" fill="#fff"/></svg>`,
+        bulb: (c) =>
+          `<svg width="30" height="30" viewBox="0 0 24 24"><path fill="${c}" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/></svg>`,
+        lock: (c) =>
+          `<svg width="30" height="30" viewBox="0 0 24 24"><path fill="${c}" d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>`,
+        alarm: (c) =>
+          `<svg width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="none" stroke="${c}" stroke-width="2"/><path d="M12 9v4l3 2" stroke="${c}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M4 5l3-2M20 5l-3-2" stroke="${c}" stroke-width="2" stroke-linecap="round"/></svg>`,
+        temp: (c) =>
+          `<svg width="30" height="34" viewBox="0 0 24 24"><path fill="none" stroke="${c}" stroke-width="2" d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/></svg>`,
+      };
+      const pages = {
+        kitchen: `
+    <div class="card hero">
+      <div><div class="clock">07:42</div><div class="date">Tuesday 15 December</div></div>
+      <div>
+        <div class="row">${icon.part(96)}<div><div style="font-size:64px;font-weight:600;line-height:1">4°</div><div style="font-size:22px;opacity:.85">Partly cloudy · feels 1°</div></div></div>
+        <div class="fc" style="opacity:.92"><div>Wed${icon.cloud('#fff', 44).replace('<svg', '<svg style="margin:8px auto 0"')}<b>5°</b></div><div>Thu${icon.sun('#FFE08A').replace('width="64" height="64"', 'width="44" height="44" style="margin:8px auto 0"')}<b>7°</b></div><div>Fri${icon.cloud('#fff', 44).replace('<svg', '<svg style="margin:8px auto 0"')}<b>3°</b></div><div>Sat${icon.sun('#FFE08A').replace('width="64" height="64"', 'width="44" height="44" style="margin:8px auto 0"')}<b>6°</b></div></div>
+      </div>
+    </div>
+    <div class="card"><div class="label">Timers</div>
+      <div class="big" style="margin-top:12px">12:30</div><div style="font-size:20px;opacity:.6">Oven · porridge</div>
+      <div style="height:8px;border-radius:4px;background:#F3EEE8;margin-top:18px"><div style="width:62%;height:100%;border-radius:4px;background:#E9592C"></div></div>
+      <div class="big" style="margin-top:22px;font-size:34px">03:05</div><div style="font-size:20px;opacity:.6">Tea</div></div>
+    <div class="card"><div class="label">Today</div>
+      <div class="list"><div>School run <span class="pill" style="background:#FFE9C7">08:10</span></div><div>Dentist, Ella <span class="pill" style="background:#F3EEE8">14:30</span></div><div>Paper bin out <span class="pill" style="background:#F3EEE8">Tonight</span></div></div></div>
+    <div class="card"><div class="label">Shopping list</div>
+      <div class="list"><div>Oat milk</div><div>Eggs</div><div>Coffee beans</div><div>Lemons</div></div></div>
+    <div class="card"><div class="label">Lights</div>
+      <div class="tiles"><div class="tile on">${icon.bulb('#E9592C')}Counter<small>80 %</small></div><div class="tile on">${icon.bulb('#E9592C')}Table<small>45 %</small></div><div class="tile off">${icon.bulb('#B9AEA3')}Window<small>Off</small></div><div class="tile off">${icon.bulb('#B9AEA3')}Hood<small>Off</small></div></div></div>`,
+        hallway: `
+    <div class="card hero">
+      <div><div class="clock" style="font-size:128px">07:42</div><div class="date">Tuesday 15 December</div></div>
+      <div class="row" style="align-items:center">${icon.cloud('#C9D3E2', 80)}<div><div style="font-size:54px;font-weight:600">6°</div><div style="font-size:20px;opacity:.7">Rain from 12:00</div></div></div>
+    </div>
+    <div class="card"><div class="label">House</div>
+      <div style="margin-top:18px" class="row">${icon.lock('#7BE3B8')}<span style="font-size:26px;font-weight:600">Front door locked</span></div>
+      <div style="margin-top:16px"><span class="pill ok">Alarm off</span></div>
+      <div class="list" style="margin-top:22px;font-size:20px"><div><span style="opacity:.7">Garage</span>Closed</div><div><span style="opacity:.7">Back door</span>Closed</div><div><span style="opacity:.7">Windows</span>All closed</div></div></div>
+    <div class="card"><div class="label">Who's home</div>
+      <div class="row" style="margin-top:20px;gap:18px">
+        <div style="text-align:center"><div class="avatar" style="background:#FFB86B">AN</div><div style="font-size:17px;margin-top:8px">Home</div></div>
+        <div style="text-align:center"><div class="avatar" style="background:#8FC7FF">JO</div><div style="font-size:17px;margin-top:8px">Home</div></div>
+        <div style="text-align:center"><div class="avatar" style="background:#C7B4FF">EL</div><div style="font-size:17px;margin-top:8px">Home</div></div>
+        <div style="text-align:center;opacity:.45"><div class="avatar" style="background:#9AA3AE">MA</div><div style="font-size:17px;margin-top:8px">Away</div></div>
+      </div><div style="font-size:20px;opacity:.7;margin-top:26px">Mads left at 07:10 · at work by 08:00</div></div>
+    <div class="card"><div class="label">Leaving?</div>
+      <div class="tiles"><div class="tile">${icon.bulb('#FFD36B')}All lights<small>6 on</small></div><div class="tile">${icon.lock('#9AA3AE')}Lock up<small>Arms alarm</small></div></div>
+      <div class="list" style="margin-top:22px"><div>Bus 14 <span class="pill" style="background:#2B3A55">07:51 · 9 min</span></div><div>Train to town <span class="pill" style="background:#252D38">08:04</span></div></div></div>
+    <div class="card"><div class="label">Bins</div>
+      <div class="list"><div>Paper <span class="pill" style="background:#2B3A55">Tomorrow</span></div><div>Food waste <span class="pill" style="background:#252D38">Thursday</span></div><div>Plastic <span class="pill" style="background:#252D38">Next week</span></div></div></div>`,
+        office: `
+    <div class="card" style="grid-row:1/3"><div class="row" style="justify-content:space-between"><div><div class="label">Calendar</div><div class="big" style="margin-top:6px">Tuesday 15</div></div><div class="clock" style="font-size:72px;opacity:.9">07:42</div></div>
+      <div style="margin-top:22px">
+        <div class="ev"><time>07:30</time><i style="background:#9BB5D6"></i><div style="opacity:.5">Gym<small>Skipped</small></div></div>
+        <div class="ev"><time>09:00</time><i style="background:#3E7BFA"></i><div><b style="font-weight:600">Design review</b><small>In 1 h 18 min · video call</small></div></div>
+        <div class="ev"><time>12:00</time><i style="background:#F2A541"></i><div>Lunch<small>Kitchen</small></div></div>
+        <div class="ev"><time>13:30</time><i style="background:#3E7BFA"></i><div>Focus time<small>Do not disturb</small></div></div>
+        <div class="ev"><time>15:00</time><i style="background:#43B581"></i><div>Call with the builder<small>Phone</small></div></div>
+        <div class="ev"><time>16:45</time><i style="background:#F2A541"></i><div>Pick up from football<small>Leave at 16:30</small></div></div>
+      </div></div>
+    <div class="card"><div class="label">Room</div>
+      <div class="row" style="margin-top:14px;gap:36px"><div><div class="big">21.4°</div><div style="font-size:19px;opacity:.6">Heating to 21°</div></div><div><div class="big">640</div><div style="font-size:19px;opacity:.6">CO₂ ppm · fresh</div></div></div>
+      <svg width="480" height="80" viewBox="0 0 480 80" style="margin-top:18px"><path d="M0 60 C60 58 90 40 140 44 S230 20 280 30 S380 52 480 26" fill="none" stroke="#3E7BFA" stroke-width="4" stroke-linecap="round"/><path d="M0 60 C60 58 90 40 140 44 S230 20 280 30 S380 52 480 26 V80 H0z" fill="#3E7BFA" fill-opacity=".1"/></svg></div>
+    <div class="card"><div class="label">Desk</div>
+      <div class="tiles"><div class="tile" style="background:#E3ECFF">${icon.bulb('#3E7BFA')}Desk lamp<small>Focus · 4000 K</small></div><div class="tile" style="background:#F1F4F8">${icon.bulb('#A9B4C2')}Ceiling<small>Off</small></div><div class="tile" style="background:#E3ECFF">${icon.temp('#3E7BFA')}Radiator<small>On</small></div><div class="tile" style="background:#F1F4F8">${icon.lock('#A9B4C2')}Do not disturb<small>13:30–15:00</small></div></div></div>`,
+        bedroom: `
+    <div style="text-align:center">
+      <div class="clock">07:42</div>
+      <div class="sub"><span>${icon.alarm('#E0B26B')}Next alarm Wed 06:45</span><span>${icon.temp('#8FA3B8')}18.5°</span><span>${icon.bulb('#5A6472')}Curtains open</span></div>
+    </div>`,
+      };
+      document.body.innerHTML = pages[which];
+    </script>
+  </body>
+</html>

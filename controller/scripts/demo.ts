@@ -9,7 +9,7 @@ import {
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FakeAgent } from '@panelkeeper/simulator';
+import { demoPicture, FakeAgent } from '@panelkeeper/simulator';
 import { buildController } from '../src/app.ts';
 import { hashSecret } from '../src/crypto.ts';
 import { settingsFromEnv } from '../src/settings.ts';
@@ -69,6 +69,8 @@ const agents = Array.from({ length: count }, (_, i) => {
           ]
         : undefined,
     touchIntervalS: 20,
+    // A dashboard on the screen instead of the test pattern, for the first four names.
+    screenPicture: demoPicture(name),
   });
 });
 await Promise.all(agents.map((a) => a.start()));

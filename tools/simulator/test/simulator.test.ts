@@ -201,6 +201,30 @@ describe('three simulated agents against the stub controller', () => {
     expect(img.height).toBe(200);
   });
 
+  it('shows its screen picture instead of the test pattern, cameras keep the pattern', async () => {
+    const red = Buffer.alloc(64 * 40 * 4);
+    for (let i = 0; i < red.length; i += 4) red.set([220, 30, 30, 255], i);
+    const pictured = makeAgent(5, {
+      screenPicture: jpeg.encode({ data: red, width: 64, height: 40 }, 90).data,
+    });
+    const applied = once(pictured, 'config');
+    await pictured.start();
+    await applied;
+    const id = pictured.deviceId!;
+    const capture = async (name: string, params: Record<string, unknown>) => {
+      ok(await stub.command(id, name, params));
+      const img = jpeg.decode(stub.devices.get(id)!.frames.at(-1)!.payload, { useTArray: true });
+      return { width: img.width, rgb: [...img.data.subarray(0, 3)] };
+    };
+    const screen = await capture('screen.capture', { maxWidth: 320, quality: 80 });
+    expect(screen.width).toBe(320);
+    const [r, g, b] = screen.rgb;
+    expect(r).toBeGreaterThan(180); // not dimmed, like a real screenshot
+    expect(r! - Math.max(g!, b!)).toBeGreaterThan(60);
+    const camera = await capture('camera.snapshot', { maxWidth: 320, quality: 80 });
+    expect(camera.rgb[0]! - Math.max(camera.rgb[1]!, camera.rgb[2]!)).toBeLessThan(60);
+  });
+
   it('streams camera frames while kept alive and stops on its own without keepalives', async () => {
     const id = a1.deviceId!;
     const streamId = mediaId();
