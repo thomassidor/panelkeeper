@@ -3,7 +3,7 @@ name: Release
 # Pushing a tag such as v0.2.0 publishes the controller image for amd64 and arm64 as
 # ghcr.io/<owner>/panelkeeper:0.2.0, :0.2 and :latest, and makes a GitHub Release from the
 # version's CHANGELOG.md section. Tablet software isn't published: every installation builds and
-# signs its own (docs/updates.md).
+# signs its own (docs/updates.md), on its own computer or with tablet-updates.yml in a fork.
 
 on:
   push:

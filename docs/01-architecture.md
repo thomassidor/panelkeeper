@@ -79,6 +79,7 @@ A command that changes something also covered by config (e.g. `display.setBright
    - A wildcard such as `*.home.example.com` covers the controller, later internal apps need no certificate change, and their names stay out of public Certificate Transparency logs.
    - Panelkeeper doesn't manage certificates itself; the reverse proxy (or whatever runs in front of the controller) does.
    - The hostname is fixed at the first enrollment: each tablet stores the controller URL. Choose it before enrolling tablets.
+4. **Updates built by CI are a fork's business** (December 2026). Every installation signs its own updates, so this repository can't publish tablet builds. `.github/workflows/tablet-updates.yml` builds and signs them with keys the fork stores as repository secrets (`PK_SIGNING_KEY`, and for Android `PK_ANDROID_KEYSTORE` and `PK_ANDROID_KEYSTORE_PROPERTIES`), by the same `release:linux` and `release:android` a person runs. It runs only when someone starts it (`workflow_dispatch`): a push or a tag never signs anything, and this repository, which has no keys, never runs it unasked. The keys are written to files for the run only. The `.pkupdate` files are the run's artifacts, not a GitHub Release, because the updates are for one installation. A run with throwaway keys tries the workflow without any secrets.
 
 ## Security model
 
