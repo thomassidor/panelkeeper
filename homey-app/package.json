@@ -10,6 +10,6 @@
   },
   "devDependencies": {
     "@types/homey": "npm:homey-apps-sdk-v3-types@^1.8.4",
-    "typescript": "~6.0.3"
+    "typescript": "~7.0.2"
   }
 }
