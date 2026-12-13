@@ -35,6 +35,8 @@ export class Panels extends EventEmitter<PanelEvents> {
     /** First wait before reconnecting; doubles every time. */
     retryMs: 1_000,
     retryMaxMs: 60_000,
+    /** A stream that lasted this long, or brought an event, starts the backoff over. */
+    steadyMs: 30_000,
     /** The controller sends something at least every 25 s. */
     silenceMs: 70_000,
     /** Events older than this, received after a reconnect, start no Flows. */
@@ -97,13 +99,17 @@ export class Panels extends EventEmitter<PanelEvents> {
   }
 
   private async follow(client: ControllerClient, stopped: AbortSignal): Promise<void> {
-    for (let attempt = 0; !stopped.aborted; attempt++) {
+    // Failed connections in a row; one that opens and ends at once counts too.
+    let failures = 0;
+    while (!stopped.aborted) {
       const silence = new AbortController();
       let timer: NodeJS.Timeout | undefined;
       const heard = () => {
         clearTimeout(timer);
         timer = setTimeout(() => silence.abort(), this.timing.silenceMs);
       };
+      let opened: number | null = null;
+      let steady = false;
       try {
         heard();
         const signal = AbortSignal.any([stopped, silence.signal]);
@@ -115,11 +121,14 @@ export class Panels extends EventEmitter<PanelEvents> {
         await this.refresh(client);
         if (stopped.aborted) return;
         this.isUp();
-        attempt = 0;
+        opened = Date.now();
         const parser = new SseParser();
         for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
           heard();
-          for (const e of parser.push(chunk)) await this.onEvent(client, e, stopped);
+          for (const e of parser.push(chunk)) {
+            steady = true;
+            await this.onEvent(client, e, stopped);
+          }
         }
         this.isDown('the connection ended');
       } catch (err) {
@@ -127,9 +136,13 @@ export class Panels extends EventEmitter<PanelEvents> {
         this.isDown(err instanceof Error ? err.message : String(err));
       } finally {
         clearTimeout(timer);
+        // Closes the stream if it is still open, e.g. when fetching the panels failed.
+        silence.abort();
       }
+      if (steady || (opened !== null && Date.now() - opened >= this.timing.steadyMs)) failures = 0;
       const { retryMs, retryMaxMs } = this.timing;
-      const wait = Math.min(retryMs * 2 ** Math.min(attempt, 10), retryMaxMs);
+      const wait = Math.min(retryMs * 2 ** Math.min(failures, 10), retryMaxMs);
+      failures++;
       await sleep(wait * (0.8 + Math.random() * 0.4), stopped);
     }
   }

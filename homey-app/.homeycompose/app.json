@@ -35,6 +35,7 @@
   "support": "https://github.com/thomassidor/panelkeeper/issues",
   "bugs": { "url": "https://github.com/thomassidor/panelkeeper/issues" },
   "api": {
+    "connection": { "method": "GET", "path": "/connection" },
     "test": { "method": "POST", "path": "/test" }
   }
 }
