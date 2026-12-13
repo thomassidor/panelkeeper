@@ -81,6 +81,8 @@ All notable changes are listed here. The format follows
 - Linux: new installs leave out the unused `v4l-utils` and `jq` packages.
 - Linux installer: `build.sh` refuses an `http://` controller address, over which the tablet
   would send its setup code and credentials unencrypted, unless you pass `--insecure`.
+- Linux: a USB keyboard at the tablet types with the layout chosen at install (`PK_KEYBOARD`), not
+  always US.
 
 ## [0.2.0] - 2026-12-13
 

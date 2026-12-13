@@ -1,7 +1,21 @@
 #!/bin/sh
 # Prints the sway config for the kiosk (docs/04-agent-linux.md Decision 24). Reads PK_ROTATION;
-# PK_SYS points at another /sys for tests.
+# PK_SYS and PK_KEYBOARD_FILE point at another /sys and /etc/default/keyboard for tests.
 sys=${PK_SYS:-/sys}
+keyboard_file=${PK_KEYBOARD_FILE:-/etc/default/keyboard}
+
+# A value from /etc/default/keyboard, which the installer writes from PK_KEYBOARD. Read, not
+# sourced, and only names xkb could know: anything else leaves sway's default (us).
+xkb() {
+  [ -r "$keyboard_file" ] || return 0
+  value=$(sed -n "s/^$1=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" "$keyboard_file" | tail -n 1)
+  case "$value" in
+    *[!a-z0-9_,-]*) ;;
+    *) printf '%s' "$value" ;;
+  esac
+}
+layout=$(xkb XKBLAYOUT)
+variant=$(xkb XKBVARIANT)
 
 # PK_ROTATION turns the picture clockwise, and so does sway's output transform.
 case "${PK_ROTATION:-normal}" in
@@ -36,5 +50,10 @@ CONFIG
 if [ -n "$panel" ]; then
   echo "input type:touch map_to_output $panel"
   echo "input type:tablet_tool map_to_output $panel"
+fi
+# A USB keyboard at the tablet types what its keys say.
+if [ -n "$layout" ]; then
+  echo "input type:keyboard xkb_layout $layout"
+  [ -z "$variant" ] || echo "input type:keyboard xkb_variant $variant"
 fi
 echo "exec /opt/panelkeeper/bin/kiosk-session"

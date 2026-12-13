@@ -12,16 +12,21 @@ SCRIPT = Path(__file__).resolve().parent.parent / "rootfs/opt/panelkeeper/bin/ki
 
 @unittest.skipUnless(shutil.which("sh"), "needs a POSIX shell")
 class KioskConfigTest(unittest.TestCase):
-    def config(self, rotation="normal", connectors=None):
-        """The config's lines, for `connectors` ({"card1-eDP-1": "connected", ...}) in /sys."""
+    def config(self, rotation="normal", connectors=None, keyboard=None):
+        """The config's lines, for `connectors` ({"card1-eDP-1": "connected", ...}) in /sys and
+        `keyboard` as /etc/default/keyboard (None: no such file)."""
         with tempfile.TemporaryDirectory() as tmp:
             for name, status in (connectors or {}).items():
                 d = Path(tmp) / "class/drm" / name
                 d.mkdir(parents=True)
                 (d / "status").write_text(f"{status}\n")
+            keyboard_file = Path(tmp, "keyboard")
+            if keyboard is not None:
+                keyboard_file.write_text(keyboard)
             out = subprocess.run(
                 ["sh", str(SCRIPT)],
-                env={**os.environ, "PK_SYS": tmp, "PK_ROTATION": rotation},
+                env={**os.environ, "PK_SYS": tmp, "PK_ROTATION": rotation,
+                     "PK_KEYBOARD_FILE": str(keyboard_file)},
                 capture_output=True,
                 text=True,
                 check=True,
@@ -57,3 +62,19 @@ class KioskConfigTest(unittest.TestCase):
         self.assertEqual([line for line in lines if line.startswith("exec")], ["exec /opt/panelkeeper/bin/kiosk-session"])
         self.assertIn("xwayland disable", lines)
         self.assertIn("swaynag_command -", lines)
+
+    def test_uses_the_installed_keyboard_layout(self):
+        # As Ubuntu's installer writes it from autoinstall's keyboard.layout (PK_KEYBOARD).
+        lines = self.config(keyboard='XKBMODEL="pc105"\nXKBLAYOUT="dk"\nXKBVARIANT=""\nXKBOPTIONS=""\n')
+        self.assertIn("input type:keyboard xkb_layout dk", lines)
+        self.assertFalse([line for line in lines if "xkb_variant" in line])
+
+    def test_and_its_variant(self):
+        lines = self.config(keyboard='XKBLAYOUT="de"\nXKBVARIANT="nodeadkeys"\n')
+        self.assertIn("input type:keyboard xkb_layout de", lines)
+        self.assertIn("input type:keyboard xkb_variant nodeadkeys", lines)
+
+    def test_sways_default_without_a_layout(self):
+        for keyboard in [None, "", 'XKBLAYOUT="dk; exec reboot"\n', "XKBLAYOUT=$(reboot)\n"]:
+            with self.subTest(keyboard=keyboard):
+                self.assertFalse([line for line in self.config(keyboard=keyboard) if "xkb_" in line])
