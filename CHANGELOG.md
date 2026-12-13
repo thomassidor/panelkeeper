@@ -76,6 +76,8 @@ All notable changes are listed here. The format follows
   panels fails, and backs off from a proxy that closes the event stream at once.
 - Docker: the compose file drops all Linux capabilities and sets no-new-privileges; copy those
   lines into your own compose file.
+- Linux: a Bluetooth keyboard's, mouse's or pen's battery is no longer reported as the tablet's
+  battery.
 
 ## [0.2.0] - 2026-12-13
 
