@@ -155,8 +155,8 @@ class CameraStreamer(private val context: Context) {
             }
         } catch (e: Exception) {
             this.analysis = null
-            // onMain gives up after a while, but the bind is still queued and would leave the
-            // camera on with nobody watching. This runs after it.
+            // onMain gives up after a while. A bind that started anyway would leave the camera on
+            // with nobody watching; this runs after it.
             Panel.main.post {
                 provider.unbindAll()
                 owner.registry.currentState = Lifecycle.State.CREATED
@@ -189,18 +189,22 @@ class CameraStreamer(private val context: Context) {
             }
         }
         if (pictures.isEmpty()) return
+        // A new bitmap every time: recycled here, not left to the garbage collector.
         val full = image.toBitmap()
-        for (viewer in pictures) {
-            val width = minOf(viewer.options.maxWidth, full.width)
-            val height = (full.height * width / full.width).coerceAtLeast(1)
-            val picture = if (width ==
-                full.width
-            ) {
-                full.copy(Bitmap.Config.ARGB_8888, false)
-            } else {
-                Bitmap.createScaledBitmap(full, width, height, true)
+        try {
+            for (viewer in pictures) {
+                val quality = viewer.options.quality
+                val width = minOf(viewer.options.maxWidth, full.width)
+                val jpeg = if (width == full.width) {
+                    full.jpeg(quality)
+                } else {
+                    val height = (full.height * width / full.width).coerceAtLeast(1)
+                    Bitmap.createScaledBitmap(full, width, height, true).toJpeg(quality)
+                }
+                viewer.onFrame(jpeg, now)
             }
-            viewer.onFrame(picture.toJpeg(viewer.options.quality), now)
+        } finally {
+            full.recycle()
         }
     }
 

@@ -42,9 +42,11 @@ class ScreenCapture {
     }
 }
 
-internal fun Bitmap.toJpeg(quality: Int): ByteArray {
+internal fun Bitmap.toJpeg(quality: Int): ByteArray = jpeg(quality).also { recycle() }
+
+/** Like [toJpeg], but leaves the bitmap to the caller. */
+internal fun Bitmap.jpeg(quality: Int): ByteArray {
     val out = ByteArrayOutputStream()
     compress(Bitmap.CompressFormat.JPEG, quality, out)
-    recycle()
     return out.toByteArray()
 }
