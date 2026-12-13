@@ -40,6 +40,7 @@ The agent opens the WebSocket with header `Authorization: Bearer <deviceId>:<dev
 
 ### 1.3 Keepalive and reconnect
 - WebSocket ping every 20 s from the controller; agent considered offline after 45 s without pong.
+- The other way round, an agent that hears nothing from the controller (no ping, no message) for 45 s drops the connection and reconnects with backoff, so a controller that vanished without closing (a power cut, a changed route) is noticed in under a minute, not when TCP gives up.
 - Agent reconnects with exponential backoff: 1 s, 2 s, 4 s … capped at 60 s, with ±20 % jitter.
 - On reconnect the controller re-sends `config` and the agent sends a full `state`.
 

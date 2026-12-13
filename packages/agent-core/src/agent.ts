@@ -106,6 +106,8 @@ export class AgentCore extends EventEmitter {
   private telemetryTimer: NodeJS.Timeout | null = null;
   private patchTimer: NodeJS.Timeout | null = null;
   private fullStateTimer: NodeJS.Timeout | null = null;
+  /** Fires when the controller has gone quiet for too long: the connection is dead. */
+  private silenceTimer: NodeJS.Timeout | null = null;
   private readonly logLines: string[] = [];
   readonly context: AgentContext;
 
@@ -256,9 +258,23 @@ export class AgentCore extends EventEmitter {
     });
     this.ws = ws;
     let accepted = false;
+    // The controller pings every 20 s. Without that, a connection whose other end vanished
+    // (a power cut, a changed route) would look alive until TCP gave up, many minutes later.
+    const heard = () => {
+      if (this.silenceTimer) clearTimeout(this.silenceTimer);
+      this.silenceTimer = setTimeout(() => {
+        if (this.ws !== ws) return;
+        this.log(
+          `no word from the controller for ${this.timing.offlineAfterMs / 1000}s; reconnecting`,
+        );
+        ws.terminate();
+      }, this.timing.offlineAfterMs);
+    };
+    ws.on('ping', heard);
 
     ws.on('open', () => {
       if (this.ws !== ws) return;
+      heard();
       this.attempt = 0;
       this.log(`connected to ${wsUrl}`);
       this.sendHello();
@@ -270,6 +286,7 @@ export class AgentCore extends EventEmitter {
       this.emit('connected');
     });
     ws.on('message', (data, isBinary) => {
+      heard();
       if (isBinary) return;
       const buf = Array.isArray(data)
         ? Buffer.concat(data)
@@ -349,8 +366,10 @@ export class AgentCore extends EventEmitter {
   private clearConnectionTimers(): void {
     if (this.patchTimer) clearTimeout(this.patchTimer);
     if (this.fullStateTimer) clearInterval(this.fullStateTimer);
+    if (this.silenceTimer) clearTimeout(this.silenceTimer);
     this.patchTimer = null;
     this.fullStateTimer = null;
+    this.silenceTimer = null;
   }
 
   // ------------------------------------------------------------------ outgoing

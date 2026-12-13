@@ -53,6 +53,8 @@ export interface StubControllerOptions {
   host?: string;
   /** Override protocol timings (tests use short ones). */
   helloTimeoutMs?: number;
+  /** How often to ping agents, as a real controller does; 0 = never. */
+  pingIntervalMs?: number;
   log?: (line: string) => void;
 }
 
@@ -270,6 +272,8 @@ export class StubController extends EventEmitter {
       this.opts.helloTimeoutMs ?? Timing.helloTimeoutMs,
     );
     let greeted = false;
+    const pingMs = this.opts.pingIntervalMs ?? Timing.pingIntervalMs;
+    const pinger = pingMs > 0 ? setInterval(() => ws.ping(), pingMs) : null;
 
     ws.on('message', (data, isBinary) => {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
@@ -316,6 +320,7 @@ export class StubController extends EventEmitter {
 
     ws.on('close', () => {
       clearTimeout(helloTimer);
+      if (pinger) clearInterval(pinger);
       if (dev.ws === ws) {
         dev.ws = null;
         this.log(`${dev.name} offline`);
