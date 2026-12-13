@@ -166,3 +166,15 @@ export const COMMAND_NAMES = Object.keys(Commands) as CommandName[];
 export function isKnownCommand(name: string): name is CommandName {
   return Object.hasOwn(Commands, name);
 }
+
+/**
+ * Commands that skip the per-device queue (§5): controller and agent run them as they arrive.
+ * A stream must start and stop while a slow command runs, and an update must not wait behind one.
+ */
+export const INTERLEAVING_COMMANDS: ReadonlySet<string> = new Set([
+  'screen.stream.start',
+  'screen.stream.stop',
+  'camera.stream.start',
+  'camera.stream.stop',
+  'agent.update',
+]);

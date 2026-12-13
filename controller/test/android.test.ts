@@ -126,16 +126,6 @@ describe('hosting the app', () => {
   };
   const CHECKSUM = 'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM';
 
-  it('refuses an unknown Wi-Fi security type before making a setup code', async () => {
-    const before = env.c.store.listEnrollmentTokens().length;
-    const res = await env.api('/api/v1/enrollment-tokens', {
-      method: 'POST',
-      json: { label: 'hall', platform: 'android', wifi: { ssid: 'Net', security: 'WPA9' } },
-    });
-    expect(res.status).toBe(400);
-    expect(env.c.store.listEnrollmentTokens()).toHaveLength(before);
-  });
-
   it('has nothing to offer before an upload, and the QR code says so', async () => {
     expect((await download()).status).toBe(404);
     const { payload, warnings } = await qr();
@@ -157,6 +147,23 @@ describe('hosting the app', () => {
     expect(warnings.join()).not.toContain('No Android app');
     const info = (await (await env.api('/api/v1/info')).json()) as Record<string, unknown>;
     expect(info.androidSignatureChecksum).toBe(checksum('cert'));
+  });
+
+  it('refuses an unknown Wi-Fi security with a 400, and makes no setup code', async () => {
+    const list = async () =>
+      ((await (await env.api('/api/v1/enrollment-tokens')).json()) as { tokens: unknown[] }).tokens;
+    const before = (await list()).length;
+    const res = await env.api('/api/v1/enrollment-tokens', {
+      method: 'POST',
+      json: {
+        label: 'kitchen',
+        platform: 'android',
+        wifi: { ssid: 'Example-Panels', security: 'WPA3' },
+      },
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('invalid_request');
+    expect((await list()).length).toBe(before);
   });
 
   it('refuses an Android update that is not a signed app', async () => {

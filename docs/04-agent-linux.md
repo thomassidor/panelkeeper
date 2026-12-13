@@ -58,7 +58,7 @@ systemd
  └── panelkeeper-update-recover.service → update.py at boot, before the agent: undoes an update a power cut interrupted
 ```
 - Chrome flags (`kiosk-session`): `--kiosk --ozone-platform=wayland --user-data-dir=/var/lib/panelkeeper-kiosk/chrome --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --force-device-scale-factor=<PK_ZOOM> --noerrdialogs --disable-session-crashed-bubble --disable-infobars --no-first-run --no-default-browser-check --password-store=basic --overscroll-history-navigation=0 --disable-pinch --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000`. Touch works without `--touch-events`.
-- Initial URL: a local status page served by the agent on `127.0.0.1:8471` ("Connecting to controller…", device name, IP). The agent navigates to the configured URL once config arrives.
+- Initial URL: a local status page served by the agent on `127.0.0.1:8471` ("Connecting to controller…", device name, IP). The agent navigates to the configured URL once config arrives. When the controller turns the panel away (close code 4003 "Panel not registered" or 4010 "Update required", `02-protocol.md` §1) the status page covers the configured one again, until the controller accepts the panel.
 - Screen rotation: from config `linux.rotation` (`normal|90|180|270`, turning the picture clockwise), set in sway's config when the kiosk starts, with the touchscreen turned to match (Decision 24). A tablet's accelerometer is ignored in v1.
 
 ## Part C — Agent (`agent-linux/`)
@@ -85,7 +85,7 @@ Node.js 24 LTS, TypeScript, shares `packages/protocol`.
 The agent reads the touchscreen's evdev device all the time (`/dev/input/event*`, read by a `cat` process and parsed by the agent, Decision 17). Every touch updates `lastInteractionAt` and emits `event touch` (at most one per 10 s). When the screen is "off" (backlight 0 and the black overlay, Decision 6) and config `display.wakeOnTouch` is true, a touch turns it on; with `wakeOnTouch` false the screen stays off.
 
 ### Updates
-The agent downloads an update to `/var/lib/panelkeeper` and leaves a request; the root updater (`/opt/panelkeeper/lib/update.py`, Decision 18) installs it. The updater refuses a package over 1 GB, a version that is already installed, and any update when `/opt/panelkeeper` has less than 600 MB free. It checks the signature, unpacks the release, installs its system files, switches `current` and restarts the agent. It restarts the kiosk only if the release changed or removed a system file. Then the update must pass two checks, or everything is put back and the old version reports `agent.updateFailed`:
+The agent downloads an update to `/var/lib/panelkeeper` and leaves a request; the root updater (`/opt/panelkeeper/lib/update.py`, Decision 18) installs it. The updater refuses a package over 1 GB, a version that is already installed, a package without `rootfs/opt/panelkeeper/update-key.pem` (its system files replace the tablet's, key included), and any update when `/opt/panelkeeper` has less than 600 MB free. It checks the signature, unpacks the release, installs its system files, switches `current` and restarts the agent. It restarts the kiosk only if the release changed or removed a system file. Then the update must pass two checks, or everything is put back and the old version reports `agent.updateFailed`:
 - the new agent must be accepted by the controller within 60 seconds;
 - if the kiosk was restarted, it must still be running, without having restarted again, about 10 seconds after the switch.
 

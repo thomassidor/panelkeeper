@@ -376,14 +376,16 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     if (body.platform !== 'linux' && body.platform !== 'android') {
       throw new HttpError(400, 'invalid_request', 'platform must be linux or android');
     }
-    const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+    // The Wi-Fi password only lives in this response's QR code; it is never stored.
     const wifi = {
       ssid: typeof body.wifi?.ssid === 'string' ? body.wifi.ssid : undefined,
       password: typeof body.wifi?.password === 'string' ? body.wifi.password : undefined,
       security: typeof body.wifi?.security === 'string' ? body.wifi.security : undefined,
     };
-    // Checked before a setup code is made, so a bad value doesn't leave an unused one behind.
-    if (body.platform === 'android' && wifi.ssid) wifiSecurity(wifi);
+    // Checked before the code is made, so a refused request leaves none behind.
+    if (body.platform === 'android' && wifi.ssid && !wifiSecurity(wifi))
+      throw new HttpError(400, 'invalid_request', 'wifi.security must be WPA, WEP or NONE');
+    const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
     const created = c.devices.createEnrollmentToken({
       label,
       platform: body.platform,
@@ -408,7 +410,6 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     if (body.platform === 'linux') {
       result.linux = linuxInstallerValues(c.settings, created.token, label);
     } else {
-      // The Wi-Fi password only lives in this response's QR code; it is never stored.
       const checksum = await c.artifacts.androidSignatureChecksum();
       result.androidQr = await androidProvisioningQr(
         c.settings,

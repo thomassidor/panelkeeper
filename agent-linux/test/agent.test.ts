@@ -258,6 +258,22 @@ describe('Linux agent', () => {
     expect(agent.state.kiosk.url).toBe('https://example.com/');
   });
 
+  it('covers the page with the status page while the controller turns it away, then goes back', async () => {
+    await until(() => chrome.url === 'https://example.com/', 'configured page');
+    await driver.kiosk.showStatusPage(true);
+    expect(chrome.url).toBe('http://127.0.0.1:8471/');
+    // The status page loading doesn't send it back to the configured page, nor does a reload.
+    chrome.lateStartPage('http://127.0.0.1:8471/');
+    await driver.kiosk.navigate('https://example.com/');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(chrome.url).toBe('http://127.0.0.1:8471/');
+    await driver.kiosk.showStatusPage(false);
+    await until(
+      () => chrome.url === 'https://example.com/' && agent.state.kiosk.loaded,
+      'configured page again',
+    );
+  });
+
   it("shows its own error page when the page doesn't load, and loads it again on Try now", async () => {
     const page = 'https://unreachable.example/dash';
     expect((await cmd('kiosk.loadUrl', { url: page })).ok).toBe(true);

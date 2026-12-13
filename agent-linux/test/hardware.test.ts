@@ -288,17 +288,25 @@ describe('system', () => {
     const slow = await runCommand([node, '-e', 'setTimeout(() => {}, 5000)'], 200, false);
     expect(slow.exitCode).toBeNull();
     expect(slow.stderr).toMatch(/killed after 200 ms/);
-    const chatty = await runCommand(
-      [node, '-e', 'process.stdout.write("x".repeat(2e6))'],
-      5000,
-      false,
-    );
-    expect(chatty.exitCode).toBeNull();
-    expect(chatty.stderr).toMatch(/more than \d+ bytes of output/);
-    expect(chatty.stderr).not.toMatch(/killed after/);
     await expect(runCommand(['no-such-binary-pk'], 1000, false)).rejects.toMatchObject({
       code: 'invalid_params',
     });
+  });
+
+  it('stops a command that writes too much, and says so rather than blaming the timeout', async () => {
+    const loud = await runCommand(
+      [
+        process.execPath,
+        '-e',
+        'process.stdout.write("x".repeat(400_000)); setTimeout(() => {}, 5000)',
+      ],
+      10_000,
+      false,
+    );
+    expect(loud.exitCode).toBeNull();
+    expect(loud.stdout.length).toBe(64 * 1024);
+    expect(loud.stderr).toMatch(/stopped: more than 256 KB of output/);
+    expect(loud.stderr).not.toMatch(/killed after/);
   });
 
   it('runs root commands through systemd-run, outside the agent sandbox, with the timeout', () => {

@@ -1,5 +1,4 @@
 import QRCode from 'qrcode';
-import { HttpError } from './errors.ts';
 import type { Settings } from './settings.ts';
 
 export const ANDROID_PACKAGE = 'com.thomassidor.panelkeeper';
@@ -11,12 +10,10 @@ export interface WifiInput {
   security?: string;
 }
 
-/** The QR code's Wi-Fi security type; a 400 for one Android doesn't know. */
-export function wifiSecurity(wifi: WifiInput): string {
+/** The QR code's Wi-Fi security type: WPA, WEP or NONE (from the password when not given). */
+export function wifiSecurity(wifi: WifiInput): 'WPA' | 'WEP' | 'NONE' | null {
   const security = (wifi.security ?? (wifi.password ? 'WPA' : 'NONE')).toUpperCase();
-  if (!['WPA', 'WEP', 'NONE'].includes(security))
-    throw new HttpError(400, 'invalid_request', 'wifi.security must be WPA, WEP or NONE');
-  return security;
+  return security === 'WPA' || security === 'WEP' || security === 'NONE' ? security : null;
 }
 
 /**
@@ -45,6 +42,7 @@ export async function androidProvisioningQr(
   };
   if (wifi.ssid) {
     const security = wifiSecurity(wifi);
+    if (!security) throw new Error('wifi.security must be WPA, WEP or NONE');
     payload['android.app.extra.PROVISIONING_WIFI_SSID'] = wifi.ssid;
     payload['android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE'] = security;
     if (wifi.password) payload['android.app.extra.PROVISIONING_WIFI_PASSWORD'] = wifi.password;

@@ -63,20 +63,19 @@ export function runCommand(
           reject(new CommandError('forbidden', 'execAsRoot needs /etc/sudoers.d/panelkeeper-exec'));
           return;
         }
-        // Node kills the command, and says `killed`, for too much output as well as for time.
-        const tooMuch =
-          (err as { code?: unknown } | null)?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
-        const killed = err && 'killed' in err && err.killed;
+        // Node stops a command that writes more than maxBuffer, as it does one that runs too long.
+        const tooLoud = err?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+        const killed = tooLoud || (err && 'killed' in err && err.killed);
         const exitCode = err ? (typeof err.code === 'number' ? err.code : null) : 0;
-        const why = tooMuch
-          ? `\n[stopped: more than ${MAX_OUTPUT * 4} bytes of output]`
+        const note = tooLoud
+          ? `\n[stopped: more than ${(MAX_OUTPUT * 4) / 1024} KB of output]`
           : killed
             ? `\n[killed after ${timeoutMs} ms]`
             : '';
         resolve({
-          exitCode: killed || tooMuch ? null : exitCode,
+          exitCode: killed ? null : exitCode,
           stdout: stdout.slice(-MAX_OUTPUT),
-          stderr: `${stderr}${why}`.slice(-MAX_OUTPUT),
+          stderr: `${stderr}${note}`.slice(-MAX_OUTPUT),
         });
       },
     );

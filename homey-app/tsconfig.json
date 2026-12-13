@@ -8,5 +8,5 @@
     "rootDir": ".",
     "outDir": ".homeybuild"
   },
-  "include": ["app.ts", "api.ts", "lib", "drivers"]
+  "include": ["app.ts", "api.ts", "lib", "drivers", "widgets"]
 }

@@ -6,6 +6,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import {
   CloseCode,
   Commands,
+  INTERLEAVING_COMMANDS,
   SUPPORTED_PROTOCOL_VERSIONS,
   Timing,
   applyStatePatch,
@@ -426,7 +427,7 @@ export class AgentHub extends EventEmitter {
 
     const timeoutMs = opts.timeoutMs ?? Timing.defaultCommandTimeoutMs;
     const run = () => this.roundTrip(deviceId, name, params, timeoutMs);
-    const interleave = /^(screen|camera)\.stream\.|^agent\.update$/.test(name);
+    const interleave = INTERLEAVING_COMMANDS.has(name);
     const promise = interleave ? run() : (conn.queue = conn.queue.catch(() => undefined).then(run));
 
     let outcome: CommandOutcome | undefined;

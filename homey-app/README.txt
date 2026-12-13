@@ -1,3 +1,3 @@
-Panelkeeper puts the tablets on your walls in Homey. See what each one shows and what its camera sees, dim it or turn its screen off for the night, send it to another page, and let it start Flows when someone touches it or walks past.
+Panelkeeper puts the tablets on your walls in Homey. See what each one shows and what its camera sees, dim it or turn its screen off for the night, send it to another page, keep an eye on all of them from a dashboard widget, and let them start Flows when someone touches one or walks past.
 
 Panelkeeper is free, open-source software that you run yourself: a controller on your own network looks after the tablets, which run Linux or Android as full-screen kiosks, and this app talks only to that controller, never to the internet. You need a running Panelkeeper controller and an API token from its admin page; the setup guide is under the website link below.

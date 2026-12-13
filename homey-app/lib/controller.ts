@@ -93,8 +93,16 @@ export class ControllerClient {
   }
 
   /** A JPEG of the screen or from a camera, taken now. */
-  async picture(id: string, source: 'screen' | 'camera', cameraId?: string): Promise<Buffer> {
-    const query = new URLSearchParams({ maxWidth: '1280', ...(cameraId ? { cameraId } : {}) });
+  async picture(
+    id: string,
+    source: 'screen' | 'camera',
+    cameraId?: string,
+    maxWidth = 1280,
+  ): Promise<Buffer> {
+    const query = new URLSearchParams({
+      maxWidth: String(maxWidth),
+      ...(cameraId ? { cameraId } : {}),
+    });
     const res = await this.request('GET', `/devices/${id}/${source}.jpg?${query.toString()}`);
     return Buffer.from(await res.arrayBuffer());
   }
