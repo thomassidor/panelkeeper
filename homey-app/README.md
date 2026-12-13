@@ -9,19 +9,26 @@ address (and port 8554 for live video).
 
 ## Install
 
-From the Homey App Store, or from this folder with the [Homey CLI](https://apps.developer.homey.app/the-basics/getting-started):
+From the Homey App Store, or from a checkout of this repo with the
+[Homey CLI](https://apps.developer.homey.app/the-basics/getting-started):
 
 ```sh
 npm install -g homey
 homey login
+pnpm install                       # at the repo root, once: the app is built with TypeScript
 cd homey-app && homey app install
 ```
 
 ## Set up
 
-1. In the controller's admin page: **Settings → Homey and other apps**, make a token named `homey`.
+1. In the controller's admin page: **Settings → Homey and other apps**, make a token named `homey`
+   and copy it (it is shown only once), and the address shown above it.
+
+   <img src="../docs/images/settings.png" alt="The controller's Settings page: Homey and other apps, with the address, a token name field and Create token" width="640">
+
 2. In Homey: **Apps → Panelkeeper → Configure app**. Enter the controller's address
-   (`https://panelkeeper.example.com`) and the token, then **Test and save**.
+   (`https://panelkeeper.example.com`) and the token, then **Test and save**. It saves only if
+   Homey can reach the controller with that token.
 3. **Devices → + → Panelkeeper → Panel**, and pick the tablets.
 
 ## What you get
@@ -30,10 +37,16 @@ Each tablet is a device with:
 
 - the screen on/off and its brightness (`onoff`, `dim`);
 - battery level, low battery and charging;
-- the screen and the camera as pictures, and the camera as live video;
-- a motion sensor that turns on when the tablet's camera sees a person, while person detection is
-  on in the device settings;
-- device settings for the page it shows, its brightness, a night schedule and the screen-off mode.
+- the screen as a picture, and each camera as live video where the controller has live video on
+  (`PK_RTSP_PORT`), otherwise as a picture;
+- a motion sensor (on every panel with a camera) that turns on when the camera sees a person,
+  while person detection is on in the device settings;
+- device settings for the page it shows, its brightness, dimming at night, the screen-off mode,
+  where camera video is encoded, and person detection (which camera, where it runs, whether it
+  wakes the screen).
+
+If Homey can't reach the controller, the panels show *Can’t reach the Panelkeeper controller*; a
+panel that is off shows *The panel is offline*.
 
 Flow cards:
 

@@ -6,9 +6,14 @@ Check the current Homey SDK documentation before implementing — in particular 
 
 ## 1. Settings and connection
 
-- App settings page: controller URL, API token, "Test connection" button (calls `GET /api/v1/devices`).
+- App settings page: controller address (`https://`, or `http://`), API token, and a **Test and save** button. It calls `GET /api/v1/devices` with them and saves them only if that works; then it says how many panels it found.
 - The app holds one long-lived SSE connection to `/api/v1/events` with `Last-Event-ID` resume and backoff (1 s → 60 s).
-- If the controller is unreachable, all devices are marked unavailable with message "Controller offline".
+- A panel that can't be used is unavailable, with one of these messages (`lib/panels.ts`):
+  - "Set up Panelkeeper in the app’s settings": no address or token saved yet.
+  - "Connecting…": while the app first connects.
+  - "Can’t reach the Panelkeeper controller": the first connection failed, or a working one has been gone for 20 s (Decision 3).
+  - "This panel was removed from Panelkeeper": the controller no longer lists it.
+  - "The panel is offline": the controller says so. A panel that was online gets 20 s first (Decision 3).
 
 ## 2. Driver `panel`
 
@@ -25,30 +30,29 @@ Pair view `list_devices` → `GET /api/v1/devices` → one Homey device per tabl
 | `panel_charging` (custom, boolean, read-only) | `state.battery.charging` |
 | `panel_url` (custom, string, read-only, not shown on the device: Homey does not wrap long text, which breaks the layout) | `state.kiosk.url` |
 | `measure_temperature` | `state.battery.temperatureC` (optional; hide if null) |
-| `alarm_motion` | The `person` event: on when someone comes, off once nobody has been seen for 10 seconds. Only on panels with a camera, and only while person detection is on in the settings |
+| `alarm_motion` | The `person` event: on when someone comes, off once nobody has been seen for 10 seconds. Added to every panel with a camera; it only changes while person detection is on in the settings |
 
-Availability: `setUnavailable("Tablet offline")` on `device.offline`, `setAvailable()` on `device.online`.
+Availability: `setUnavailable(<message>)` with the messages in §1, `setAvailable()` once the panel is online and the controller reachable.
 
 ### Camera images
-- `screen` image: `this.homey.images.createImage()` with `setStream` fetching `GET /devices/:id/screen.jpg`; registered via `setCameraImage('screen', 'Screen', image)`.
-- `camera` image (if capability present): same with `camera.jpg`, registered as `setCameraImage('front', 'Camera', image)`.
-- Live camera video: `this.homey.videos.createVideoRTSP()`, with the address from `POST /devices/:id/video` (Decision 2).
+- `screen` image, only if the panel reports `screen.capture`: `this.homey.images.createImage()` with `setStream` fetching `GET /devices/:id/screen.jpg`; registered via `setCameraImage('screen', 'Screen', image)`.
+- One entry per camera, with id `camera-<cameraId>`, titled "Camera" if the panel has one camera and with the camera's label otherwise.
+- If the controller reports `video` for the panel (it has `PK_RTSP_PORT` set), each camera gets live video only: `this.homey.videos.createVideoRTSP()`, registered with `setCameraVideo`, with the address from `POST /devices/:id/video` (Decision 2). Otherwise each camera gets a picture: `setCameraImage` with `camera.jpg?cameraId=<cameraId>`.
 
 ### Device settings
-Kiosk URL, default brightness, night schedule (from/to/brightness), screen-off mode, where video is encoded — saved via `PATCH /devices/:id/config` in `onSettings`.
+Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode`), where video is encoded (`video_encoder`), person detection (`detection_camera`, `detection_where`, `detection_wake`; Decision 11), and the night: **Dim at night** (`night_enabled`), from, to and brightness (Decision 8). Saved via `PATCH /devices/:id/config` in `onSettings`; `homey-app/drivers/panel/driver.settings.compose.json` defines them.
 
 ## 3. Flow cards
 
 **Triggers**
 - Panel was touched (`device.event` touch)
 - Panel went offline / came online
-- Kiosk page failed to load (token: error message)
+- Kiosk page failed to load (tokens: `error`, the message, and `url`, the page)
 - Battery dropped below X %
-- A person was seen (tokens: camera, certainty in %)
+- A person was seen (tokens: `camera`, and `score`, "Confidence (%)")
 
 **Conditions**
 - Panel is online
-- Panel screen is on
 - Panel is showing URL containing …
 - Person detection is / is not on
 
@@ -56,12 +60,13 @@ Kiosk URL, default brightness, night schedule (from/to/brightness), screen-off m
 - Show URL … (with "keep as default" checkbox → `persist`)
 - Reload page
 - Set brightness to … % (with persist option)
-- Turn screen on / off
 - Watch for people with the front camera / the rear camera / no camera (off); the other person detection settings stay
 - Wake screen for N seconds, then restore
 - Take screenshot (returns image token)
 - Take camera snapshot (returns image token)
 - Reboot panel
+
+*Turn the screen on/off* and *the screen is on* are Homey's own cards for the `onoff` capability, not the app's (Decision 5).
 
 ## 4. Dashboards
 
