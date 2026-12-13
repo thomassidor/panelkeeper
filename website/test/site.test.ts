@@ -50,6 +50,21 @@ describe('the website', () => {
     for (const path of paths) expect(existsSync(join(repoRoot, path)), path).toBe(true);
   });
 
+  it('has no inline script or style, which the CSP would block', () => {
+    for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g))
+      expect(m[2]!.trim() === '' || /type="application\/ld\+json"/.test(m[1]!), m[0]).toBe(true);
+    expect(html).not.toMatch(/<style\b|\sstyle="|\son[a-z]+="/i);
+  });
+
+  it('describes every picture that is not beside its own words', () => {
+    for (const m of html.matchAll(/<img\b[^>]*>/g)) {
+      const alt = /\salt="([^"]*)"/.exec(m[0])?.[1];
+      expect(alt, m[0]).toBeDefined();
+      // The mark sits beside the name, so it says nothing more.
+      if (!m[0].includes('brand/mark')) expect(alt!.length, m[0]).toBeGreaterThan(10);
+    }
+  });
+
   it('says panel, not device, to people (docs/design.md §7)', () => {
     const text = html.replace(/<[^>]+>/g, ' ');
     expect(text).not.toMatch(/\bdevices? (token|enrol)|enrollment token|\brevoke\b/i);
@@ -61,13 +76,42 @@ describe('the built website', () => {
   let out = '';
   afterAll(() => rm(out, { recursive: true, force: true }));
 
-  it('holds every served file, with an absolute picture for link previews', async () => {
+  it('holds every served file, with its address for link previews and search engines', async () => {
     out = await mkdtemp(join(tmpdir(), 'pk-site-'));
-    await buildSite(out, 'https://example.com/panelkeeper');
+    const base = 'https://example.com/panelkeeper/';
+    await buildSite(out, 'https://example.com/panelkeeper', {
+      name: 'A. Maker',
+      url: 'https://maker.example.com/',
+    });
     for (const served of Object.keys(siteFiles))
       expect(existsSync(join(out, served)), served).toBe(true);
     const built = await readFile(join(out, 'index.html'), 'utf8');
-    expect(built).toContain('content="https://example.com/panelkeeper/images/social-preview.png"');
-    expect(built).toContain('<meta property="og:url" content="https://example.com/panelkeeper/">');
+    expect(built).toContain(`content="${base}images/social-preview.jpg"`);
+    expect(built).toContain(`<meta property="og:url" content="${base}" />`);
+    expect(built).toContain(`<link rel="canonical" href="${base}" />`);
+    expect(built).toContain('Made by <a href="https://maker.example.com/">A. Maker</a>.');
+
+    const ld = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(built);
+    const data = JSON.parse(ld![1]!) as Record<string, unknown>;
+    expect(data).toMatchObject({
+      '@type': 'SoftwareApplication',
+      name: 'Panelkeeper',
+      operatingSystem: 'Linux, Android',
+      url: base,
+      sameAs: [repo],
+      offers: { price: '0' },
+      author: { '@type': 'Person', name: 'A. Maker', url: 'https://maker.example.com/' },
+    });
+    expect(data.description).toMatch(/wall|tablet|kiosk/i);
+
+    expect(await readFile(join(out, 'robots.txt'), 'utf8')).toContain(
+      `Sitemap: ${base}sitemap.xml`,
+    );
+    expect(await readFile(join(out, 'sitemap.xml'), 'utf8')).toContain(`<loc>${base}</loc>`);
+  });
+
+  it('names no address and no author without a deployment', async () => {
+    const plain = await renderIndex();
+    expect(plain).not.toMatch(/rel="canonical"|og:url|ld\+json|Made by/);
   });
 });

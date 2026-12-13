@@ -36,38 +36,96 @@ export const siteFiles: Record<string, string> = {
   'images/phone-overview.png': 'docs/images/phone-overview.png',
   'images/architecture.svg': 'docs/images/architecture.svg',
   'images/architecture-dark.svg': 'docs/images/architecture-dark.svg',
-  'images/social-preview.png': 'docs/images/social-preview.png',
+  'images/social-preview.jpg': 'docs/images/social-preview.jpg',
   'images/homey.png': 'homey-app/assets/images/xlarge.png',
   'images/screens/kitchen.jpg': 'tools/simulator/screens/kitchen.jpg',
   'images/screens/hallway.jpg': 'tools/simulator/screens/hallway.jpg',
 };
 
+/** Who made the site, for the footer and the structured data. Set by the deployment. */
+export interface Author {
+  name: string;
+  url: string;
+}
+
+const repo = 'https://github.com/thomassidor/panelkeeper';
+
+const withSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
+
+const escapeHtml = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+
+/** Structured data for search engines. Not run as a script, so the CSP allows it. */
+function structuredData(html: string, base: string, author?: Author): string {
+  const description = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? '';
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Panelkeeper',
+    description,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Linux, Android',
+    license: 'https://www.apache.org/licenses/LICENSE-2.0',
+    url: base,
+    sameAs: [repo],
+    image: `${base}images/social-preview.jpg`,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    ...(author && { author: { '@type': 'Person', name: author.name, url: author.url } }),
+  };
+  // `<` escaped, so no text in it can close the script element.
+  const json = JSON.stringify(data, null, 2).replaceAll('<', '\\u003c');
+  return `<script type="application/ld+json">\n${json}\n</script>`;
+}
+
 /**
- * The page as published. Link previews want an absolute picture address, which only the
- * deployment knows, so with a base URL the social preview's address is made absolute.
+ * The page as published. Its address and its author are the deployment's, not the repo's, so
+ * with a base URL the page gets its canonical address, absolute link-preview addresses and
+ * structured data, and with an author a footer line naming them.
  */
-export async function renderIndex(baseUrl?: string): Promise<string> {
+export async function renderIndex(baseUrl?: string, author?: Author): Promise<string> {
   let html = await readFile(join(repoRoot, siteFiles['index.html']!), 'utf8');
   if (baseUrl) {
-    const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    const base = withSlash(baseUrl);
     html = html
-      .replace('content="images/social-preview.png"', `content="${base}images/social-preview.png"`)
+      .replace('content="images/social-preview.jpg"', `content="${base}images/social-preview.jpg"`)
       .replace(
         '<meta property="og:type"',
-        `<meta property="og:url" content="${base}">\n<meta property="og:type"`,
-      );
+        `<link rel="canonical" href="${base}" />\n    <meta property="og:url" content="${base}" />\n    <meta property="og:type"`,
+      )
+      .replace('</head>', `${structuredData(html, base, author)}\n  </head>`);
   }
+  if (author)
+    html = html.replace(
+      '<p class="fine">',
+      `<p class="fine">Made by <a href="${escapeHtml(author.url)}">${escapeHtml(author.name)}</a>. `,
+    );
   return html;
 }
 
-export async function buildSite(outDir: string, baseUrl?: string): Promise<void> {
+/** robots.txt and sitemap.xml, which need the site's absolute address. */
+export function crawlerFiles(baseUrl: string): Record<string, string> {
+  const base = withSlash(baseUrl);
+  return {
+    'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${base}sitemap.xml\n`,
+    'sitemap.xml':
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      `  <url><loc>${escapeHtml(base)}</loc></url>\n` +
+      '</urlset>\n',
+  };
+}
+
+export async function buildSite(outDir: string, baseUrl?: string, author?: Author): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
   for (const [served, source] of Object.entries(siteFiles)) {
     const target = join(outDir, served);
     await mkdir(dirname(target), { recursive: true });
-    if (served === 'index.html') await writeFile(target, await renderIndex(baseUrl));
+    if (served === 'index.html') await writeFile(target, await renderIndex(baseUrl, author));
     else await copyFile(join(repoRoot, source), target);
   }
+  if (baseUrl)
+    for (const [served, body] of Object.entries(crawlerFiles(baseUrl)))
+      await writeFile(join(outDir, served), body);
 }
 
 const types: Record<string, string> = {
