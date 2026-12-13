@@ -236,8 +236,9 @@ class Updater:
                 if not (partial / name).is_file():
                     raise UpdateError(f"the update has no {name}")
             # Its system files replace the tablet's, key included: without one, no later update
-            # could be checked, so the tablet could never be updated again.
-            if (partial / "rootfs").is_dir() and not (partial / "rootfs" / KEY).is_file():
+            # could be checked, so the tablet could never be updated again. A package without
+            # rootfs/ at all would remove every system file, so it needs the key too.
+            if not (partial / "rootfs" / KEY).is_file():
                 raise UpdateError("the update has no update key")
             inside = (partial / "VERSION").read_text().strip()
             if inside != version:

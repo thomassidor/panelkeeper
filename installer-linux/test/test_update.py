@@ -321,6 +321,17 @@ class Refusing(Tablet):
         self.refuse("no update key")
         self.assertTrue((self.opt / "update-key.pem").is_file())
 
+    def test_a_package_without_system_files(self):
+        # With no rootfs/ at all, every system file the tablet has would count as removed: the
+        # key and the updater too.
+        self.package(files={
+            f"rootfs/{POLICY}": None, f"rootfs/{EXTRA}": None,
+            "rootfs/opt/panelkeeper/bin/tool": None, f"rootfs/{update.KEY}": None,
+        })
+        self.refuse("no update key")
+        self.assertTrue((self.opt / "update-key.pem").is_file())
+        self.assertTrue((self.root / POLICY).is_file())
+
     def test_a_package_with_a_broken_updater(self):
         self.package(files={"rootfs/opt/panelkeeper/lib/update.py": "syntax error"})
         self.refuse("updater")
