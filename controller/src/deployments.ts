@@ -2,7 +2,7 @@ import type { AgentHub, Logger } from './hub.ts';
 import { HttpError } from './errors.ts';
 import type { EventBus } from './events.ts';
 import type { Settings } from './settings.ts';
-import type { DeploymentRow, DeploymentStatus, Store } from './store.ts';
+import { isOpen, type DeploymentRow, type DeploymentStatus, type Store } from './store.ts';
 
 /**
  * Whether `candidate` is an older release than `current`, by their `major.minor.patch`. Versions
@@ -44,7 +44,7 @@ export class Deployments {
       if (e.event.type !== 'device.event') return;
       this.onDeviceEvent(e.event.deviceId, e.event.data.event, e.event.data.data);
     });
-    for (const d of store.listDeployments()) if (d.status === 'sent') this.watch(d.id);
+    for (const d of store.openDeployments()) if (d.status === 'sent') this.watch(d.id);
   }
 
   close(): void {
@@ -171,7 +171,7 @@ export class Deployments {
     if (status !== 'sent') this.unwatch(id);
     this.store.updateDeployment(id, status, error);
     const d = this.store.getDeployment(id)!;
-    if (status !== 'pending' && status !== 'sent') {
+    if (!isOpen(status)) {
       this.received.delete(id);
       this.store.audit({
         actor: 'controller',

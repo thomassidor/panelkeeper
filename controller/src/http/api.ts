@@ -478,9 +478,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const actor = auth(req);
     const artifact = c.store.getArtifact(req.params.id!);
     if (!artifact) throw new HttpError(404, 'not_found', 'no such update');
-    const busy = c.store
-      .listDeployments()
-      .some((d) => d.artifactId === artifact.id && ['pending', 'sent'].includes(d.status));
+    const busy = c.store.openDeployments().some((d) => d.artifactId === artifact.id);
     if (busy) throw new HttpError(409, 'in_use', 'a tablet is waiting for this update');
     await c.artifacts.delete(artifact);
     c.store.audit({

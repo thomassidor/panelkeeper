@@ -156,6 +156,8 @@ export interface ArtifactRow {
 }
 
 export type DeploymentStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
+/** A deployment that has not ended yet: waiting for the tablet, or sent to it. */
+export const isOpen = (status: DeploymentStatus) => status === 'pending' || status === 'sent';
 
 export interface DeploymentRow {
   id: string;
@@ -543,7 +545,7 @@ export class Store {
   }
 
   updateDeployment(id: string, status: DeploymentStatus, error: string | null): void {
-    const finished = status === 'pending' || status === 'sent' ? null : now();
+    const finished = isOpen(status) ? null : now();
     this.db
       .prepare('UPDATE deployments SET status = ?, error = ?, finished_at = ? WHERE id = ?')
       .run(status, error, finished, id);
@@ -565,6 +567,14 @@ export class Store {
   /** Newest first. */
   listDeployments(limit = 200): DeploymentRow[] {
     const rows = this.db.prepare(`${DEPLOYMENTS} ORDER BY d.rowid DESC LIMIT ?`).all(limit);
+    return (rows as Row[]).map((r) => this.toDeployment(r));
+  }
+
+  /** Every deployment that has not ended (see {@link isOpen}), however old. */
+  openDeployments(): DeploymentRow[] {
+    const rows = this.db
+      .prepare(`${DEPLOYMENTS} WHERE d.status IN ('pending', 'sent') ORDER BY d.rowid`)
+      .all();
     return (rows as Row[]).map((r) => this.toDeployment(r));
   }
 
