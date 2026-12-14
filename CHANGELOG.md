@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 - Fixed: an update could be deleted while a panel was still waiting for it, once more than 200
   newer deployments had been made. A restarted controller also kept watching only the newest 200.
 - A website: one page on what Panelkeeper is, the admin page, the Homey app, the tablets it runs on,
@@ -142,4 +144,5 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.3.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.3.0
 [0.2.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.2.0
