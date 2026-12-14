@@ -4,7 +4,6 @@ import { CdpClient } from './cdp.ts';
 import { errorPageUrl } from './localui.ts';
 import { captureScreen, streamScreen } from './screencast.ts';
 
-/** Injected into every page: reports touches to the agent, and draws the "screen off" overlay. */
 /**
  * The touch reporter runs in an isolated world, where its binding lives: the page shares the
  * DOM and its events, but can't call `pkTouch` to fake a touch (and wake the screen).
