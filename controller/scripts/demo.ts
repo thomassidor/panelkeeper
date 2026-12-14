@@ -1,28 +1,23 @@
 // pnpm demo — a throwaway controller on http://127.0.0.1:8470 with simulated tablets, for
 // trying the admin UI and the API without hardware. Everything lives in memory.
-import {
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  type KeyObject,
-} from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { formatPublicKey } from '@panelkeeper/protocol';
 import { demoPicture, FakeAgent } from '@panelkeeper/simulator';
 import { buildController } from '../src/app.ts';
 import { hashSecret } from '../src/crypto.ts';
 import { settingsFromEnv } from '../src/settings.ts';
+import { signingKeyFile } from './local-config.ts';
 
 /** Updates signed with your key (`pnpm signing-key`) can be tried here; else a throwaway key. */
 function updateKey(): string {
   if (process.env.PK_ARTIFACT_PUBLIC_KEY) return process.env.PK_ARTIFACT_PUBLIC_KEY;
-  const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
-  const file = process.env.PK_SIGNING_KEY ?? join(repo, 'secrets/signing.key');
-  const key: KeyObject = existsSync(file)
-    ? createPublicKey(createPrivateKey(readFileSync(file)))
-    : generateKeyPairSync('ed25519').publicKey;
-  return `ed25519:${key.export({ format: 'der', type: 'spki' }).toString('base64')}`;
+  const file = signingKeyFile();
+  return formatPublicKey(
+    existsSync(file)
+      ? createPublicKey(createPrivateKey(readFileSync(file)))
+      : generateKeyPairSync('ed25519').publicKey,
+  );
 }
 
 const count = Number(process.env.PK_DEMO_DEVICES ?? 3);

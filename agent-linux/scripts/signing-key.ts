@@ -9,7 +9,8 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { configValue, publicKeyOf, signingKeyFile } from './update-key.ts';
+import { formatPublicKey } from '@panelkeeper/protocol';
+import { publicKeyOf, signingKeyFile } from './update-key.ts';
 
 const file = signingKeyFile();
 
@@ -28,5 +29,5 @@ if (!existsSync(file)) {
 
 console.log(`Your update key, for the controller's settings (it is not a secret):
 
-  PK_ARTIFACT_PUBLIC_KEY=${configValue(publicKeyOf(file))}
+  PK_ARTIFACT_PUBLIC_KEY=${formatPublicKey(publicKeyOf(file))}
 `);

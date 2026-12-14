@@ -16,6 +16,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { formatPublicKey } from '@panelkeeper/protocol';
 import { localSetting, repo } from './local-config.ts';
 
 const DOCKER_DESKTOP = 'C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe';
@@ -105,8 +106,7 @@ async function health(url: string): Promise<{ ok?: boolean; build?: string | nul
 
 /** A key nothing is signed with, for the trial run. */
 function throwawayKey(): string {
-  const der = generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' });
-  return `ed25519:${der.toString('base64')}`;
+  return formatPublicKey(generateKeyPairSync('ed25519').publicKey);
 }
 
 /** Starts the image with an empty database, and fails if it doesn't come up. */
