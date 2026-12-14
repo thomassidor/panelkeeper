@@ -13,7 +13,7 @@ const attrs = (name: string) =>
   [...html.matchAll(new RegExp(`\\s${name}="([^"]*)"`, 'g'))].map((m) => m[1]!);
 const isExternal = (url: string) => /^[a-z]+:/i.test(url);
 // The host's first-party analytics: served from the site's own address by the host, not from the repo.
-const analytics = '/_ek/script.js';
+const analytics = '/_tk/script.js';
 
 describe('the website', () => {
   it('serves files that are in the repo', () => {
