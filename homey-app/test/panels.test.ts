@@ -101,3 +101,13 @@ describe('the event stream', () => {
     expect(fake.streams).toBeGreaterThanOrEqual(8);
   });
 });
+
+describe('the client', () => {
+  it('is there once set up; before that, using it asks to set up first', async () => {
+    fake = await controller((res) => res.write(': connected\n\n'), noPanels);
+    start();
+    expect(panels.requireClient()).toBe(panels.client);
+    panels.configure(null);
+    expect(() => panels.requireClient()).toThrow('error.setupFirst');
+  });
+});

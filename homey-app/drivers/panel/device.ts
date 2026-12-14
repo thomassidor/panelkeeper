@@ -264,9 +264,7 @@ export default class PanelDevice extends Homey.Device {
   // ---------------------------------------------------------------- keeping up with the panel
 
   private get client(): ControllerClient {
-    const { client } = this.panels;
-    if (!client) throw new Error(this.homey.__('error.setupFirst'));
-    return client;
+    return this.panels.requireClient();
   }
 
   /** Runs it, with a Translatable error in the user's language. */

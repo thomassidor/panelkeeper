@@ -64,6 +64,12 @@ export class Panels extends EventEmitter<PanelEvents> {
     this.t = t;
   }
 
+  /** The client, or an error that asks to set up the app first. */
+  requireClient(): ControllerClient {
+    if (!this.client) throw new Error(this.t('error.setupFirst'));
+    return this.client;
+  }
+
   get(id: string): PanelInfo | undefined {
     return this.panels.get(id)?.info;
   }
