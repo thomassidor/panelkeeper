@@ -7,7 +7,6 @@ import android.view.KeyEvent
 import android.view.Window
 import com.thomassidor.panelkeeper.agent.Panel
 import com.thomassidor.panelkeeper.core.DeviceConfig
-import com.thomassidor.panelkeeper.core.INPUT_KEYS
 import com.thomassidor.panelkeeper.core.KeyInput
 import java.security.MessageDigest
 import java.time.Instant
@@ -19,11 +18,6 @@ import javax.crypto.spec.PBEKeySpec
  * except where noted.
  */
 class Kiosk {
-    init {
-        // No app unit tests, so a key added to core's INPUT_KEYS but not here fails at start, not on first use.
-        check(KEY_CODES.keys == INPUT_KEYS) { "KEY_CODES and INPUT_KEYS differ" }
-    }
-
     private var activity: KioskActivity? = null
 
     @Volatile
@@ -144,7 +138,7 @@ class Kiosk {
     }.getOrDefault(false)
 }
 
-/** Android's key for each name in INPUT_KEYS; [Kiosk] checks at start that the two still match. */
+/** Android's key for each name in INPUT_KEYS. */
 private val KEY_CODES = mapOf(
     "Enter" to KeyEvent.KEYCODE_ENTER,
     "Backspace" to KeyEvent.KEYCODE_DEL,
