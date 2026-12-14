@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   DEFAULT_CONFIG,
+  EnrollErrorCode,
   formatIssues,
   ulid,
   validateConfig,
@@ -13,6 +14,13 @@ import { HttpError } from './errors.ts';
 import { isPlainObject, mergePatch } from './merge-patch.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
+
+const usedUp = () =>
+  new HttpError(
+    410,
+    EnrollErrorCode.TokenExpiredOrUsed,
+    'Enrollment token has expired or been used',
+  );
 
 /** Fills every field missing in `value` from `defaults`, recursively (arrays are values). */
 export function withDefaults<T>(value: unknown, defaults: T): T {
@@ -83,16 +91,16 @@ export class DeviceService {
   async enroll(req: EnrollRequest): Promise<{ deviceId: string; deviceSecret: string }> {
     const hash = tokenHash(req.enrollmentToken);
     const token = this.store.getEnrollmentToken(hash);
-    if (!token) throw new HttpError(401, 'invalid_token', 'Unknown enrollment token');
+    if (!token) throw new HttpError(401, EnrollErrorCode.InvalidToken, 'Unknown enrollment token');
     if (token.platform !== req.platform) {
-      throw new HttpError(401, 'invalid_token', `This token is for ${token.platform} devices`);
+      throw new HttpError(
+        401,
+        EnrollErrorCode.InvalidToken,
+        `This token is for ${token.platform} devices`,
+      );
     }
     if (Date.parse(token.expiresAt) < Date.now() || token.useCount >= token.maxUses) {
-      throw new HttpError(
-        410,
-        'token_expired_or_used',
-        'Enrollment token has expired or been used',
-      );
+      throw usedUp();
     }
     const deviceId = `dev_${ulid()}`;
     const deviceSecret = randomBytes(32).toString('base64');
@@ -110,11 +118,7 @@ export class DeviceService {
       // Re-check inside the transaction so two devices can't both use the last use.
       const fresh = this.store.getEnrollmentToken(hash)!;
       if (fresh.useCount >= fresh.maxUses) {
-        throw new HttpError(
-          410,
-          'token_expired_or_used',
-          'Enrollment token has expired or been used',
-        );
+        throw usedUp();
       }
       this.store.insertDevice({
         id: deviceId,

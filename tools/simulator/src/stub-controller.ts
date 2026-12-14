@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
   CloseCode,
+  EnrollErrorCode,
   DEFAULT_CONFIG,
   SUPPORTED_PROTOCOL_VERSIONS,
   Timing,
@@ -228,9 +229,13 @@ export class StubController extends EventEmitter {
     const { enrollmentToken, name } = parsed.value;
     const uses = this.tokens.get(enrollmentToken);
     if (uses === undefined)
-      return json(res, 401, { error: { code: 'invalid_token', message: 'unknown token' } });
+      return json(res, 401, {
+        error: { code: EnrollErrorCode.InvalidToken, message: 'unknown token' },
+      });
     if (uses <= 0) {
-      return json(res, 410, { error: { code: 'token_expired_or_used', message: 'token used up' } });
+      return json(res, 410, {
+        error: { code: EnrollErrorCode.TokenExpiredOrUsed, message: 'token used up' },
+      });
     }
     this.tokens.set(enrollmentToken, uses - 1);
 
