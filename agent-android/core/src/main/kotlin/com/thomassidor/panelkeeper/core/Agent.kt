@@ -460,11 +460,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         update(mapOf("configVersion" to version))
         rescheduleTelemetry()
 
-        val brightness = scheduledBrightness(cfg)
-        if (brightness != lastScheduled) {
-            lastScheduled = brightness
-            attempt("/display/brightness") { setBrightness(brightness) }
-        }
+        changedScheduledBrightness(cfg)?.let { brightness -> attempt("/display/brightness") { setBrightness(brightness) } }
         if (synchronized(lock) { screenOn() } == null) attempt("/display") { setPower(true) }
         // Applying a config ends a temporary `kiosk.loadUrl`; the same URL isn't loaded again.
         val shown = synchronized(lock) { (state["kiosk"] as JsonObject).text("url") }
@@ -485,6 +481,14 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             "errors" to errors.map { mapOf("path" to it.path, "message" to it.message) }
         )
     )
+
+    /** The brightness [cfg]'s schedule asks for now, if it changed since last time; null if not. */
+    private fun changedScheduledBrightness(cfg: DeviceConfig): Int? {
+        val brightness = scheduledBrightness(cfg)
+        if (brightness == lastScheduled) return null
+        lastScheduled = brightness
+        return brightness
+    }
 
     private fun setBrightness(value: Int) {
         driver.setBrightness(value)
@@ -720,9 +724,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
 
     private fun scheduleTick() {
         val cfg = synchronized(lock) { config } ?: return
-        val brightness = scheduledBrightness(cfg)
-        if (brightness != lastScheduled) {
-            lastScheduled = brightness
+        changedScheduledBrightness(cfg)?.let { brightness ->
             runCatching { setBrightness(brightness) }.onFailure { log("scheduled brightness failed: ${it.message}") }
         }
         // Someone is working on the tablet, outside the kiosk, so no touches reach us. The timeout
