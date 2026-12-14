@@ -64,16 +64,14 @@ class Store(context: Context) {
     val credentialsLost: Boolean
         get() = credentials == null && "credentials" in unreadable
 
-    /** Saves [value], or forgets it if null. Returns whether that worked. */
-    fun writeCredentials(value: Credentials?): Boolean = writeSecret(
+    /** Saves [value]. Returns whether that worked. */
+    fun writeCredentials(value: Credentials): Boolean = writeSecret(
         "credentials",
-        value?.let {
-            mapOf(
-                "deviceId" to it.deviceId,
-                "deviceSecret" to it.deviceSecret,
-                "wsUrl" to it.wsUrl
-            )
-        }
+        mapOf(
+            "deviceId" to value.deviceId,
+            "deviceSecret" to value.deviceSecret,
+            "wsUrl" to value.wsUrl
+        )
     )
 
     /** The last config applied, and its version. */
