@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-export const KIOSK_UNIT = 'panelkeeper-kiosk.service';
+const KIOSK_UNIT = 'panelkeeper-kiosk.service';
 
 /** Reboots through logind; a polkit rule lets the `panelkeeper` user do this. */
 export async function reboot(): Promise<void> {

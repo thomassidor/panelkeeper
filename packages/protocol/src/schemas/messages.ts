@@ -73,8 +73,6 @@ export const Events = {
     message: Type.String(),
   }),
 } as const;
-export type EventName = keyof typeof Events;
-export type EventData<N extends EventName> = Static<(typeof Events)[N]>;
 
 export const EventMessage = message('event', {
   event: Type.String({ minLength: 1 }),
@@ -127,6 +125,3 @@ export const ControllerMessage = Type.Union([ConfigMessage, CmdMessage, StreamKe
   title: 'ControllerMessage',
 });
 export type ControllerMessage = Static<typeof ControllerMessage>;
-
-export type AgentMessageType = AgentMessage['type'];
-export type ControllerMessageType = ControllerMessage['type'];
