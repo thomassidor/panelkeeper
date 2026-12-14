@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
+import { Timing, isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
 
 /** Controller settings, from `PK_*` environment variables (docs/03-controller.md §1). */
 export interface Settings {
@@ -55,10 +55,10 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     defaultTimezone: env.PK_TIMEZONE ?? 'UTC',
     artifactPublicKey: env.PK_ARTIFACT_PUBLIC_KEY ?? '',
     timing: {
-      pingIntervalMs: 20_000,
-      offlineAfterMs: 45_000,
-      helloTimeoutMs: 5_000,
-      streamKeepaliveIntervalMs: 5_000,
+      pingIntervalMs: Timing.pingIntervalMs,
+      offlineAfterMs: Timing.offlineAfterMs,
+      helloTimeoutMs: Timing.helloTimeoutMs,
+      streamKeepaliveIntervalMs: Timing.streamKeepaliveIntervalMs,
       streamIdleStopMs: 5_000,
       videoStallMs: 8_000,
       snapshotCacheMs: 2_000,

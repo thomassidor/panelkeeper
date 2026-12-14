@@ -3,6 +3,8 @@ import WebSocket from 'ws';
 import {
   CloseCode,
   Commands,
+  DEFAULT_CONFIG,
+  EXEC_OUTPUT_MAX_CHARS,
   FrameKind,
   INTERLEAVING_COMMANDS,
   MAX_BUFFERED_BYTES,
@@ -668,7 +670,7 @@ export class AgentCore extends EventEmitter {
           p.timeoutMs as number,
           this.config.linux.execAsRoot,
         );
-        const cap = (s: string) => (s.length > 65_536 ? s.slice(-65_536) : s);
+        const cap = (s: string) => s.slice(-EXEC_OUTPUT_MAX_CHARS);
         return {
           data: { exitCode: res.exitCode, stdout: cap(res.stdout), stderr: cap(res.stderr) },
         };
@@ -763,7 +765,8 @@ export class AgentCore extends EventEmitter {
 
   private rescheduleTelemetry(): void {
     if (this.telemetryTimer) clearInterval(this.telemetryTimer);
-    const ms = this.timing.telemetryIntervalMs ?? (this.config?.telemetryIntervalS ?? 60) * 1000;
+    const ms =
+      this.timing.telemetryIntervalMs ?? (this.config ?? DEFAULT_CONFIG).telemetryIntervalS * 1000;
     this.telemetryTimer = setInterval(() => void this.refreshTelemetry(), ms);
   }
 

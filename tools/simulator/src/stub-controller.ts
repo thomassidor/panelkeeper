@@ -269,7 +269,7 @@ export class StubController extends EventEmitter {
 
   private onSocket(ws: WebSocket, req: IncomingMessage): void {
     if (this.busy) {
-      ws.close(1013, 'busy');
+      ws.close(CloseCode.TryAgainLater, 'busy');
       return;
     }
     const auth = /^Bearer ([^:]+):(.+)$/.exec(req.headers.authorization ?? '');

@@ -35,8 +35,6 @@ const KNOWN_SECRET_TTL_MS = 60 * 60_000;
 /** Argon2 checks of device secrets that may run at once, and wait for a turn, before more are refused. */
 const SECRET_CHECKS_RUNNING = 4;
 const SECRET_CHECKS_WAITING = 32;
-/** The standard WebSocket close code for "try again later": agents reconnect with backoff. */
-const TRY_AGAIN_LATER = 1013;
 
 export interface Logger {
   info(obj: object | string, msg?: string): void;
@@ -137,7 +135,7 @@ export class AgentHub extends EventEmitter {
         socket.off('error', onError);
         if (socket.destroyed) return;
         this.wss.handleUpgrade(req, socket, head, (ws) => {
-          if (device === 'busy') ws.close(TRY_AGAIN_LATER, 'busy');
+          if (device === 'busy') ws.close(CloseCode.TryAgainLater, 'busy');
           else if (device) this.accept(ws, device.id);
           else ws.close(CloseCode.AuthFailed, 'auth failed');
         });
