@@ -156,6 +156,7 @@ Read by the scripts in the repo, not by the controller:
 | `PK_UPDATE_PUBLIC_KEY`                 | Linux agent build                                   | Build with this public key instead of the signing key's                                          |
 | `PK_DEPLOY_IMAGE`                      | `deploy:controller`                                 | Where your own builds go ([below](#your-own-builds)); also read from `deploy/local.env`          |
 | `PK_CONTROLLER_URL`                    | `deploy:controller`, `update:tablets`               | Your controller's address; also read from `deploy/local.env`                                     |
+| `PK_LOCAL_ENV`                         | `deploy:*`, `update:tablets`                        | The settings file to read instead of `deploy/local.env`, e.g. in a private repo of your own      |
 | `PK_DEMO_DEVICES`, `PK_DEMO_PASSWORD`  | `demo`                                              | Number of simulated tablets (default 3) and the admin password (default `panelkeeper`)           |
 
 ## Upgrading
@@ -198,3 +199,7 @@ To run a controller built from your checkout instead of a release, build the ima
    It builds for `linux/amd64`; for a Raspberry Pi or another ARM machine add
    `--platform linux/arm64`. `--rollback <build>` puts an earlier build back; `--dry-run` pushes
    nothing; `--image` and `--controller` override `deploy/local.env`.
+
+To keep your settings out of this checkout altogether, for example in a private repo that has this
+one as a git submodule, set `PK_LOCAL_ENV` to that file's path, and `PK_SIGNING_KEY` to your key
+(the API token is kept next to it).

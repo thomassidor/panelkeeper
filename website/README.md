@@ -21,7 +21,8 @@ node website/build.ts                       # the published folder, in website/_
   (the host's CSP allows only the site's own files), and that every picture but the mark has
   alt text. A renamed guide fails the test.
 - `pnpm deploy:website` builds it for its real address and runs your own deploy command on the
-  folder. Both are yours, so they go in `deploy/local.env` (gitignored) or the environment:
+  folder. Both are yours, so they go in `deploy/local.env` (gitignored; `PK_LOCAL_ENV` names another
+  file) or the environment:
 
   ```sh
   PK_WEBSITE_URL=https://panelkeeper.example.com/
