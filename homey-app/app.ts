@@ -1,12 +1,10 @@
 import Homey from 'homey';
 import { parseConnection, type Connection } from './lib/controller.ts';
+import { translator } from './lib/i18n.ts';
 import { Panels } from './lib/panels.ts';
 
 export default class PanelkeeperApp extends Homey.App {
-  readonly panels = new Panels(
-    (message) => this.log(message),
-    (key, tags) => this.homey.__(key, tags),
-  );
+  readonly panels = new Panels((message) => this.log(message), translator(this));
   private tellWidgets: NodeJS.Timeout | null = null;
 
   override onInit(): Promise<void> {

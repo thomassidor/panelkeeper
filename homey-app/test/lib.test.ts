@@ -7,6 +7,7 @@ import {
   settingsFromConfig,
 } from '../lib/mapping.ts';
 import type { PanelConfig, PanelInfo } from '../lib/controller.ts';
+import { translator } from '../lib/i18n.ts';
 
 describe('SseParser', () => {
   const text =
@@ -195,5 +196,24 @@ describe('device settings', () => {
   it.each(['7:00', '24:00', 'late', ''])('refuse "%s" as a time', (time) => {
     const bad = { ...settings, night_from: time };
     expect(() => configPatch(bad, ['night_from'], config([night]))).toThrow('error.time');
+  });
+});
+
+describe('translator', () => {
+  it("calls Homey's __ on Homey, with the tags", () => {
+    const homey = {
+      language: 'en',
+      __(key: string, tags?: object) {
+        return `${this.language}:${key}:${JSON.stringify(tags)}`;
+      },
+    };
+    expect(translator({ homey })('error.time', { n: 1 })).toBe('en:error.time:{"n":1}');
+  });
+
+  it('finds the homey when called, as an app gets it after its fields are made', () => {
+    const app: { homey?: { __(key: string): string } } = {};
+    const t = translator(app as { homey: { __(key: string): string } });
+    app.homey = { __: (key) => `[${key}]` };
+    expect(t('error.time')).toBe('[error.time]');
   });
 });

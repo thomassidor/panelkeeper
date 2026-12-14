@@ -9,7 +9,7 @@ import {
   settingsFromConfig,
   type Settings,
 } from '../../lib/mapping.ts';
-import { translated } from '../../lib/i18n.ts';
+import { translated, translator } from '../../lib/i18n.ts';
 import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
@@ -274,7 +274,7 @@ export default class PanelDevice extends Homey.Device {
     try {
       return run();
     } catch (err) {
-      throw translated(err, (key, tags) => this.homey.__(key, tags));
+      throw translated(err, translator(this));
     }
   }
 

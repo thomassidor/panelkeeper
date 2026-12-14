@@ -1,5 +1,6 @@
 import type { App } from 'homey';
 import { ControllerClient, parseConnection } from './lib/controller.ts';
+import { translator } from './lib/i18n.ts';
 
 interface Request {
   homey: App['homey'];
@@ -19,7 +20,7 @@ export default {
 
   /** The settings page's button: saves the connection if it works. An empty token keeps it. */
   async test({ homey, body }: Request): Promise<{ panels: number }> {
-    const t = (key: string, tags?: object) => homey.__(key, tags);
+    const t = translator({ homey });
     const saved: { url: unknown; token: unknown } = {
       url: homey.settings.get('url'),
       token: homey.settings.get('token'),
