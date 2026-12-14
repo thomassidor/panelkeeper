@@ -4,6 +4,7 @@ website/_site/
 homey-app/.homeybuild/
 build/
 .gradle/
+.kotlin/
 *.iso
 .env
 secrets/

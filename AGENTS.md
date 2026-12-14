@@ -51,6 +51,10 @@ Other parts (each needs more than Node, so don't assume they run where you are):
 | Controller image | `docker build -t panelkeeper . && controller/scripts/smoke-test-image.sh panelkeeper`       |
 | Person detection, video | Vitest needs `ffmpeg` on the PATH                                                    |
 
+On a Linux x64 build box, `.buildbox/setup.sh` downloads all of these but Docker and KVM (Node from
+`.nvmrc`, Python 3.12, ffmpeg, shellcheck, JDK 17, the Android SDK) to `~/.local/panelkeeper`, puts
+them on Claude Code's PATH through `.claude/settings.local.json`, and runs `pnpm install`.
+
 To see an admin UI change, run `pnpm demo` and open it in a browser; check a phone width (390 px)
 too ([docs/design.md](docs/design.md) §4).
 
