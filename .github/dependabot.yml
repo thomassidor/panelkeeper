@@ -22,7 +22,7 @@ updates:
       gradle:
         patterns: ['*']
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/*]
     schedule:
       interval: monthly
   - package-ecosystem: docker
