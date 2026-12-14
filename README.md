@@ -77,7 +77,7 @@ Homey, browsers and tablets only talk to the controller. Nothing talks to a tabl
 tablets open no network ports.
 
 > [!NOTE]
-> **Status: 0.2, the first public release.** It runs every day on the tablets it was built for (a
+> **Status: 0.3.** It runs every day on the tablets it was built for (a
 > Dell Venue 11 Pro on Linux, a Galaxy Tab A7 on Android; [docs/hardware.md](docs/hardware.md)),
 > but expect rough edges, and breaking changes between minor versions while at 0.x
 > ([CHANGELOG.md](CHANGELOG.md)).

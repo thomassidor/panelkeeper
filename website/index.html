@@ -76,7 +76,7 @@
         <div class="wrap hero-grid">
           <div class="hero-text">
             <p class="eyebrow">
-              <span class="dot on" aria-hidden="true"></span> Version 0.2 · open source · Apache 2.0
+              <span class="dot on" aria-hidden="true"></span> Version 0.3 · open source · Apache 2.0
             </p>
             <h1>Wall tablets you set up once, then simply look after.</h1>
             <p class="lead">
@@ -273,12 +273,13 @@
               <li>Battery level, low battery and charging</li>
               <li>The screen as a picture, and each camera as live video</li>
               <li>A motion sensor that turns on when the camera sees a person</li>
-              <li>A <em>Needs attention</em> alarm while a page fails to load</li>
+              <li>A <em>Needs attention</em> alarm while a page fails or after an update failed</li>
               <li>A Panels widget for your Homey dashboards</li>
             </ul>
             <div class="flow" aria-label="Flow cards">
               <div>
-                <b>When</b> a person is seen · the panel was touched · its page failed to load
+                <b>When</b> a person is seen · the panel was touched · its page failed to load · an
+                update failed
               </div>
               <div><b>And</b> the panel is online · its screen is on · it is charging</div>
               <div><b>Then</b> show a page · set the brightness · reload it</div>
@@ -370,7 +371,8 @@
               </p>
               <p class="needs">
                 <b>Any x86-64 tablet with</b> 64-bit UEFI, about 4 GB of RAM and 20 GB of storage,
-                and Wi-Fi that Ubuntu 24.04 knows. Intel graphics for hardware video.
+                and Wi-Fi that Ubuntu 24.04 knows or a network cable. Intel graphics for hardware
+                video.
               </p>
             </article>
             <article class="card hw">
@@ -485,10 +487,10 @@ pnpm demo</code></pre>
             </li>
           </ol>
           <aside class="card status">
-            <span class="badge">0.2</span>
+            <span class="badge">0.3</span>
             <p>
-              <b>The first public release.</b> Expect rough edges, and breaking changes between
-              minor versions while at 0.x. Read
+              <b>Early days.</b> Expect rough edges, and breaking changes between minor versions
+              while at 0.x. Read
               <a href="https://github.com/thomassidor/panelkeeper/blob/main/SECURITY.md"
                 >SECURITY.md</a
               >
