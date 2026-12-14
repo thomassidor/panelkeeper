@@ -576,7 +576,7 @@ describe('the Panels widget', () => {
     one.name = 'Kitchen';
     const { panels } = await status(two.getId(), 'gone', one.getId());
     expect(panels.map((p) => p.name)).toEqual(['sim-2', 'Kitchen']);
-    const { brightness, battery, charging, ...rest } = panels[1]!;
+    const { brightness, battery, charging, batteryLow, ...rest } = panels[1]!;
     expect(rest).toEqual({
       id: one.getId(),
       name: 'Kitchen',
@@ -588,11 +588,29 @@ describe('the Panels widget', () => {
       canTurnOff: true,
       canDim: true,
     });
-    expect([typeof brightness, typeof battery, typeof charging]).toEqual([
+    expect([typeof brightness, typeof battery, typeof charging, typeof batteryLow]).toEqual([
       'number',
       'number',
       'boolean',
+      'boolean',
     ]);
+  });
+
+  it('says when the battery is low, as the low battery alarm does', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const low = async () => (await status(d.getId())).panels[0]!.batteryLow;
+    const patch = (battery: object) =>
+      env.c.bus.publish({
+        type: 'device.state',
+        deviceId: a.deviceId!,
+        data: { patch: { battery } },
+      });
+    patch({ level: 14, charging: false });
+    await until(async () => (await low()) === true, 3000, 'low');
+    expect(d.values.get('alarm_battery')).toBe(true);
+    patch({ charging: true });
+    await until(async () => (await low()) === false, 3000, 'charging');
   });
 
   it('says why a panel is not there', async () => {

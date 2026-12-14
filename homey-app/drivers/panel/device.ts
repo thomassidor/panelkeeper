@@ -2,6 +2,7 @@ import Homey, { type Image } from 'homey';
 import type PanelkeeperApp from '../../app.ts';
 import type { ControllerClient, PanelInfo } from '../../lib/controller.ts';
 import {
+  batteryLow,
   capabilitiesFor,
   capabilityValues,
   configPatch,
@@ -26,6 +27,8 @@ export interface PanelSummary {
   brightness: number | null;
   battery: number | null;
   charging: boolean | null;
+  /** Low enough for the low battery alarm. */
+  batteryLow: boolean;
   canShowScreen: boolean;
   canShowCamera: boolean;
   canTurnOff: boolean;
@@ -229,6 +232,7 @@ export default class PanelDevice extends Homey.Device {
       brightness: screen?.brightness ?? null,
       battery: battery?.level ?? null,
       charging: battery?.charging ?? null,
+      batteryLow: batteryLow(battery) === true,
       canShowScreen: can('screen.capture'),
       canShowCamera: (info?.cameras.length ?? 0) > 0,
       canTurnOff: can('display.power'),
