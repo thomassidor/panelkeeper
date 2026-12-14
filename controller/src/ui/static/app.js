@@ -50,6 +50,12 @@ function toast(text, isError = false) {
   setTimeout(() => t.remove(), isError ? 6000 : 2500);
 }
 
+/** A Copy button. `text` may be a function, for text that changes. */
+function copyButton(text, attrs = {}) {
+  const copy = () => navigator.clipboard.writeText(typeof text === 'function' ? text() : text);
+  return h('button', { ...attrs, onclick: action(copy, 'Copied') }, 'Copy');
+}
+
 /** Runs an async action from a button, disabling it meanwhile and reporting errors. */
 function action(fn, okText) {
   return async (ev) => {
@@ -672,9 +678,11 @@ async function devicePage(id) {
   let d = await api(`/devices/${encodeURIComponent(id)}`);
   document.title = `${d.name} · Panelkeeper`;
   const enc = encodeURIComponent(id);
-  const cmd = (name, params = {}) =>
+  // A command, and its result. Remote touches and keys pass { audit: false }: they aren't in
+  // the recent history, so it needn't be reloaded.
+  const cmd = (name, params = {}, { audit = true } = {}) =>
     api(`/devices/${enc}/commands`, { method: 'POST', body: { name, params } }).then((r) => {
-      reloadAudit();
+      if (audit) reloadAudit();
       if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
       return r.data;
     });
@@ -1009,12 +1017,8 @@ async function devicePage(id) {
   document.addEventListener('visibilitychange', syncMedia);
 
   // Remote touch and keys on the live screen (protocol Decision 17). Commands go strictly in
-  // order, and a drag sends only its latest point while the previous one is on its way. They
-  // skip cmd(), which reloads the recent history: touches aren't shown there.
-  const sendCmd = (name, params) =>
-    api(`/devices/${enc}/commands`, { method: 'POST', body: { name, params } }).then((r) => {
-      if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
-    });
+  // order, and a drag sends only its latest point while the previous one is on its way.
+  const sendCmd = (name, params) => cmd(name, params, { audit: false });
   if (has('input')) {
     screen.draggable = false;
     let chain = Promise.resolve();
@@ -2406,15 +2410,7 @@ async function devicePage(id) {
   const logTools = h(
     'div',
     { class: 'row', hidden: true },
-    h(
-      'button',
-      {
-        class: 'small',
-        type: 'button',
-        onclick: action(() => navigator.clipboard.writeText(logLines.join('\n')), 'Copied'),
-      },
-      'Copy',
-    ),
+    copyButton(() => logLines.join('\n'), { class: 'small', type: 'button' }),
     h(
       'button',
       {
@@ -2778,8 +2774,6 @@ async function enrollPage() {
 
   /** Numbered steps; each item may be a string or a list of nodes. */
   const steps = (...items) => h('ol', { class: 'steps' }, ...items.map((i) => h('li', {}, i)));
-  const copyButton = (text) =>
-    h('button', { onclick: action(() => navigator.clipboard.writeText(text), 'Copied') }, 'Copy');
   const docLink = (path, text) =>
     h('a', { href: `${REPO}/${path}`, target: '_blank', rel: 'noopener' }, text);
 
@@ -3166,12 +3160,6 @@ async function settingsPage() {
     required: true,
     maxlength: 64,
   });
-  const copy = (text) =>
-    h(
-      'button',
-      { class: 'small', onclick: action(() => navigator.clipboard.writeText(text), 'Copied') },
-      'Copy',
-    );
 
   const load = async () => {
     const { tokens: list } = await api('/api-tokens');
@@ -3251,7 +3239,7 @@ async function settingsPage() {
           'div',
           { class: 'row' },
           h('code', { class: 'copyable' }, info.publicUrl),
-          copy(info.publicUrl),
+          copyButton(info.publicUrl, { class: 'small' }),
         ),
         h(
           'form',
@@ -3264,7 +3252,7 @@ async function settingsPage() {
               created.replaceChildren(
                 h('p', { class: 'notice ok' }, 'Copy this token now; it isn’t shown again.'),
                 h('pre', {}, r.token),
-                h('div', {}, copy(r.token)),
+                h('div', {}, copyButton(r.token, { class: 'small' })),
               );
               await load();
             }),
