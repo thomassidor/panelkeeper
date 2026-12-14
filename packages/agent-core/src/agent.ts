@@ -18,6 +18,7 @@ import {
   encodeMediaFrame,
   envelope,
   formatIssues,
+  frameKindOf,
   isKnownCommand,
   mediaId,
   parseControllerMessage,
@@ -36,6 +37,7 @@ import {
   type AgentContext,
   type AgentDriver,
   type AgentIdentity,
+  type CaptureOptions,
   type MediaSource,
 } from './driver.ts';
 import { FrameGate } from './h264.ts';
@@ -83,6 +85,15 @@ interface ActiveStream {
  * message arrived), `disconnected` (code, reason), `command`
  * (CmdMessage), `config` (DeviceConfig, version), `streamStopped` (streamId, why).
  */
+/** A capture's or a stream's size, quality and camera, with the protocol's defaults. */
+function captureOptions(p: Record<string, unknown>): CaptureOptions {
+  return {
+    maxWidth: (p.maxWidth as number | undefined) ?? StreamDefaults.maxWidth,
+    quality: (p.quality as number | undefined) ?? StreamDefaults.quality,
+    cameraId: p.cameraId as string | undefined,
+  };
+}
+
 export class AgentCore extends EventEmitter {
   credentials: Credentials | undefined;
   config: DeviceConfig | null = null;
@@ -627,13 +638,9 @@ export class AgentCore extends EventEmitter {
       case 'screen.capture':
       case 'camera.snapshot': {
         const source: MediaSource = cmd.name === 'screen.capture' ? 'screen' : 'camera';
-        const jpeg = await d.capture(source, {
-          maxWidth: (p.maxWidth as number | undefined) ?? StreamDefaults.maxWidth,
-          quality: (p.quality as number | undefined) ?? StreamDefaults.quality,
-          cameraId: p.cameraId as string | undefined,
-        });
+        const jpeg = await d.capture(source, captureOptions(p));
         const id = mediaId();
-        const kind = source === 'screen' ? FrameKind.Screen : FrameKind.Camera;
+        const kind = frameKindOf(source);
         if (!this.sendFrame(kind, id, jpeg, Date.now())) {
           throw new CommandError('busy', 'socket congested, frame dropped');
         }
@@ -692,7 +699,7 @@ export class AgentCore extends EventEmitter {
       existing.lastKeepalive = Date.now();
       return;
     }
-    const kind = source === 'screen' ? FrameKind.Screen : FrameKind.Camera;
+    const kind = frameKindOf(source);
     const stream: ActiveStream = {
       source,
       lastKeepalive: Date.now(),
@@ -712,9 +719,7 @@ export class AgentCore extends EventEmitter {
         {
           fps: p.fps as number,
           codec,
-          maxWidth: (p.maxWidth as number | undefined) ?? StreamDefaults.maxWidth,
-          quality: (p.quality as number | undefined) ?? StreamDefaults.quality,
-          cameraId: p.cameraId as string | undefined,
+          ...captureOptions(p),
         },
         (data, capturedAt) =>
           gate.offer(data, () => this.sendFrame(kind, streamId, data, capturedAt, maxBuffered)),

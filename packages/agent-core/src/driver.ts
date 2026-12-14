@@ -4,10 +4,11 @@ import type {
   ErrorCode,
   HelloMessage,
   InputKey,
+  MediaSource,
   Platform,
 } from '@panelkeeper/protocol';
 
-export type MediaSource = 'screen' | 'camera';
+export type { MediaSource };
 
 export interface CaptureOptions {
   maxWidth: number;

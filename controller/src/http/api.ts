@@ -4,7 +4,7 @@ import type { DeviceRow } from '../store.ts';
 import { isOlderVersion } from '../deployments.ts';
 import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
-import type { MediaSource } from '../media.ts';
+import type { MediaSource } from '@panelkeeper/protocol';
 import { isPlainObject } from '../merge-patch.ts';
 import { androidProvisioningQr, linuxInstallerValues, wifiSecurity } from '../provisioning.ts';
 import { PROTOCOL_VERSION } from '@panelkeeper/protocol';
