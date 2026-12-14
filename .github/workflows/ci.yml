@@ -40,7 +40,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Shell scripts
         run: shellcheck --severity=warning installer-linux/*.sh installer-linux/test/*.sh installer-linux/rootfs/opt/panelkeeper/bin/* controller/scripts/*.sh
-      - name: Wipe confirmation (confirm-wipe.py)
+      - name: Installer tests (Python)
         run: python3 -m unittest discover -s installer-linux/test -v
       - name: Bundle the agent and run it
         run: |

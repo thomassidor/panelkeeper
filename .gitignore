@@ -16,7 +16,8 @@ coverage/
 *.tsbuildinfo
 .sim-state*.json
 
-# Deployment env files (examples are committed)
+# Deployment env files, including local.env, your own target for deploy:controller and
+# update:tablets (examples are committed)
 deploy/*.env
 
 # Linux installer output (contains Wi-Fi key and enrollment token)
@@ -26,9 +27,6 @@ __pycache__/
 # Per-tablet installer settings (Wi-Fi key, enrollment token)
 installer-linux/*.env
 !installer-linux/.env.example
-
-# Your own deploy target for deploy:controller and update:tablets
-deploy/local.env
 
 # Local Claude Code settings
 .claude/
