@@ -296,7 +296,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
                 open = true
                 sendHello()
                 sendFullState()
-                unreportedFailure?.let { send("event", mapOf("event" to "agent.updateFailed", "data" to it)) }
+                unreportedFailure?.let { event("agent.updateFailed", it) }
                 unreportedFailure = null
             }
         }
@@ -631,7 +631,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             log("update to $version failed: $error")
             val data = mapOf("version" to version, "error" to error)
             synchronized(lock) {
-                if (open) send("event", mapOf("event" to "agent.updateFailed", "data" to data)) else unreportedFailure = data
+                if (open) event("agent.updateFailed", data) else unreportedFailure = data
             }
         }
         try {
