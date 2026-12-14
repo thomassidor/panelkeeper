@@ -2,7 +2,7 @@
 //
 // Builds the website for its real address and hands the folder to your own deploy command. Both
 // are yours, so they live outside the repository: in the environment or in deploy/local.env
-// (gitignored), for example
+// (gitignored; PK_LOCAL_ENV names another file), for example
 //
 //   PK_WEBSITE_URL=https://panelkeeper.example.com/
 //   PK_WEBSITE_DEPLOY=rsync -a --delete {dir}/ www@example.com:/srv/panelkeeper/
@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { parseArgs, parseEnv } from 'node:util';
 import { type Author, buildSite, repoRoot } from './build.ts';
 
-const localEnv = join(repoRoot, 'deploy/local.env');
+const localEnv = process.env.PK_LOCAL_ENV || join(repoRoot, 'deploy/local.env');
 
 const file = existsSync(localEnv) ? parseEnv(readFileSync(localEnv, 'utf8')) : {};
 const optional = (name: string): string | undefined => process.env[name] ?? file[name];

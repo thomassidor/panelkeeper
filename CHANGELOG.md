@@ -6,6 +6,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- `PK_LOCAL_ENV` points `deploy:controller`, `deploy:website` and `update:tablets` at a settings
+  file outside the checkout, such as in a private repo that has Panelkeeper as a submodule.
+
 ## [0.3.0] - 2026-12-14
 
 - Fixed: an update could be deleted while a panel was still waiting for it, once more than 200
