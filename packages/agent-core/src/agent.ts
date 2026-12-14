@@ -27,6 +27,7 @@ import {
   validateConfig,
   validateEnrollResponse,
   type CmdMessage,
+  type CommandParams,
   type DeviceConfig,
   type DeviceState,
   type HelloMessage,
@@ -673,7 +674,7 @@ export class AgentCore extends EventEmitter {
         return { data: {}, afterResult: () => d.restartAgent() };
       case 'agent.update': {
         if (!d.update) throw new CommandError('not_supported', 'updates not supported');
-        const params = p as { version: string; url: string; sha256: string; signature: string };
+        const params = p as CommandParams<'agent.update'>;
         this.send({ type: 'event', event: 'agent.updating', data: { version: params.version } });
         await d.update(params);
         return { data: { version: params.version } };

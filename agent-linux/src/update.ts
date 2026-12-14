@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { CommandError, type Credentials } from '@panelkeeper/agent-core';
+import type { CommandParams } from '@panelkeeper/protocol';
 import type { Paths } from './paths.ts';
 import { readJson } from './persist.ts';
 
@@ -12,12 +13,7 @@ const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 /** The updater restarts us, or reports failure, well within this. */
 const HANDOVER_TIMEOUT_MS = 5 * 60_000;
 
-export interface UpdateParams {
-  version: string;
-  url: string;
-  sha256: string;
-  signature: string;
-}
+export type UpdateParams = CommandParams<'agent.update'>;
 
 /** What update.py leaves in /var/lib/panelkeeper-updater/result.json. */
 interface UpdateResult {

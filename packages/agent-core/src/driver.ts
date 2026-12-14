@@ -1,4 +1,5 @@
 import type {
+  CommandParams,
   DeviceConfig,
   DeviceState,
   ErrorCode,
@@ -109,12 +110,7 @@ export interface AgentDriver {
    * Download an update and hand it to whatever installs it (protocol §7), which restarts the
    * agent. Rejects if that fails; a later failure is reported as `agent.updateFailed`.
    */
-  update?(params: {
-    version: string;
-    url: string;
-    sha256: string;
-    signature: string;
-  }): Promise<void>;
+  update?(params: CommandParams<'agent.update'>): Promise<void>;
 }
 
 export class CommandError extends Error {
