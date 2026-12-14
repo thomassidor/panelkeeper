@@ -259,7 +259,7 @@ class KioskActivity : Activity() {
         if (right) {
             Panel.store.pinLockout = PinLockout()
             closePinPad()
-            Panel.kiosk.startMaintenance(5)
+            Panel.kiosk.startMaintenance(PIN_MAINTENANCE_MINUTES)
             return
         }
         val lockout = pinLockout().wrong(now)

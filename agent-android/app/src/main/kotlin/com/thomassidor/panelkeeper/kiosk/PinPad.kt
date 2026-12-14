@@ -13,6 +13,9 @@ import com.thomassidor.panelkeeper.R
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** How long the right PIN leaves the kiosk for. */
+internal const val PIN_MAINTENANCE_MINUTES = 5
+
 /**
  * The maintenance PIN, full screen (docs/design.md §6): big keys instead of a small dialog with
  * the system keyboard. [onSubmit] gets the digits; [onCancel] closes it.
@@ -108,7 +111,7 @@ class PinPad(context: Context, private val onSubmit: (String) -> Unit, private v
     }
 
     private companion object {
-        const val DEFAULT_MESSAGE = "Enter the PIN to leave the kiosk for 5 minutes."
+        const val DEFAULT_MESSAGE = "Enter the PIN to leave the kiosk for $PIN_MAINTENANCE_MINUTES minutes."
         const val MAX_DIGITS = 12
     }
 }
