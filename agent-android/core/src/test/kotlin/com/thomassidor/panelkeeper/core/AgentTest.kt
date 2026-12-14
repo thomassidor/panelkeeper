@@ -53,7 +53,7 @@ class AgentTest {
         server.close()
     }
 
-    private fun creds() = Credentials("dev_1", "secret", server.url("/agent/ws").toString().replaceFirst("http", "ws"), "ed25519:x")
+    private fun creds() = Credentials("dev_1", "secret", server.url("/agent/ws").toString().replaceFirst("http", "ws"))
 
     private fun run(
         credentials: Credentials? = creds(),

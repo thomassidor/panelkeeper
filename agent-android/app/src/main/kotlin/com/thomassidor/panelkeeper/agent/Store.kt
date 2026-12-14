@@ -57,7 +57,7 @@ class Store(context: Context) {
     val credentials: Credentials?
         get() = readSecret("credentials") { o ->
             fun field(key: String) = o.getValue(key).jsonPrimitive.content
-            Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"), field("artifactPublicKey"))
+            Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"))
         }
 
     /** Whether there are credentials that can't be read: the panel has to be set up again. */
@@ -71,8 +71,7 @@ class Store(context: Context) {
             mapOf(
                 "deviceId" to it.deviceId,
                 "deviceSecret" to it.deviceSecret,
-                "wsUrl" to it.wsUrl,
-                "artifactPublicKey" to it.artifactPublicKey
+                "wsUrl" to it.wsUrl
             )
         }
     )

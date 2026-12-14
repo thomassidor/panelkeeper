@@ -28,7 +28,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
 
-data class Credentials(val deviceId: String, val deviceSecret: String, val wsUrl: String, val artifactPublicKey: String)
+/** What enrollment gives a panel. The answer's artifactPublicKey isn't kept: Android checks an update by the APK's own signature. */
+data class Credentials(val deviceId: String, val deviceSecret: String, val wsUrl: String)
 
 enum class Status { CONNECTING, CONNECTED, ENROLL_FAILED, NOT_REGISTERED, UPDATE_REQUIRED, REPLACED }
 
@@ -255,7 +256,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
                     error(reason)
                 }
                 fun field(key: String) = json?.text(key) ?: error("the controller's answer has no $key")
-                credentials = Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"), field("artifactPublicKey"))
+                credentials = Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"))
             }
             attempt = 0
             // Stopped meanwhile, for another setup code: what's saved is that one's.
