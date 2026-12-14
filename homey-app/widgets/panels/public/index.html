@@ -319,7 +319,7 @@
 
         const batteryOf = (p) => {
           const b = el('span', 'battery homey-text-small');
-          if (p.charging !== true && p.battery < 15) b.classList.add('empty');
+          if (p.batteryLow) b.classList.add('empty');
           else if (p.charging !== true && p.battery < 25) b.classList.add('low');
           const cell = el('span', 'cell');
           cell.style.setProperty('--level', String(Math.max(0, Math.min(100, p.battery)) / 100));

@@ -2,13 +2,14 @@ import Homey, { type Image } from 'homey';
 import type PanelkeeperApp from '../../app.ts';
 import type { ControllerClient, PanelInfo } from '../../lib/controller.ts';
 import {
+  batteryLow,
   capabilitiesFor,
   capabilityValues,
   configPatch,
   settingsFromConfig,
   type Settings,
 } from '../../lib/mapping.ts';
-import { translated } from '../../lib/i18n.ts';
+import { translated, translator } from '../../lib/i18n.ts';
 import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
@@ -26,6 +27,8 @@ export interface PanelSummary {
   brightness: number | null;
   battery: number | null;
   charging: boolean | null;
+  /** Low enough for the low battery alarm. */
+  batteryLow: boolean;
   canShowScreen: boolean;
   canShowCamera: boolean;
   canTurnOff: boolean;
@@ -229,6 +232,7 @@ export default class PanelDevice extends Homey.Device {
       brightness: screen?.brightness ?? null,
       battery: battery?.level ?? null,
       charging: battery?.charging ?? null,
+      batteryLow: batteryLow(battery) === true,
       canShowScreen: can('screen.capture'),
       canShowCamera: (info?.cameras.length ?? 0) > 0,
       canTurnOff: can('display.power'),
@@ -260,9 +264,7 @@ export default class PanelDevice extends Homey.Device {
   // ---------------------------------------------------------------- keeping up with the panel
 
   private get client(): ControllerClient {
-    const { client } = this.panels;
-    if (!client) throw new Error(this.homey.__('error.setupFirst'));
-    return client;
+    return this.panels.requireClient();
   }
 
   /** Runs it, with a Translatable error in the user's language. */
@@ -270,7 +272,7 @@ export default class PanelDevice extends Homey.Device {
     try {
       return run();
     } catch (err) {
-      throw translated(err, (key, tags) => this.homey.__(key, tags));
+      throw translated(err, translator(this));
     }
   }
 

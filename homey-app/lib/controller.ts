@@ -70,7 +70,7 @@ export function parseConnection(
 
 /** The controller's REST API (docs/03-controller.md §3). Errors are fit to show in Homey. */
 export class ControllerClient {
-  readonly connection: Connection;
+  private readonly connection: Connection;
   private readonly t: Translate;
 
   constructor(connection: Connection, t: Translate) {

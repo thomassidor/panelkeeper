@@ -75,8 +75,8 @@ class CameraStreamer(private val context: Context) {
         val manager = context.getSystemService(CameraManager::class.java)
         val facing = manager.cameraIdList.map { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) }
         buildList {
-            if (CameraCharacteristics.LENS_FACING_FRONT in facing) add(CameraInfo("front", "Front camera", WIDTH))
-            if (CameraCharacteristics.LENS_FACING_BACK in facing) add(CameraInfo("back", "Back camera", WIDTH))
+            if (CameraCharacteristics.LENS_FACING_FRONT in facing) add(CameraInfo("front", "Front camera", CAMERA_WIDTH))
+            if (CameraCharacteristics.LENS_FACING_BACK in facing) add(CameraInfo("back", "Back camera", CAMERA_WIDTH))
         }
     }.getOrDefault(emptyList())
 
@@ -138,7 +138,7 @@ class CameraStreamer(private val context: Context) {
     private fun open(id: String) {
         val provider = ProcessCameraProvider.getInstance(context).get(5, TimeUnit.SECONDS)
         val selector = if (id == "front") CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        val size = ResolutionStrategy(Size(WIDTH, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+        val size = ResolutionStrategy(Size(CAMERA_WIDTH, CAMERA_HEIGHT), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build())
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -194,11 +194,10 @@ class CameraStreamer(private val context: Context) {
         try {
             for (viewer in pictures) {
                 val quality = viewer.options.quality
-                val width = minOf(viewer.options.maxWidth, full.width)
+                val (width, height) = fitWidth(full.width, full.height, viewer.options.maxWidth)
                 val jpeg = if (width == full.width) {
                     full.jpeg(quality)
                 } else {
-                    val height = (full.height * width / full.width).coerceAtLeast(1)
                     Bitmap.createScaledBitmap(full, width, height, true).toJpeg(quality)
                 }
                 viewer.onFrame(jpeg, now)
@@ -207,8 +206,8 @@ class CameraStreamer(private val context: Context) {
             full.recycle()
         }
     }
-
-    private companion object {
-        const val WIDTH = 1280
-    }
 }
+
+/** The picture size asked of the camera; [VideoEncoder] only uses an encoder that takes it. */
+internal const val CAMERA_WIDTH = 1280
+internal const val CAMERA_HEIGHT = 720

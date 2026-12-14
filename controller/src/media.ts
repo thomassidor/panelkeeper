@@ -1,12 +1,16 @@
-import { FrameKind, StreamDefaults, mediaId, type MediaFrame } from '@panelkeeper/protocol';
+import {
+  FrameKind,
+  StreamDefaults,
+  mediaId,
+  type MediaFrame,
+  type MediaSource,
+} from '@panelkeeper/protocol';
 import { HttpError } from './errors.ts';
 import type { AgentHub, Logger } from './hub.ts';
 import type { Settings } from './settings.ts';
 
 /** One-shot frames held per device while its captures wait for their `result`. */
 const MAX_ONE_SHOT_PER_DEVICE = 4;
-
-export type MediaSource = 'screen' | 'camera';
 
 export interface SnapshotOptions {
   maxWidth?: number;

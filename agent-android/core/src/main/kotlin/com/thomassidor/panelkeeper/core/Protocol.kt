@@ -134,12 +134,13 @@ fun diffState(prev: JsonObject, next: JsonObject): JsonObject? {
 
 // ---------------------------------------------------------------- brightness schedule
 
-private fun minutes(hhmm: String) = hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
+/** Minutes since midnight of an `HH:MM` time, as the config holds them. */
+fun minutesOfDay(hhmm: String) = hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
 
 /** True if [now] falls in [from, to). Windows may cross midnight; from == to means never. */
 fun inWindow(now: Int, from: String, to: String): Boolean {
-    val a = minutes(from)
-    val b = minutes(to)
+    val a = minutesOfDay(from)
+    val b = minutesOfDay(to)
     return if (a <= b) now in a until b else now >= a || now < b
 }
 

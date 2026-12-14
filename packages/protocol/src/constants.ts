@@ -8,6 +8,8 @@ export const CloseCode = {
   Replaced: 4009,
   /** Protocol version unsupported. Agent shows "Update required", retries hourly. */
   ProtocolUnsupported: 4010,
+  /** The standard code for "try again later": the controller is busy. Agent reconnects with backoff. */
+  TryAgainLater: 1013,
 } as const;
 export type CloseCode = (typeof CloseCode)[keyof typeof CloseCode];
 
@@ -30,6 +32,9 @@ export const Timing = {
   streamKeepaliveIntervalMs: 5_000,
   defaultCommandTimeoutMs: 10_000,
 } as const;
+
+/** The most of `system.exec`'s stdout and stderr, each, that a result carries (the end is kept). */
+export const EXEC_OUTPUT_MAX_CHARS = 65_536;
 
 /** Agents drop (never queue) media frames while the socket buffers more than this. */
 export const MAX_BUFFERED_BYTES = 1024 * 1024;

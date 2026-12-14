@@ -1,7 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { UPDATE_HEADER_MAX_BYTES, decodeUpdateHeader } from '@panelkeeper/protocol';
+import { UPDATE_HEADER_MAX_BYTES, decodeUpdateHeader, type Platform } from '@panelkeeper/protocol';
 
-export interface Device {
+export type { Platform };
+
+interface Device {
   id: string;
   name: string;
   platform: string;
@@ -27,9 +29,37 @@ class ApiError extends Error {
   }
 }
 
-export type Platform = 'linux' | 'android';
-const PLATFORMS: Platform[] = ['linux', 'android'];
-const platformName = (p: string) => (p === 'android' ? 'Android' : 'Linux');
+export const PLATFORMS: readonly Platform[] = ['linux', 'android'];
+export const platformName = (p: string) => (p === 'android' ? 'Android' : 'Linux');
+
+/** The tablet called `name`, in any case. */
+function findByName(devices: Device[], name: string): Device {
+  const found = devices.find((d) => d.name.toLowerCase() === name.toLowerCase());
+  if (found) return found;
+  throw new Error(`no tablet named "${name}" (there is ${devices.map((d) => d.name).join(', ')})`);
+}
+
+/** Calls the controller's API with an API token. */
+function apiClient(controller: string, token: string) {
+  return async <T>(method: string, path: string, body?: Buffer | object): Promise<T> => {
+    const raw = Buffer.isBuffer(body);
+    const res = await fetch(`${controller}/api/v1${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body ? { 'content-type': raw ? 'application/octet-stream' : 'application/json' } : {}),
+      },
+      body: raw ? new Uint8Array(body) : body && JSON.stringify(body),
+    });
+    if (res.status === 401) throw new ApiError(401, 'the controller refused the API token');
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      const message = json?.error?.message ?? `HTTP ${res.status}`;
+      throw new ApiError(res.status, `${method} ${path}: ${message}`);
+    }
+    return (res.status === 204 ? null : await res.json()) as T;
+  };
+}
 
 /**
  * Which platforms to build an update for, and which tablets of each to install it on (none named
@@ -43,11 +73,7 @@ export function choosePlatforms(
   const { names = [], only = PLATFORMS } = opts;
   if (names.length) {
     const named = names.map((name) => {
-      const found = devices.find((d) => d.name.toLowerCase() === name.toLowerCase());
-      if (!found)
-        throw new Error(
-          `no tablet named "${name}" (there is ${devices.map((d) => d.name).join(', ')})`,
-        );
+      const found = findByName(devices, name);
       if (!only.includes(found.platform as Platform))
         throw new Error(`${found.name} is an ${platformName(found.platform)} tablet`);
       return found;
@@ -67,12 +93,7 @@ export function choosePlatforms(
 
 /** The controller's tablets, for choosePlatforms. */
 export async function listDevices(controller: string, token: string): Promise<Device[]> {
-  const res = await fetch(`${controller}/api/v1/devices`, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) throw new ApiError(401, 'the controller refused the API token');
-  if (!res.ok) throw new ApiError(res.status, `GET /devices: HTTP ${res.status}`);
-  return ((await res.json()) as { devices: Device[] }).devices;
+  return (await apiClient(controller, token)<{ devices: Device[] }>('GET', '/devices')).devices;
 }
 
 /** Builds of uncommitted changes (`release.ts --allow-dirty`): nobody goes back to those. */
@@ -101,24 +122,7 @@ export async function pushUpdate(opts: {
   const header = decodeUpdateHeader(line);
   if (!header) throw new Error('not an update file');
 
-  const api = async <T>(method: string, path: string, body?: Buffer | object): Promise<T> => {
-    const raw = Buffer.isBuffer(body);
-    const res = await fetch(`${opts.controller}/api/v1${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${opts.token}`,
-        ...(body ? { 'content-type': raw ? 'application/octet-stream' : 'application/json' } : {}),
-      },
-      body: raw ? new Uint8Array(body) : body && JSON.stringify(body),
-    });
-    if (res.status === 401) throw new ApiError(401, 'the controller refused the API token');
-    if (!res.ok) {
-      const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      const message = json?.error?.message ?? `HTTP ${res.status}`;
-      throw new ApiError(res.status, `${method} ${path}: ${message}`);
-    }
-    return (res.status === 204 ? null : await res.json()) as T;
-  };
+  const api = apiClient(opts.controller, opts.token);
   const artifacts = async () =>
     (await api<{ artifacts: Artifact[] }>('GET', '/artifacts')).artifacts;
 
@@ -128,11 +132,7 @@ export async function pushUpdate(opts: {
   );
   let targets = all.filter((d) => d.online);
   if (devices.length) {
-    targets = devices.map((name) => {
-      const found = all.find((d) => d.name.toLowerCase() === name.toLowerCase());
-      if (found) return found;
-      throw new Error(`no tablet named "${name}" (there is ${all.map((d) => d.name).join(', ')})`);
-    });
+    targets = devices.map((name) => findByName(all, name));
   } else {
     for (const d of all) if (!d.online) log(`${d.name}: skipped (offline)`);
   }

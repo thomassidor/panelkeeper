@@ -156,6 +156,8 @@ export interface ArtifactRow {
 }
 
 export type DeploymentStatus = 'pending' | 'sent' | 'done' | 'failed' | 'cancelled';
+/** A deployment that has not ended yet: waiting for the tablet, or sent to it. */
+export const isOpen = (status: DeploymentStatus) => status === 'pending' || status === 'sent';
 
 export interface DeploymentRow {
   id: string;
@@ -189,12 +191,12 @@ const now = () => new Date().toISOString();
 const DEPLOYMENTS =
   'SELECT d.*, a.version FROM deployments d JOIN artifacts a ON a.id = d.artifact_id';
 
-/** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
 /** The audit log keeps at most this many entries, none older than a year (Decision 35). */
 const AUDIT_KEEP_ENTRIES = 200_000;
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_PRUNE_EVERY = 1000;
 
+/** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
 export class Store {
   readonly db: DatabaseSync;
   private auditsSincePrune = 0;
@@ -303,10 +305,9 @@ export class Store {
     return r ? this.toDevice(r) : null;
   }
 
-  listDevices(includeRevoked = false): DeviceRow[] {
-    const sql = includeRevoked
-      ? 'SELECT * FROM devices ORDER BY name'
-      : 'SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY name';
+  /** Every device that is not revoked, by name. */
+  listDevices(): DeviceRow[] {
+    const sql = 'SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY name';
     return (this.db.prepare(sql).all() as Row[]).map((r) => this.toDevice(r));
   }
 
@@ -543,7 +544,7 @@ export class Store {
   }
 
   updateDeployment(id: string, status: DeploymentStatus, error: string | null): void {
-    const finished = status === 'pending' || status === 'sent' ? null : now();
+    const finished = isOpen(status) ? null : now();
     this.db
       .prepare('UPDATE deployments SET status = ?, error = ?, finished_at = ? WHERE id = ?')
       .run(status, error, finished, id);
@@ -565,6 +566,14 @@ export class Store {
   /** Newest first. */
   listDeployments(limit = 200): DeploymentRow[] {
     const rows = this.db.prepare(`${DEPLOYMENTS} ORDER BY d.rowid DESC LIMIT ?`).all(limit);
+    return (rows as Row[]).map((r) => this.toDeployment(r));
+  }
+
+  /** Every deployment that has not ended (see {@link isOpen}), however old. */
+  openDeployments(): DeploymentRow[] {
+    const rows = this.db
+      .prepare(`${DEPLOYMENTS} WHERE d.status IN ('pending', 'sent') ORDER BY d.rowid`)
+      .all();
     return (rows as Row[]).map((r) => this.toDeployment(r));
   }
 

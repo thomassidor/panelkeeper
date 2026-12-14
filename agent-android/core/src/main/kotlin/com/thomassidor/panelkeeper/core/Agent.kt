@@ -28,7 +28,11 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
 
-data class Credentials(val deviceId: String, val deviceSecret: String, val wsUrl: String, val artifactPublicKey: String)
+/** What enrollment gives a panel. The answer's artifactPublicKey isn't kept: Android checks an update by the APK's own signature. */
+data class Credentials(val deviceId: String, val deviceSecret: String, val wsUrl: String) {
+    /** The `Authorization` header for the controller's WebSocket and downloads. */
+    val authorization: String get() = "Bearer $deviceId:$deviceSecret"
+}
 
 enum class Status { CONNECTING, CONNECTED, ENROLL_FAILED, NOT_REGISTERED, UPDATE_REQUIRED, REPLACED }
 
@@ -255,7 +259,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
                     error(reason)
                 }
                 fun field(key: String) = json?.text(key) ?: error("the controller's answer has no $key")
-                credentials = Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"), field("artifactPublicKey"))
+                credentials = Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"))
             }
             attempt = 0
             // Stopped meanwhile, for another setup code: what's saved is that one's.
@@ -277,7 +281,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         val creds = credentials ?: return
         status(Status.CONNECTING, "")
         val request = Request.Builder().url(creds.wsUrl)
-            .header("Authorization", "Bearer ${creds.deviceId}:${creds.deviceSecret}").build()
+            .header("Authorization", creds.authorization).build()
         // The listener can fire before `ws` is set, so it waits for the lock.
         synchronized(lock) {
             if (!stopped) ws = http.newWebSocket(request, Listener())
@@ -295,7 +299,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
                 open = true
                 sendHello()
                 sendFullState()
-                unreportedFailure?.let { send("event", mapOf("event" to "agent.updateFailed", "data" to it)) }
+                unreportedFailure?.let { event("agent.updateFailed", it) }
                 unreportedFailure = null
             }
         }
@@ -459,11 +463,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         update(mapOf("configVersion" to version))
         rescheduleTelemetry()
 
-        val brightness = scheduledBrightness(cfg)
-        if (brightness != lastScheduled) {
-            lastScheduled = brightness
-            attempt("/display/brightness") { setBrightness(brightness) }
-        }
+        changedScheduledBrightness(cfg)?.let { brightness -> attempt("/display/brightness") { setBrightness(brightness) } }
         if (synchronized(lock) { screenOn() } == null) attempt("/display") { setPower(true) }
         // Applying a config ends a temporary `kiosk.loadUrl`; the same URL isn't loaded again.
         val shown = synchronized(lock) { (state["kiosk"] as JsonObject).text("url") }
@@ -484,6 +484,14 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             "errors" to errors.map { mapOf("path" to it.path, "message" to it.message) }
         )
     )
+
+    /** The brightness [cfg]'s schedule asks for now, if it changed since last time; null if not. */
+    private fun changedScheduledBrightness(cfg: DeviceConfig): Int? {
+        val brightness = scheduledBrightness(cfg)
+        if (brightness == lastScheduled) return null
+        lastScheduled = brightness
+        return brightness
+    }
 
     private fun setBrightness(value: Int) {
         driver.setBrightness(value)
@@ -597,7 +605,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             log("downloading $version")
             dir.mkdirs()
             val request = Request.Builder().url(url)
-                .header("Authorization", "Bearer ${creds.deviceId}:${creds.deviceSecret}").build()
+                .header("Authorization", creds.authorization).build()
             val digest = MessageDigest.getInstance("SHA-256")
             downloads.newCall(request).execute().use { res ->
                 if (!res.isSuccessful) throw IOException("download failed (HTTP ${res.code})")
@@ -626,7 +634,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             log("update to $version failed: $error")
             val data = mapOf("version" to version, "error" to error)
             synchronized(lock) {
-                if (open) send("event", mapOf("event" to "agent.updateFailed", "data" to data)) else unreportedFailure = data
+                if (open) event("agent.updateFailed", data) else unreportedFailure = data
             }
         }
         try {
@@ -719,9 +727,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
 
     private fun scheduleTick() {
         val cfg = synchronized(lock) { config } ?: return
-        val brightness = scheduledBrightness(cfg)
-        if (brightness != lastScheduled) {
-            lastScheduled = brightness
+        changedScheduledBrightness(cfg)?.let { brightness ->
             runCatching { setBrightness(brightness) }.onFailure { log("scheduled brightness failed: ${it.message}") }
         }
         // Someone is working on the tablet, outside the kiosk, so no touches reach us. The timeout

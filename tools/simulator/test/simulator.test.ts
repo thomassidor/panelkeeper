@@ -16,7 +16,7 @@ import { StubController } from '../src/stub-controller.ts';
 const fastTiming: FakeAgentOptions['timing'] = {
   statePatchDebounceMs: 10,
   streamKeepaliveTimeoutMs: 400,
-  telemetryTickMs: 60_000,
+  telemetryIntervalMs: 60_000,
   rebootDowntimeMs: 100,
   backoffInitialMs: 50,
 };

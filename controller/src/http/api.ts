@@ -4,7 +4,7 @@ import type { DeviceRow } from '../store.ts';
 import { isOlderVersion } from '../deployments.ts';
 import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
-import type { MediaSource } from '../media.ts';
+import type { MediaSource } from '@panelkeeper/protocol';
 import { isPlainObject } from '../merge-patch.ts';
 import { androidProvisioningQr, linuxInstallerValues, wifiSecurity } from '../provisioning.ts';
 import { PROTOCOL_VERSION } from '@panelkeeper/protocol';
@@ -478,9 +478,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const actor = auth(req);
     const artifact = c.store.getArtifact(req.params.id!);
     if (!artifact) throw new HttpError(404, 'not_found', 'no such update');
-    const busy = c.store
-      .listDeployments()
-      .some((d) => d.artifactId === artifact.id && ['pending', 'sent'].includes(d.status));
+    const busy = c.store.openDeployments().some((d) => d.artifactId === artifact.id);
     if (busy) throw new HttpError(409, 'in_use', 'a tablet is waiting for this update');
     await c.artifacts.delete(artifact);
     c.store.audit({

@@ -5,7 +5,7 @@ import { createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsePublicKey } from '@panelkeeper/protocol';
+import { formatPublicKey, parsePublicKey } from '@panelkeeper/protocol';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -17,11 +17,6 @@ export function signingKeyFile(): string {
 /** The public half of a PEM Ed25519 private key. */
 export function publicKeyOf(privateKeyFile: string): KeyObject {
   return createPublicKey(createPrivateKey(readFileSync(privateKeyFile)));
-}
-
-/** `ed25519:<base64 SPKI>`, the form the controller's `PK_ARTIFACT_PUBLIC_KEY` takes. */
-export function configValue(key: KeyObject): string {
-  return `ed25519:${key.export({ format: 'der', type: 'spki' }).toString('base64')}`;
 }
 
 /** The PEM file tablets keep as /opt/panelkeeper/update-key.pem. */
@@ -52,5 +47,5 @@ export function updatePublicKey(): KeyObject {
 
 /** Whether two public keys are the same key. */
 export function sameKey(a: KeyObject, b: KeyObject): boolean {
-  return configValue(a) === configValue(b);
+  return formatPublicKey(a) === formatPublicKey(b);
 }

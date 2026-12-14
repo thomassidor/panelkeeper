@@ -47,13 +47,13 @@ class FakeChrome {
     await new Promise((r) => this.server.close(r));
   }
 
-  /** The user taps the page. */
   /** Chrome finishes loading its start page (from its command line) late, over ours. */
   lateStartPage(url: string): void {
     this.url = url;
     this.emit('Page.loadEventFired', {});
   }
 
+  /** The user taps the page. */
   tap(): void {
     this.emit('Runtime.bindingCalled', { name: 'pkTouch', payload: '' });
   }

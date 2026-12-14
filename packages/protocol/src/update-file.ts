@@ -64,6 +64,11 @@ export function parsePublicKey(value: string): KeyObject | null {
   }
 }
 
+/** `ed25519:<base64 SPKI DER>`, the form {@link parsePublicKey} reads and `PK_ARTIFACT_PUBLIC_KEY` takes. */
+export function formatPublicKey(key: KeyObject): string {
+  return `ed25519:${key.export({ format: 'der', type: 'spki' }).toString('base64')}`;
+}
+
 /** Whether `signature` (base64) is the key's signature over a hex SHA-256. */
 export function verifyUpdate(sha256: string, signature: string, publicKey: string): boolean {
   const key = parsePublicKey(publicKey);

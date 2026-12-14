@@ -3,6 +3,8 @@ import WebSocket from 'ws';
 import {
   CloseCode,
   Commands,
+  DEFAULT_CONFIG,
+  EXEC_OUTPUT_MAX_CHARS,
   FrameKind,
   INTERLEAVING_COMMANDS,
   MAX_BUFFERED_BYTES,
@@ -16,6 +18,7 @@ import {
   encodeMediaFrame,
   envelope,
   formatIssues,
+  frameKindOf,
   isKnownCommand,
   mediaId,
   parseControllerMessage,
@@ -24,6 +27,7 @@ import {
   validateConfig,
   validateEnrollResponse,
   type CmdMessage,
+  type CommandParams,
   type DeviceConfig,
   type DeviceState,
   type HelloMessage,
@@ -34,6 +38,7 @@ import {
   type AgentContext,
   type AgentDriver,
   type AgentIdentity,
+  type CaptureOptions,
   type MediaSource,
 } from './driver.ts';
 import { FrameGate } from './h264.ts';
@@ -45,7 +50,20 @@ export interface Credentials {
   artifactPublicKey: string;
 }
 
-export type AgentTiming = { [K in keyof typeof Timing]: number } & {
+/** The protocol timings an agent goes by; the rest are the controller's. */
+type AgentProtocolTiming = Pick<
+  typeof Timing,
+  | 'offlineAfterMs'
+  | 'backoffInitialMs'
+  | 'authFailedRetryMs'
+  | 'protocolUnsupportedRetryMs'
+  | 'statePatchDebounceMs'
+  | 'fullStateIntervalMs'
+  | 'touchThrottleMs'
+  | 'streamKeepaliveTimeoutMs'
+>;
+
+export type AgentTiming = { [K in keyof AgentProtocolTiming]: number } & {
   /** Overrides `config.telemetryIntervalS` (the simulator and tests use short ones). */
   telemetryIntervalMs?: number;
   /** How often the brightness schedule and screen timeout are evaluated. */
@@ -81,6 +99,15 @@ interface ActiveStream {
  * message arrived), `disconnected` (code, reason), `command`
  * (CmdMessage), `config` (DeviceConfig, version), `streamStopped` (streamId, why).
  */
+/** A capture's or a stream's size, quality and camera, with the protocol's defaults. */
+function captureOptions(p: Record<string, unknown>): CaptureOptions {
+  return {
+    maxWidth: (p.maxWidth as number | undefined) ?? StreamDefaults.maxWidth,
+    quality: (p.quality as number | undefined) ?? StreamDefaults.quality,
+    cameraId: p.cameraId as string | undefined,
+  };
+}
+
 export class AgentCore extends EventEmitter {
   credentials: Credentials | undefined;
   config: DeviceConfig | null = null;
@@ -625,13 +652,9 @@ export class AgentCore extends EventEmitter {
       case 'screen.capture':
       case 'camera.snapshot': {
         const source: MediaSource = cmd.name === 'screen.capture' ? 'screen' : 'camera';
-        const jpeg = await d.capture(source, {
-          maxWidth: (p.maxWidth as number | undefined) ?? StreamDefaults.maxWidth,
-          quality: (p.quality as number | undefined) ?? StreamDefaults.quality,
-          cameraId: p.cameraId as string | undefined,
-        });
+        const jpeg = await d.capture(source, captureOptions(p));
         const id = mediaId();
-        const kind = source === 'screen' ? FrameKind.Screen : FrameKind.Camera;
+        const kind = frameKindOf(source);
         if (!this.sendFrame(kind, id, jpeg, Date.now())) {
           throw new CommandError('busy', 'socket congested, frame dropped');
         }
@@ -651,7 +674,7 @@ export class AgentCore extends EventEmitter {
         return { data: {}, afterResult: () => d.restartAgent() };
       case 'agent.update': {
         if (!d.update) throw new CommandError('not_supported', 'updates not supported');
-        const params = p as { version: string; url: string; sha256: string; signature: string };
+        const params = p as CommandParams<'agent.update'>;
         this.send({ type: 'event', event: 'agent.updating', data: { version: params.version } });
         await d.update(params);
         return { data: { version: params.version } };
@@ -668,7 +691,7 @@ export class AgentCore extends EventEmitter {
           p.timeoutMs as number,
           this.config.linux.execAsRoot,
         );
-        const cap = (s: string) => (s.length > 65_536 ? s.slice(-65_536) : s);
+        const cap = (s: string) => s.slice(-EXEC_OUTPUT_MAX_CHARS);
         return {
           data: { exitCode: res.exitCode, stdout: cap(res.stdout), stderr: cap(res.stderr) },
         };
@@ -690,7 +713,7 @@ export class AgentCore extends EventEmitter {
       existing.lastKeepalive = Date.now();
       return;
     }
-    const kind = source === 'screen' ? FrameKind.Screen : FrameKind.Camera;
+    const kind = frameKindOf(source);
     const stream: ActiveStream = {
       source,
       lastKeepalive: Date.now(),
@@ -710,9 +733,7 @@ export class AgentCore extends EventEmitter {
         {
           fps: p.fps as number,
           codec,
-          maxWidth: (p.maxWidth as number | undefined) ?? StreamDefaults.maxWidth,
-          quality: (p.quality as number | undefined) ?? StreamDefaults.quality,
-          cameraId: p.cameraId as string | undefined,
+          ...captureOptions(p),
         },
         (data, capturedAt) =>
           gate.offer(data, () => this.sendFrame(kind, streamId, data, capturedAt, maxBuffered)),
@@ -763,7 +784,8 @@ export class AgentCore extends EventEmitter {
 
   private rescheduleTelemetry(): void {
     if (this.telemetryTimer) clearInterval(this.telemetryTimer);
-    const ms = this.timing.telemetryIntervalMs ?? (this.config?.telemetryIntervalS ?? 60) * 1000;
+    const ms =
+      this.timing.telemetryIntervalMs ?? (this.config ?? DEFAULT_CONFIG).telemetryIntervalS * 1000;
     this.telemetryTimer = setInterval(() => void this.refreshTelemetry(), ms);
   }
 

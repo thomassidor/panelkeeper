@@ -16,6 +16,7 @@ import com.thomassidor.panelkeeper.BuildConfig
 import com.thomassidor.panelkeeper.agent.Panel
 import com.thomassidor.panelkeeper.agent.Store
 import com.thomassidor.panelkeeper.core.DeviceConfig
+import com.thomassidor.panelkeeper.core.minutesOfDay
 import com.thomassidor.panelkeeper.kiosk.KioskActivity
 
 /** What the app may do as device owner (docs/05-agent-android.md §2). Everything is idempotent. */
@@ -83,10 +84,9 @@ class Policies(private val context: Context, private val store: Store) {
         if (!Panel.kiosk.inMaintenance) a.attempt("status bar") { dpm.setStatusBarDisabled(admin, !config.statusBar) }
         a.attempt("time zone") { dpm.setTimeZone(admin, config.timezone.id) }
         a.attempt("OS update window") {
-            fun minutes(hhmm: String) = hhmm.substringBefore(':').toInt() * 60 + hhmm.substringAfter(':').toInt()
             dpm.setSystemUpdatePolicy(
                 admin,
-                SystemUpdatePolicy.createWindowedInstallPolicy(minutes(config.osWindowFrom), minutes(config.osWindowTo))
+                SystemUpdatePolicy.createWindowedInstallPolicy(minutesOfDay(config.osWindowFrom), minutesOfDay(config.osWindowTo))
             )
         }
         // Never by itself: the agent counts config.screenTimeoutS and turns the screen off.

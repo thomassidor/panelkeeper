@@ -147,7 +147,7 @@ class VideoEncoder(
             if (!info.isHardwareAccelerated && !isEmulator) return false
             val can = info.getCapabilitiesForType(MIME)
             return CodecCapabilities.COLOR_FormatYUV420Flexible in can.colorFormats &&
-                can.videoCapabilities?.isSizeSupported(1280, 720) == true
+                can.videoCapabilities?.isSizeSupported(CAMERA_WIDTH, CAMERA_HEIGHT) == true
         }
     }
 }

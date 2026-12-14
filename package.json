@@ -16,7 +16,6 @@
     "test:watch": "vitest",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "sim": "node --conditions=panelkeeper-source tools/simulator/src/cli.ts",
-    "stub": "node --conditions=panelkeeper-source tools/simulator/src/stub-cli.ts",
     "gen:schemas": "node --conditions=panelkeeper-source packages/protocol/scripts/gen-schemas.ts",
     "demo": "pnpm --filter @panelkeeper/controller demo",
     "signing-key": "node --conditions=panelkeeper-source agent-linux/scripts/signing-key.ts",

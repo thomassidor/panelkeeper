@@ -1,7 +1,7 @@
 // pnpm sim --count 3 --controller http://localhost:8470 --enroll pk_enr_…
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Platform } from '@panelkeeper/protocol';
+import { CloseCode, type Platform } from '@panelkeeper/protocol';
 import { CredentialsStore } from './credentials-store.ts';
 import { FakeAgent, type Credentials } from './fake-agent.ts';
 
@@ -83,7 +83,7 @@ for (let i = 1; i <= count; i++) {
   agent.on('enrolled', (creds: Credentials) => store.set(controller, i, creds));
   agent.on('disconnected', (code: number) => {
     // Revoked or unknown: forget the credentials so the next run enrolls again.
-    if (code === 4003) store.delete(controller, i);
+    if (code === CloseCode.AuthFailed) store.delete(controller, i);
   });
   agents.push(agent);
 }

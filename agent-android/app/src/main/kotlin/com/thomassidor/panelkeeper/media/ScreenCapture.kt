@@ -21,8 +21,7 @@ class ScreenCapture {
             w to (w.decorView.width to w.decorView.height)
         }
         check(size.first > 0 && size.second > 0) { "kiosk_not_foreground" }
-        val width = minOf(options.maxWidth, size.first)
-        val height = (size.second * width / size.first).coerceAtLeast(1)
+        val (width, height) = fitWidth(size.first, size.second, options.maxWidth)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val result = CompletableFuture<Int>()
         PixelCopy.request(window, bitmap, { result.complete(it) }, handler)
@@ -40,6 +39,12 @@ class ScreenCapture {
         executor.scheduleAtFixedRate(frame, 0, 1000L / fps, TimeUnit.MILLISECONDS)
         return AutoCloseable { executor.shutdownNow() }
     }
+}
+
+/** [width] x [height] made no wider than [maxWidth], keeping the aspect ratio. */
+internal fun fitWidth(width: Int, height: Int, maxWidth: Int): Pair<Int, Int> {
+    val w = minOf(maxWidth, width)
+    return w to (height * w / width).coerceAtLeast(1)
 }
 
 internal fun Bitmap.toJpeg(quality: Int): ByteArray = jpeg(quality).also { recycle() }

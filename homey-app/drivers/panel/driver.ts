@@ -58,9 +58,8 @@ export default class PanelDriver extends Homey.Driver {
   }
 
   override async onPairListDevices() {
-    const { client } = (this.homey.app as unknown as PanelkeeperApp).panels;
-    if (!client) throw new Error(this.homey.__('error.setupFirst'));
-    return (await client.panels()).map((panel) => ({
+    const { panels } = this.homey.app as unknown as PanelkeeperApp;
+    return (await panels.requireClient().panels()).map((panel) => ({
       name: panel.name,
       data: { id: panel.id },
       capabilities: capabilitiesFor(panel),

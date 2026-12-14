@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process';
 import { INPUT_FILTER, SIZE, type PersonDetector } from './detector.ts';
 
+/** The camera pictures to look for people in, on a tablet or at the controller: enough, little more. */
+export const DETECTION_PICTURES = { fps: 2, maxWidth: 640, quality: 70 } as const;
+
 /**
  * Turns "is there a person in this picture" into "someone came" and "they left": seen at once,
  * gone after `goneAfterMs` (10 s) without a sighting, so that a person the model misses in a

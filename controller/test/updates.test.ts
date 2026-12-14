@@ -162,6 +162,19 @@ describe('uploads', () => {
     ).toEqual([]);
     await uploaded('0.2.0'); // the version is free again
   });
+
+  it('keeps an update a tablet is waiting for behind many newer deployments', async () => {
+    const a = await started();
+    await a.stop();
+    await until(() => !env.c.hub.isOnline(a.deviceId!));
+    const id = await uploaded('0.2.0');
+    await deployedTo(id, [a.deviceId!]);
+    const other = await uploaded('0.3.0');
+    env.c.store.transaction(() => {
+      for (let i = 0; i < 250; i++) env.c.store.insertDeployment(other, a.deviceId!);
+    });
+    expect((await env.api(`/api/v1/artifacts/${id}`, { method: 'DELETE' })).status).toBe(409);
+  });
 });
 
 describe('downloads by devices', () => {

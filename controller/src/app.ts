@@ -17,8 +17,6 @@ import { VideoServer } from './video.ts';
 import { Detection, type DetectionOptions } from './detection.ts';
 import { RecentEvents } from './recent.ts';
 
-export { CONTROLLER_VERSION };
-
 export interface Controller {
   app: FastifyInstance;
   settings: Settings;

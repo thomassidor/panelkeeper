@@ -4,6 +4,12 @@ import { MEDIA_ID_MAX_LENGTH } from './constants.ts';
 export const FrameKind = { Screen: 1, Camera: 2 } as const;
 export type FrameKind = (typeof FrameKind)[keyof typeof FrameKind];
 
+/** What a picture shows: the screen, or a camera. */
+export type MediaSource = 'screen' | 'camera';
+/** The frame kind that carries pictures of `source`. */
+export const frameKindOf = (source: MediaSource): FrameKind =>
+  source === 'screen' ? FrameKind.Screen : FrameKind.Camera;
+
 export const FRAME_HEADER_LENGTH = 1 + MEDIA_ID_MAX_LENGTH + 8;
 
 export interface MediaFrame {

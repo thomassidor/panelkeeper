@@ -2,23 +2,8 @@
 // Asks for the admin password (not shown) and prints an argon2id hash for PK_ADMIN_PASSWORD_HASH
 // (and the docker-compose-escaped form). The password is never an argument, so it stays out of
 // shell history and process lists. Without a terminal it reads one line from stdin.
-import { createInterface } from 'node:readline/promises';
-import { Writable } from 'node:stream';
 import { hashSecret } from '../src/crypto.ts';
-
-async function ask(prompt: string): Promise<string> {
-  process.stderr.write(prompt);
-  const hidden = new Writable({ write: (_chunk, _encoding, done) => done() });
-  const rl = createInterface({
-    input: process.stdin,
-    output: hidden,
-    terminal: process.stdin.isTTY === true,
-  });
-  const answer = await rl.question('');
-  rl.close();
-  process.stderr.write('\n');
-  return answer;
-}
+import { askHidden as ask } from './local-config.ts';
 
 if (process.argv.length > 2) {
   console.error('Type the password at the prompt: arguments end up in shell history.');

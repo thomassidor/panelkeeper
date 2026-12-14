@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeUpdateHeader,
   encodeUpdateHeader,
+  formatPublicKey,
   parsePublicKey,
   verifyUpdate,
   type UpdateHeader,
@@ -61,5 +62,10 @@ describe('update signatures', () => {
     expect(verifyUpdate(sha256, signature, `ed25519:${other.toString('base64')}`)).toBe(false);
     expect(verifyUpdate(sha256, signature, none)).toBe(false);
     expect(parsePublicKey('rsa:abcd')).toBeNull();
+  });
+
+  it('writes a key in the form it reads', () => {
+    expect(formatPublicKey(publicKey)).toBe(key);
+    expect(formatPublicKey(parsePublicKey(bare)!)).toBe(key);
   });
 });

@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { writeUpdateFile } from '../../agent-linux/scripts/sign.ts';
+import { signingKeyFile } from '../../agent-linux/scripts/update-key.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { values } = parseArgs({ options: { out: { type: 'string' } } });
@@ -18,7 +19,7 @@ const fail = (msg: string): never => {
   process.exit(1);
 };
 
-const keyFile = process.env.PK_SIGNING_KEY ?? join(root, '../secrets/signing.key');
+const keyFile = signingKeyFile();
 if (!existsSync(keyFile)) fail(`no signing key at ${keyFile}; make one with: pnpm signing-key`);
 if (!existsSync(join(root, 'keystore.properties')))
   fail('no app signing key; make one with: pnpm android-key');

@@ -12,25 +12,27 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
-import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
-import { localSetting, repo } from './local-config.ts';
-import { choosePlatforms, listDevices, pushUpdate, type Platform } from './push-update.ts';
+import { askHidden, localSetting, repo, signingKeyFile } from './local-config.ts';
+import {
+  PLATFORMS,
+  choosePlatforms,
+  listDevices,
+  platformName,
+  pushUpdate,
+  type Platform,
+} from './push-update.ts';
 
-const keyFile = process.env.PK_SIGNING_KEY ?? join(repo, 'secrets/signing.key');
-const tokenFile = join(dirname(keyFile), 'controller-token');
+const tokenFile = join(dirname(signingKeyFile()), 'controller-token');
 
 /** How each platform's update is built, and where the file goes. */
-const BUILDS: Record<Platform, { name: string; script: string; args: string[]; file: string }> = {
+const BUILDS: Record<Platform, { script: string; args: string[]; file: string }> = {
   linux: {
-    name: 'Linux',
     script: 'agent-linux/scripts/release.ts',
     args: ['--allow-dirty'],
     file: join(repo, 'agent-linux/dist/update.pkupdate'),
   },
   android: {
-    name: 'Android',
     script: 'agent-android/scripts/release.ts',
     args: [],
     file: join(repo, 'agent-android/dist/update.pkupdate'),
@@ -51,12 +53,7 @@ async function askToken(): Promise<string> {
   console.log(
     'Make an API token on the admin page (Settings → Homey and other apps) and paste it here.',
   );
-  process.stdout.write('Token (not shown): ');
-  const hidden = new Writable({ write: (_chunk, _encoding, done) => done() });
-  const rl = createInterface({ input: process.stdin, output: hidden, terminal: true });
-  const token = (await rl.question('')).trim();
-  rl.close();
-  console.log();
+  const token = (await askHidden('Token (not shown): ')).trim();
   if (!token) throw new Error('no token given');
   mkdirSync(dirname(tokenFile), { recursive: true });
   writeFileSync(tokenFile, `${token}\n`, { mode: 0o600 });
@@ -85,7 +82,7 @@ try {
     '',
   );
   const token = existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : await askToken();
-  const only = (['linux', 'android'] as const).filter((p) => values[p]);
+  const only = PLATFORMS.filter((p) => values[p]);
   const plan = choosePlatforms(await listDevices(controller, token), {
     names: values.device,
     only: only.length ? [...only] : undefined,
@@ -94,7 +91,7 @@ try {
   // One platform failing doesn't stop the next.
   let ok = true;
   for (const { platform, names } of plan) {
-    const { name } = BUILDS[platform];
+    const name = platformName(platform);
     console.log(`${name}: building`);
     try {
       ok =

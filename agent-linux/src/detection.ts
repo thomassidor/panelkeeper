@@ -2,12 +2,9 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AgentContext } from '@panelkeeper/agent-core';
-import { PersonDetector, PersonWatch } from '@panelkeeper/detect';
+import { DETECTION_PICTURES, PersonDetector, PersonWatch } from '@panelkeeper/detect';
 import { cameraRotation, type DeviceConfig } from '@panelkeeper/protocol';
 import { stream, type SharedCamera } from './camera.ts';
-
-/** What the tablet takes from its camera to look for people. */
-const PICTURES = { codec: 'jpeg', fps: 2, maxWidth: 640, quality: 70 } as const;
 
 export interface DetectionOptions {
   /** Tests give a stand-in; otherwise the model that came with the agent. */
@@ -83,7 +80,7 @@ export class TabletDetection {
     });
     const stop = stream(
       camera,
-      { ...PICTURES, rotation },
+      { ...DETECTION_PICTURES, codec: 'jpeg', rotation },
       null,
       (jpeg) => watch.push(jpeg),
       (why) => this.ended(cameraId, why),

@@ -43,6 +43,13 @@ class ProtocolTest {
     }
 
     @Test
+    fun `a time of day is minutes since midnight`() {
+        assertEquals(0, minutesOfDay("00:00"))
+        assertEquals(6 * 60 + 30, minutesOfDay("06:30"))
+        assertEquals(23 * 60 + 59, minutesOfDay("23:59"))
+    }
+
+    @Test
     fun `windows can cross midnight`() {
         assertTrue(inWindow(23 * 60 + 30, "23:00", "06:30"))
         assertTrue(inWindow(0, "23:00", "06:30"))

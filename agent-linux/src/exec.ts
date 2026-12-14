@@ -1,8 +1,7 @@
 import { execFile } from 'node:child_process';
 import type { ExecResult } from '@panelkeeper/agent-core';
 import { CommandError } from '@panelkeeper/agent-core';
-
-const MAX_OUTPUT = 64 * 1024;
+import { EXEC_OUTPUT_MAX_CHARS as MAX_OUTPUT } from '@panelkeeper/protocol';
 
 /**
  * What runs for `system.exec`. As the agent's own user: argv itself. As root: `sudo -n

@@ -57,24 +57,21 @@ class Store(context: Context) {
     val credentials: Credentials?
         get() = readSecret("credentials") { o ->
             fun field(key: String) = o.getValue(key).jsonPrimitive.content
-            Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"), field("artifactPublicKey"))
+            Credentials(field("deviceId"), field("deviceSecret"), field("wsUrl"))
         }
 
     /** Whether there are credentials that can't be read: the panel has to be set up again. */
     val credentialsLost: Boolean
         get() = credentials == null && "credentials" in unreadable
 
-    /** Saves [value], or forgets it if null. Returns whether that worked. */
-    fun writeCredentials(value: Credentials?): Boolean = writeSecret(
+    /** Saves [value]. Returns whether that worked. */
+    fun writeCredentials(value: Credentials): Boolean = writeSecret(
         "credentials",
-        value?.let {
-            mapOf(
-                "deviceId" to it.deviceId,
-                "deviceSecret" to it.deviceSecret,
-                "wsUrl" to it.wsUrl,
-                "artifactPublicKey" to it.artifactPublicKey
-            )
-        }
+        mapOf(
+            "deviceId" to value.deviceId,
+            "deviceSecret" to value.deviceSecret,
+            "wsUrl" to value.wsUrl
+        )
     )
 
     /** The last config applied, and its version. */

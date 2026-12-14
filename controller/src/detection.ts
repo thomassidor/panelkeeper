@@ -1,11 +1,8 @@
-import { PersonDetector, PersonWatch } from '@panelkeeper/detect';
+import { DETECTION_PICTURES, PersonDetector, PersonWatch } from '@panelkeeper/detect';
 import type { EventBus } from './events.ts';
 import type { AgentHub, Logger } from './hub.ts';
 import type { MediaRelay } from './media.ts';
 import type { Store } from './store.ts';
-
-/** What the controller asks of a camera it watches: enough to see a person, little more. */
-export const DETECTION_STREAM = { fps: 2, maxWidth: 640, quality: 70 } as const;
 
 interface Watching {
   cameraId: string;
@@ -118,7 +115,7 @@ export class Detection {
       const unwatch = await this.relay.watch(
         deviceId,
         'camera',
-        { ...DETECTION_STREAM, cameraId },
+        { ...DETECTION_PICTURES, cameraId },
         (jpeg) => w.watch?.push(jpeg),
         () => this.ended(deviceId, w),
         'detection',

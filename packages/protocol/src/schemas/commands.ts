@@ -1,4 +1,5 @@
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
+import { EXEC_OUTPUT_MAX_CHARS } from '../constants.ts';
 import { KioskUrl, MediaId, Percent, Timestamp, type Capability } from './common.ts';
 
 const Fps = Type.Integer({ minimum: 1, maximum: 15 });
@@ -150,8 +151,8 @@ export const Commands = {
     }),
     Type.Object({
       exitCode: Type.Union([Type.Integer(), Type.Null()]),
-      stdout: Type.String({ maxLength: 65_536 }),
-      stderr: Type.String({ maxLength: 65_536 }),
+      stdout: Type.String({ maxLength: EXEC_OUTPUT_MAX_CHARS }),
+      stderr: Type.String({ maxLength: EXEC_OUTPUT_MAX_CHARS }),
     }),
     'system.exec',
   ),

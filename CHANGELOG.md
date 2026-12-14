@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Fixed: an update could be deleted while a panel was still waiting for it, once more than 200
+  newer deployments had been made. A restarted controller also kept watching only the newest 200.
 - A website: one page on what Panelkeeper is, the admin page, the Homey app, the tablets it runs on,
   the demo and the guides, in `website/`: `pnpm site` to see it, `pnpm deploy:website` to put it on
   your own host, with its canonical address, structured data, `robots.txt` and `sitemap.xml`.

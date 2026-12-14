@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
+import { Timing, isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
 
 /** Controller settings, from `PK_*` environment variables (docs/03-controller.md §1). */
 export interface Settings {
@@ -15,7 +15,6 @@ export interface Settings {
   adminPasswordHash: string;
   /** Allow plain-HTTP public URLs (development only). */
   allowInsecureHttp: boolean;
-  /** Take the client address from X-Forwarded-For: only behind a reverse proxy that sets it. */
   /** Fastify's `trustProxy`: false, a number of proxy hops, or the proxies' addresses (Decision 34). */
   trustProxy: boolean | number | string;
   logLevel: string;
@@ -55,10 +54,10 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     defaultTimezone: env.PK_TIMEZONE ?? 'UTC',
     artifactPublicKey: env.PK_ARTIFACT_PUBLIC_KEY ?? '',
     timing: {
-      pingIntervalMs: 20_000,
-      offlineAfterMs: 45_000,
-      helloTimeoutMs: 5_000,
-      streamKeepaliveIntervalMs: 5_000,
+      pingIntervalMs: Timing.pingIntervalMs,
+      offlineAfterMs: Timing.offlineAfterMs,
+      helloTimeoutMs: Timing.helloTimeoutMs,
+      streamKeepaliveIntervalMs: Timing.streamKeepaliveIntervalMs,
       streamIdleStopMs: 5_000,
       videoStallMs: 8_000,
       snapshotCacheMs: 2_000,
@@ -106,7 +105,7 @@ function addressesFromEnv(value: string | undefined): string[] {
   return list;
 }
 
-export function validateSettings(s: Settings): void {
+function validateSettings(s: Settings): void {
   if (!s.publicUrl)
     throw new Error('PK_PUBLIC_URL is required, e.g. https://panelkeeper.example.com');
   const url = new URL(s.publicUrl);

@@ -7,7 +7,7 @@
 #   - ffmpeg/      a static ffmpeg, for the camera and person-detection tests
 #   - shellcheck/  for the shell scripts, as ci.yml checks them: 0.9.0, as on Ubuntu 24.04
 #   - jdk/         a JDK 17 (Temurin), for Gradle
-#   - android-sdk/ the Android SDK: the platform and build tools ci.yml installs
+#   - android-sdk/ the Android SDK: the platform and build tools CI installs
 # Then it points this checkout's Claude Code sessions at them (PATH, JAVA_HOME, ANDROID_HOME in the
 # gitignored .claude/settings.local.json) and installs the dependencies. Re-running is cheap.
 #   .buildbox/setup.sh
@@ -75,7 +75,8 @@ if [ ! -x "$tools/jdk/bin/java" ]; then
 fi
 export JAVA_HOME="$tools/jdk"
 
-# The Android SDK: its command-line tools, then the packages ci.yml has sdkmanager install.
+# The Android SDK: its command-line tools, then the packages CI has sdkmanager install
+# (.github/actions/android-sdk).
 sdk="$tools/android-sdk"
 sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
 if [ ! -x "$sdkmanager" ]; then
@@ -89,8 +90,8 @@ if [ ! -x "$sdkmanager" ]; then
   mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/latest"
 fi
 export ANDROID_HOME="$sdk"
-mapfile -t packages < <(grep -o '"\(platforms\|build-tools\);[^"]*"' "$root/.github/workflows/ci.yml" | tr -d '"')
-[ "${#packages[@]}" -gt 0 ] || { echo "no Android packages found in ci.yml" >&2; exit 1; }
+mapfile -t packages < <(grep -o '"\(platforms\|build-tools\);[^"]*"' "$root/.github/actions/android-sdk/action.yml" | tr -d '"')
+[ "${#packages[@]}" -gt 0 ] || { echo "no Android packages found in .github/actions/android-sdk" >&2; exit 1; }
 missing=()
 for p in "${packages[@]}"; do [ -d "$sdk/${p//;//}" ] || missing+=("$p"); done
 if [ "${#missing[@]}" -gt 0 ]; then

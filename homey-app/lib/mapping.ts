@@ -18,6 +18,12 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
   ];
 }
 
+/** Whether the battery is low (below 15 % and not charging); null without a level. */
+export function batteryLow(battery: PanelState['battery']): boolean | null {
+  const level = battery?.level ?? null;
+  return level === null ? null : level < 15 && battery?.charging !== true;
+}
+
 /** Values for the capabilities; null where the panel doesn't know. */
 export function capabilityValues(
   state: PanelState | null,
@@ -31,7 +37,7 @@ export function capabilityValues(
     // Needs attention: the page failed (an update that failed is added by the device).
     alarm_generic: kiosk?.loaded == null ? null : kiosk.loaded === false && !!kiosk.lastError,
     measure_battery: level,
-    alarm_battery: level === null ? null : level < 15 && battery?.charging !== true,
+    alarm_battery: batteryLow(battery),
     panel_charging: battery?.charging ?? null,
     measure_temperature: battery?.temperatureC ?? null,
   };

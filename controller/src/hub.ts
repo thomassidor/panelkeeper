@@ -35,8 +35,6 @@ const KNOWN_SECRET_TTL_MS = 60 * 60_000;
 /** Argon2 checks of device secrets that may run at once, and wait for a turn, before more are refused. */
 const SECRET_CHECKS_RUNNING = 4;
 const SECRET_CHECKS_WAITING = 32;
-/** The standard WebSocket close code for "try again later": agents reconnect with backoff. */
-const TRY_AGAIN_LATER = 1013;
 
 export interface Logger {
   info(obj: object | string, msg?: string): void;
@@ -56,7 +54,6 @@ interface Connection {
 
 interface Pending {
   deviceId: string;
-  name: string;
   resolve: (r: ResultMessage) => void;
   reject: (e: Error) => void;
   timer: NodeJS.Timeout;
@@ -98,10 +95,6 @@ export class AgentHub extends EventEmitter {
     return this.connections.get(deviceId)?.hello != null;
   }
 
-  onlineDeviceIds(): string[] {
-    return [...this.connections.values()].filter((c) => c.hello).map((c) => c.deviceId);
-  }
-
   close(): void {
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
@@ -137,7 +130,7 @@ export class AgentHub extends EventEmitter {
         socket.off('error', onError);
         if (socket.destroyed) return;
         this.wss.handleUpgrade(req, socket, head, (ws) => {
-          if (device === 'busy') ws.close(TRY_AGAIN_LATER, 'busy');
+          if (device === 'busy') ws.close(CloseCode.TryAgainLater, 'busy');
           else if (device) this.accept(ws, device.id);
           else ws.close(CloseCode.AuthFailed, 'auth failed');
         });
@@ -468,7 +461,7 @@ export class AgentHub extends EventEmitter {
         this.pending.delete(id);
         reject(new HttpError(504, 'timeout', `no result for ${name} within ${timeoutMs} ms`));
       }, timeoutMs);
-      this.pending.set(id, { deviceId, name, resolve, reject, timer });
+      this.pending.set(id, { deviceId, resolve, reject, timer });
       if (!this.send(deviceId, { type: 'cmd', id, name, params, timeoutMs })) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -504,7 +497,7 @@ function unsupportedVersion(raw: Buffer): boolean {
  * a touch only where it starts, not every move, and typed text only as its length, as it may be a
  * password.
  */
-export function auditParams(
+function auditParams(
   name: string,
   params: Record<string, unknown>,
 ): Record<string, unknown> | null {

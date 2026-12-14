@@ -1,0 +1,8 @@
+name: Android SDK packages
+# .buildbox/setup.sh installs the same packages: it reads them from this file.
+description: The platform and build tools agent-android builds with (app/build.gradle.kts).
+runs:
+  using: composite
+  steps:
+    - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      shell: bash
