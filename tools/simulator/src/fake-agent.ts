@@ -1,5 +1,5 @@
 import { hostname } from 'node:os';
-import { Timing, type Platform } from '@panelkeeper/protocol';
+import type { Capability, Platform } from '@panelkeeper/protocol';
 import {
   AgentCore,
   CommandError,
@@ -20,9 +20,7 @@ export type { Credentials } from '@panelkeeper/agent-core';
 
 export const SIM_AGENT_VERSION = '0.2.0-sim';
 
-export type SimTiming = { [K in keyof typeof Timing]: number } & {
-  /** How often battery/uptime telemetry changes. */
-  telemetryTickMs: number;
+export type SimTiming = AgentTiming & {
   /** How long a simulated reboot keeps the device offline. */
   rebootDowntimeMs: number;
 };
@@ -66,11 +64,8 @@ export class FakeAgent extends AgentCore {
 
   constructor(opts: FakeAgentOptions) {
     const sim = new SimDriver(opts);
-    const { telemetryTickMs, rebootDowntimeMs, ...protocolTiming } = opts.timing ?? {};
-    const timing: Partial<AgentTiming> = {
-      ...protocolTiming,
-      telemetryIntervalMs: telemetryTickMs ?? 30_000,
-    };
+    const { rebootDowntimeMs, ...agentTiming } = opts.timing ?? {};
+    const timing: Partial<AgentTiming> = { telemetryIntervalMs: 30_000, ...agentTiming };
     super(sim, {
       controllerUrl: opts.controllerUrl,
       name: opts.name,
@@ -176,7 +171,7 @@ class SimDriver implements AgentDriver {
   }
 
   capabilities(): string[] {
-    const caps = [
+    const caps: Capability[] = [
       'display.brightness',
       'display.power',
       'kiosk',

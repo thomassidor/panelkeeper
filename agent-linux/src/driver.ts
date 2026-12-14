@@ -9,7 +9,12 @@ import {
   type MediaSource,
   type StreamOptions,
 } from '@panelkeeper/agent-core';
-import { cameraRotation, type DeviceConfig, type InputKey } from '@panelkeeper/protocol';
+import {
+  cameraRotation,
+  type Capability,
+  type DeviceConfig,
+  type InputKey,
+} from '@panelkeeper/protocol';
 import {
   SharedCamera,
   cameraInputs,
@@ -133,7 +138,7 @@ export class LinuxDriver implements AgentDriver {
   }
 
   async identity(): Promise<AgentIdentity> {
-    const caps = [
+    const caps: Capability[] = [
       'display.power',
       'kiosk',
       'screen.capture',

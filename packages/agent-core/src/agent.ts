@@ -49,7 +49,20 @@ export interface Credentials {
   artifactPublicKey: string;
 }
 
-export type AgentTiming = { [K in keyof typeof Timing]: number } & {
+/** The protocol timings an agent goes by; the rest are the controller's. */
+type AgentProtocolTiming = Pick<
+  typeof Timing,
+  | 'offlineAfterMs'
+  | 'backoffInitialMs'
+  | 'authFailedRetryMs'
+  | 'protocolUnsupportedRetryMs'
+  | 'statePatchDebounceMs'
+  | 'fullStateIntervalMs'
+  | 'touchThrottleMs'
+  | 'streamKeepaliveTimeoutMs'
+>;
+
+export type AgentTiming = { [K in keyof AgentProtocolTiming]: number } & {
   /** Overrides `config.telemetryIntervalS` (the simulator and tests use short ones). */
   telemetryIntervalMs?: number;
   /** How often the brightness schedule and screen timeout are evaluated. */
