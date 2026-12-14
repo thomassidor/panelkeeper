@@ -194,11 +194,10 @@ class CameraStreamer(private val context: Context) {
         try {
             for (viewer in pictures) {
                 val quality = viewer.options.quality
-                val width = minOf(viewer.options.maxWidth, full.width)
+                val (width, height) = fitWidth(full.width, full.height, viewer.options.maxWidth)
                 val jpeg = if (width == full.width) {
                     full.jpeg(quality)
                 } else {
-                    val height = (full.height * width / full.width).coerceAtLeast(1)
                     Bitmap.createScaledBitmap(full, width, height, true).toJpeg(quality)
                 }
                 viewer.onFrame(jpeg, now)
