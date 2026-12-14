@@ -38,7 +38,10 @@
   --glow: #7fe7cf;
   --night: #0b181d;
   --ok: light-dark(#13855d, #5ed6a6);
+  --on-brand: #fff;
   --on-brand-muted: #cfe3e2;
+  /* Text on the always-dark night sections. */
+  --on-night: #e6efee;
   --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
   --r-ctl: 8px;
@@ -217,11 +220,11 @@ code {
   background: #a3efdd;
 }
 .btn.on-brand {
-  color: #fff;
+  color: var(--on-brand);
   border-color: rgb(255 255 255 / 0.35);
 }
 .btn.on-brand:hover {
-  border-color: #fff;
+  border-color: var(--on-brand);
 }
 
 /* Header: the teal band of the admin page */
@@ -230,7 +233,7 @@ code {
   top: 0;
   z-index: 10;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   padding-inline: max(5vw, 16px);
   border-bottom: 1px solid rgb(255 255 255 / 0.08);
 }
@@ -265,7 +268,7 @@ code {
 }
 .nav a:hover,
 .gh:hover {
-  color: #fff;
+  color: var(--on-brand);
   background: rgb(255 255 255 / 0.08);
 }
 .gh {
@@ -278,7 +281,7 @@ code {
 /* Hero */
 .hero {
   background: radial-gradient(120% 90% at 85% 10%, #2a6577 0%, transparent 60%), var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   padding-top: clamp(48px, 7vw, 96px);
   overflow: hidden;
 }
@@ -310,7 +313,7 @@ code {
   color: var(--on-brand-muted);
 }
 .hero .lead a {
-  color: #fff;
+  color: var(--on-brand);
 }
 .facts {
   list-style: none;
@@ -322,7 +325,7 @@ code {
   color: var(--on-brand-muted);
 }
 .facts b {
-  color: #fff;
+  color: var(--on-brand);
   font-weight: 600;
 }
 
@@ -572,7 +575,7 @@ figcaption {
   /* In the dark theme the page ground is already night, so the band lifts a step */
   background: light-dark(var(--night), #0f1f25);
   border-block: 1px solid light-dark(transparent, var(--line));
-  color: #e6efee;
+  color: var(--on-night);
 }
 .night .lead,
 .night .note {
@@ -603,7 +606,7 @@ figcaption {
   border-radius: var(--r-ctl);
   border: 1px solid #24393f;
   background: transparent;
-  color: #e6efee;
+  color: var(--on-night);
   font: 500 14px var(--sans);
   cursor: pointer;
 }
@@ -617,7 +620,7 @@ figcaption {
   font: 14px/1.8 var(--mono);
 }
 .term pre code {
-  color: #e6efee;
+  color: var(--on-night);
   font-size: inherit;
   overflow-wrap: normal;
 }
@@ -649,7 +652,7 @@ figcaption {
   height: 28px;
   border-radius: 50%;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   font-weight: 600;
   font-size: 14px;
   margin-bottom: 6px;
@@ -697,7 +700,7 @@ figcaption {
   align-items: center;
 }
 .foot .brandline {
-  color: #fff;
+  color: var(--on-brand);
 }
 .foot nav {
   display: flex;
@@ -710,7 +713,7 @@ figcaption {
   font-size: 15px;
 }
 .foot a:hover {
-  color: #fff;
+  color: var(--on-brand);
   text-decoration: underline;
 }
 .fine {
