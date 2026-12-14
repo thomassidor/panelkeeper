@@ -29,7 +29,10 @@ import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
 
 /** What enrollment gives a panel. The answer's artifactPublicKey isn't kept: Android checks an update by the APK's own signature. */
-data class Credentials(val deviceId: String, val deviceSecret: String, val wsUrl: String)
+data class Credentials(val deviceId: String, val deviceSecret: String, val wsUrl: String) {
+    /** The `Authorization` header for the controller's WebSocket and downloads. */
+    val authorization: String get() = "Bearer $deviceId:$deviceSecret"
+}
 
 enum class Status { CONNECTING, CONNECTED, ENROLL_FAILED, NOT_REGISTERED, UPDATE_REQUIRED, REPLACED }
 
@@ -278,7 +281,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         val creds = credentials ?: return
         status(Status.CONNECTING, "")
         val request = Request.Builder().url(creds.wsUrl)
-            .header("Authorization", "Bearer ${creds.deviceId}:${creds.deviceSecret}").build()
+            .header("Authorization", creds.authorization).build()
         // The listener can fire before `ws` is set, so it waits for the lock.
         synchronized(lock) {
             if (!stopped) ws = http.newWebSocket(request, Listener())
@@ -602,7 +605,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             log("downloading $version")
             dir.mkdirs()
             val request = Request.Builder().url(url)
-                .header("Authorization", "Bearer ${creds.deviceId}:${creds.deviceSecret}").build()
+                .header("Authorization", creds.authorization).build()
             val digest = MessageDigest.getInstance("SHA-256")
             downloads.newCall(request).execute().use { res ->
                 if (!res.isSuccessful) throw IOException("download failed (HTTP ${res.code})")
