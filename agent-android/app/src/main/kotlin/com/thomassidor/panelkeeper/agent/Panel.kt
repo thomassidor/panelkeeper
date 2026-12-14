@@ -67,6 +67,9 @@ object Panel {
     @Volatile
     private var unsaved: Pair<String, String>? = null
 
+    /** Shows [unsaved], or no status if there's nothing to say. */
+    private fun showUnsaved() = unsaved.let { kiosk.showStatus(it?.first, it?.second.orEmpty()) }
+
     /**
      * Starts the agent once the tablet has something to connect with. An agent that is still
      * enrolling makes way for another setup code saved meanwhile (by dev-provision.sh, after a
@@ -105,7 +108,7 @@ object Panel {
                 } else {
                     unsaved = "Panel not saved" to
                         "This tablet couldn't save its keys, so it will need to be set up again after a restart."
-                    kiosk.showStatus(unsaved?.first, unsaved?.second.orEmpty())
+                    showUnsaved()
                 }
                 synchronized(this@Panel) { enrollingWith = null }
             }
@@ -118,7 +121,7 @@ object Panel {
                 Status.ENROLL_FAILED -> kiosk.showStatus("Setup failed", detail)
                 Status.NOT_REGISTERED -> kiosk.showStatus("Panel not registered", "The controller doesn't know this tablet.")
                 Status.UPDATE_REQUIRED -> kiosk.showStatus("Update required", detail)
-                else -> kiosk.showStatus(unsaved?.first, unsaved?.second.orEmpty())
+                else -> showUnsaved()
             }
 
             override fun onLog(line: String) {
