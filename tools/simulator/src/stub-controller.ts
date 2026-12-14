@@ -25,7 +25,7 @@ import {
 /**
  * A minimal in-memory controller for testing agents. It implements only the agent side of the
  * protocol (enroll + WebSocket), validates every message it receives, and records everything.
- * It is not the real controller (that's `controller/`, milestone M1).
+ * It is not the real controller (that's `controller/`).
  */
 
 interface StubDevice {
@@ -205,9 +205,6 @@ export class StubController extends EventEmitter {
 
   private async onHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
-    if (req.method === 'GET' && path === '/healthz') {
-      return json(res, 200, { ok: true, version: 'stub' });
-    }
     if (req.method !== 'POST' || path !== '/agent/enroll') {
       return json(res, 404, { error: { code: 'not_found', message: `${req.method} ${path}` } });
     }
@@ -322,7 +319,6 @@ export class StubController extends EventEmitter {
         dev.hello = msg;
         this.log(`${dev.name} online (agent ${msg.agentVersion})`);
         this.sendTo(dev, { type: 'config', configVersion: dev.configVersion, config: dev.config });
-        this.emit('online', dev.id);
       }
       dev.messages.push(msg);
       if (msg.type === 'result') this.onResult(dev, msg);
@@ -335,7 +331,6 @@ export class StubController extends EventEmitter {
       if (dev.ws === ws) {
         dev.ws = null;
         this.log(`${dev.name} offline`);
-        this.emit('offline', dev.id);
       }
     });
   }
