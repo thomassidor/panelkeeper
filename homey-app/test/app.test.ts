@@ -412,7 +412,7 @@ describe('Flow triggers', () => {
     // Only Homey's side reads Date.now(); the controller stamps events with new Date().
     vi.spyOn(Date, 'now').mockImplementation(() => now() + 10 * 60_000);
     try {
-      app.panels.configure(app.panels.client!.connection);
+      app.panels.configure({ url: env.url, token: env.apiToken });
       const a = await started();
       await paired(a);
       a.touch();
