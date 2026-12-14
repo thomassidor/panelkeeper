@@ -18,7 +18,7 @@ then `ssh <your-dsm-user>@<nas>`. You can turn SSH off again afterwards.
 sudo mkdir -p /volume1/docker/panelkeeper/data
 sudo chown 1000:1000 /volume1/docker/panelkeeper/data   # the container runs as uid 1000
 cd /volume1/docker/panelkeeper
-sudo docker run --rm -it ghcr.io/thomassidor/panelkeeper:0.2 \
+sudo docker run --rm -it ghcr.io/thomassidor/panelkeeper:0.3 \
   node --conditions=panelkeeper-source scripts/hash-password.ts
 ```
 

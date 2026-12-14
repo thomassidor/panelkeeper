@@ -168,7 +168,7 @@ docker compose pull && docker compose up -d
 ```
 
 The controller restarts: tablets reconnect within seconds, and you log in again (sessions are kept
-in memory). The `:0.2` tag follows the 0.2.x releases; change it in the compose file for a new minor
+in memory). The `:0.3` tag follows the 0.3.x releases; change it in the compose file for a new minor
 version.
 
 ## Backups
