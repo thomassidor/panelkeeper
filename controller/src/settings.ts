@@ -15,7 +15,6 @@ export interface Settings {
   adminPasswordHash: string;
   /** Allow plain-HTTP public URLs (development only). */
   allowInsecureHttp: boolean;
-  /** Take the client address from X-Forwarded-For: only behind a reverse proxy that sets it. */
   /** Fastify's `trustProxy`: false, a number of proxy hops, or the proxies' addresses (Decision 34). */
   trustProxy: boolean | number | string;
   logLevel: string;
@@ -106,7 +105,7 @@ function addressesFromEnv(value: string | undefined): string[] {
   return list;
 }
 
-export function validateSettings(s: Settings): void {
+function validateSettings(s: Settings): void {
   if (!s.publicUrl)
     throw new Error('PK_PUBLIC_URL is required, e.g. https://panelkeeper.example.com');
   const url = new URL(s.publicUrl);

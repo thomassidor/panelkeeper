@@ -191,12 +191,12 @@ const now = () => new Date().toISOString();
 const DEPLOYMENTS =
   'SELECT d.*, a.version FROM deployments d JOIN artifacts a ON a.id = d.artifact_id';
 
-/** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
 /** The audit log keeps at most this many entries, none older than a year (Decision 35). */
 const AUDIT_KEEP_ENTRIES = 200_000;
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_PRUNE_EVERY = 1000;
 
+/** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
 export class Store {
   readonly db: DatabaseSync;
   private auditsSincePrune = 0;
@@ -305,10 +305,9 @@ export class Store {
     return r ? this.toDevice(r) : null;
   }
 
-  listDevices(includeRevoked = false): DeviceRow[] {
-    const sql = includeRevoked
-      ? 'SELECT * FROM devices ORDER BY name'
-      : 'SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY name';
+  /** Every device that is not revoked, by name. */
+  listDevices(): DeviceRow[] {
+    const sql = 'SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY name';
     return (this.db.prepare(sql).all() as Row[]).map((r) => this.toDevice(r));
   }
 

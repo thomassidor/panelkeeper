@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
 export const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
-export const localEnvFile = join(repo, 'deploy/local.env');
+const localEnvFile = join(repo, 'deploy/local.env');
 
 /** A setting, or an error that says where to put it. */
 export function localSetting(name: string, flag: string, value?: string): string {

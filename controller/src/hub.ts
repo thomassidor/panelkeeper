@@ -54,7 +54,6 @@ interface Connection {
 
 interface Pending {
   deviceId: string;
-  name: string;
   resolve: (r: ResultMessage) => void;
   reject: (e: Error) => void;
   timer: NodeJS.Timeout;
@@ -94,10 +93,6 @@ export class AgentHub extends EventEmitter {
 
   isOnline(deviceId: string): boolean {
     return this.connections.get(deviceId)?.hello != null;
-  }
-
-  onlineDeviceIds(): string[] {
-    return [...this.connections.values()].filter((c) => c.hello).map((c) => c.deviceId);
   }
 
   close(): void {
@@ -466,7 +461,7 @@ export class AgentHub extends EventEmitter {
         this.pending.delete(id);
         reject(new HttpError(504, 'timeout', `no result for ${name} within ${timeoutMs} ms`));
       }, timeoutMs);
-      this.pending.set(id, { deviceId, name, resolve, reject, timer });
+      this.pending.set(id, { deviceId, resolve, reject, timer });
       if (!this.send(deviceId, { type: 'cmd', id, name, params, timeoutMs })) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -502,7 +497,7 @@ function unsupportedVersion(raw: Buffer): boolean {
  * a touch only where it starts, not every move, and typed text only as its length, as it may be a
  * password.
  */
-export function auditParams(
+function auditParams(
   name: string,
   params: Record<string, unknown>,
 ): Record<string, unknown> | null {

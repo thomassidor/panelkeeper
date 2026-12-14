@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
 import type { Settings } from './settings.ts';
 
-export const ANDROID_PACKAGE = 'com.thomassidor.panelkeeper';
-export const ANDROID_ADMIN_COMPONENT = `${ANDROID_PACKAGE}/.admin.AdminReceiver`;
+const ANDROID_PACKAGE = 'com.thomassidor.panelkeeper';
+const ANDROID_ADMIN_COMPONENT = `${ANDROID_PACKAGE}/.admin.AdminReceiver`;
 
 export interface WifiInput {
   ssid?: string;
