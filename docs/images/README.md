@@ -26,9 +26,9 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 
 | File                         | Shows                                                 | Used in                                       |
 | ---------------------------- | ----------------------------------------------------- | --------------------------------------------- |
-| `panels.png`                 | The Panels page                                       | README                                        |
+| `panels.png`                 | The Panels page                                       | README, 03-controller                         |
 | `panels-dark.png`            | The same in dark mode                                 | README (GitHub's dark theme)                  |
-| `panel-overview.png`         | A panel's Overview tab                                | README                                        |
+| `panel-overview.png`         | A panel's Overview tab                                | README, 03-controller, design                 |
 | `phone-overview.png`         | The Overview on a phone                               | README                                        |
 | `panel-settings.png`         | A panel's Settings tab                                | getting-started                               |
 | `panel-activity.png`         | A panel's Activity tab                                | getting-started                               |
@@ -36,7 +36,7 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 | `add-panel-android-form.png` | Add a panel, the Android form before an app is there  | agent-android/README                          |
 | `updates.png`                | The Updates page with an update installed             | getting-started, updates                      |
 | `settings.png`               | Settings: Homey and other apps, About this controller | getting-started, homey-app/README             |
-| `welcome.png`                | The welcome page a new tablet shows                   | getting-started                               |
+| `welcome.png`                | The welcome page a new tablet shows                   | getting-started, design                       |
 
 Not screenshots:
 

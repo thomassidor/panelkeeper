@@ -17,7 +17,8 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
   HTTP, 8554 for RTSP video) reachable from the internet. Use a VPN to manage it from away.
 - **Live video (RTSP) isn't encrypted.** An address with a random ticket, valid for an hour,
   stands in for a login. Anyone who can listen to your LAN can watch a stream that is being
-  played. Firewall port 8554 to the devices that need it (`docs/03-controller.md`, Decision 23).
+  played. Limit port 8554 to the devices that need it, with `PK_RTSP_ALLOW` or a firewall
+  (`docs/03-controller.md`, Decisions 23 and 37).
 - **Devices only connect out**, to the controller. The agents listen on no network port except
   on localhost.
 
@@ -26,7 +27,7 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 | | Can |
 |---|---|
 | **Admin** (password, browser session) | Everything, including API tokens, remote commands (`system.exec`) and the settings that allow them |
-| **API token** (Homey, scripts) | Read devices and their state, change their config, send commands, watch screens and cameras, send touches and keys, enroll new devices, upload and deploy signed updates. Not: manage API tokens, turn on remote commands, send `system.exec` (`docs/03-controller.md`, Decision 26), or install an older version than a tablet runs (Decision 29) |
+| **API token** (Homey, scripts) | Read devices and their state, change their config, send commands, watch screens and cameras, send touches and keys, enroll and remove devices, make and delete setup codes, upload, deploy and delete signed updates, read the audit log. Not: manage API tokens, turn on remote commands, send `system.exec` (`docs/03-controller.md`, Decision 26), or install an older version than a tablet runs (Decision 29) |
 | **Device** (its own secret, from enrollment) | Report its own state and events, and take its own config, commands and updates |
 
 - The admin password is stored as an argon2id hash (`PK_ADMIN_PASSWORD_HASH`). Logins take
@@ -56,9 +57,10 @@ can install software on them.
 ## The tablets
 
 - **Linux:** the kiosk runs as its own unprivileged user. The admin account set at install logs
-  in over SSH with your key only (no password). Remote commands are off unless the device's
-  config turns them on, and running them as root also needs a sudoers file you install by hand
-  (`docs/04-agent-linux.md`).
+  in over SSH with your key only (no password); `PK_SSH=lan` at install limits that to private
+  addresses, and `off` turns SSH off. Remote commands are off unless the device's config turns
+  them on, and running them as root also needs a sudoers file you install by hand
+  (`docs/04-agent-linux.md`, Decision 36).
 - **Android:** the app is the tablet's device owner. Release builds turn off factory reset from
   Settings, safe mode and USB debugging, and keep the tablet in the kiosk. Leaving it for a few
   minutes takes the maintenance PIN on the tablet, if one is set, or a maintenance command from
