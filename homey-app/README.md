@@ -4,8 +4,9 @@ Your Panelkeeper tablets as Homey devices. The app only talks to your Panelkeepe
 ([deploy/README.md](../deploy/README.md)), never to the tablets. How it works:
 [docs/06-homey-app.md](../docs/06-homey-app.md).
 
-Needs Homey Pro with firmware 12.9.0 or later, on a network that can reach the controller's HTTPS
-address (and port 8554 for live video).
+Needs Homey Pro with firmware 12.9.0 or later, on a network that can reach the controller: its
+HTTPS address, or a plain `http://` one on the home network, where the token then travels
+unencrypted (and port 8554 for live video).
 
 ## Install
 

@@ -60,13 +60,15 @@ too ([docs/design.md](docs/design.md) §4).
 
 ## How to work
 
-- The milestones in `docs/07-roadmap.md` are done; new work is tracked in GitHub issues. Agree on
-  the approach in the issue before a large change.
+- Work is tracked in GitHub issues. Agree on the approach in the issue before a large change.
 - Start every change by writing or updating tests, then implement.
 - When the design is ambiguous, pick the simplest option that keeps the protocol stable, write the
-  decision at the end of the relevant doc's `### Decisions` list (never renumber or delete: code
-  cites them by number; mark an outdated one with a "(Since then: …)" note), and carry on. Ask the
-  maintainer only about things that are expensive to undo.
+  decision at the end of the relevant doc's `### Decisions` list, and carry on. Ask the maintainer
+  only about things that are expensive to undo.
+- A decision says what is so and why, not how it came about: no "before this", "since then", dates
+  or debugging stories (those belong in commit messages and the changelog). Never renumber: code
+  cites decisions by number. When a change alters a decision, rewrite it to the current state; when
+  one is replaced, shorten it to one line that points to the decision that replaced it.
 - If implementation shows a doc is wrong, fix the doc in the same commit as the code. That includes
   the guides (`docs/getting-started.md`, `deploy/`, the part READMEs) and the screenshots in
   `docs/images/` when a page they show changes ([docs/images/README.md](docs/images/README.md)).

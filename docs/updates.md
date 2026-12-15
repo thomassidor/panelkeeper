@@ -3,6 +3,13 @@
 Tablets only install updates you signed. There is no update server: you build an update from your
 checkout, sign it with your own key, upload it to your controller, and pick the tablets that get it.
 
+```mermaid
+flowchart LR
+  A["Your checkout"] -->|"pnpm release:linux<br>pnpm release:android"| B[".pkupdate file<br>signed with your key"]
+  B -->|"upload on Updates"| C["Controller<br>checks the signature"]
+  C -->|"Install"| D["Tablets<br>check it again, install"]
+```
+
 ## Your keys (once)
 
 Make both before you set up the first tablet, and back them up somewhere private (a password
@@ -46,7 +53,7 @@ pnpm release:linux
 builds the agent and the tablet's system files from the checked-out commit and writes
 `agent-linux/dist/panelkeeper-linux-<version>.pkupdate`, signed with `secrets/signing.key`
 (`PK_SIGNING_KEY` points elsewhere). It refuses uncommitted changes, unless `--allow-dirty`. The
-version is the agent's version and the commit, such as `0.2.0-1a2b3c4`.
+version is the agent's version and the commit, such as `0.3.0-1a2b3c4`.
 
 Then, in the admin page, open **Updates** and choose the file under **Upload an update**. It
 uploads at once, and a dialog asks which panels to install it on (those not already on it are

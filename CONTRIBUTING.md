@@ -37,7 +37,9 @@ The other parts need more:
 - `docs/` holds the design: architecture, protocol, and one document per part. Each ends with
   **Decisions**: what was chosen where the design left a choice, and why. When a change makes a
   document wrong, fix the document in the same pull request. Add a new decision at the end of its
-  list; don't renumber, since code comments refer to them by number.
+  list, and say what is so and why, not how it came about. Don't renumber, since code comments
+  refer to them by number: rewrite a decision a change alters, and shorten one that was replaced
+  to a line pointing at its successor.
 - `packages/protocol` is the wire protocol between controller and tablets. A change to it updates
   `docs/02-protocol.md` and the JSON Schemas (`pnpm gen:schemas`), and bumps `PROTOCOL_VERSION`
   if older agents or controllers would no longer understand it.
