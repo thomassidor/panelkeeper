@@ -134,11 +134,12 @@ Then follow the guides in order:
 
 The design is in [`docs/`](docs): [architecture](docs/01-architecture.md),
 [protocol](docs/02-protocol.md), [controller](docs/03-controller.md),
-[Linux agent and installer](docs/04-agent-linux.md), [Android agent](docs/05-agent-android.md),
-[Homey app](docs/06-homey-app.md) and [roadmap](docs/07-roadmap.md). Each ends with the decisions
-made along the way, and why. The visual identity (mark, colours, type, the screens on the tablets)
-is in [docs/design.md](docs/design.md), with mock-ups in [docs/identity.html](docs/identity.html)
-and the mark's SVG sources in [assets/brand/](assets/brand/).
+[Linux agent and installer](docs/04-agent-linux.md), [Android agent](docs/05-agent-android.md)
+and [Homey app](docs/06-homey-app.md). Each ends with its design decisions and why they were made.
+The visual identity (mark, colours, type, the screens on the tablets) is in
+[docs/design.md](docs/design.md), with mock-ups in [docs/identity.html](docs/identity.html) and the
+mark's SVG sources in [assets/brand/](assets/brand/). What's planned is in the
+[issues](https://github.com/thomassidor/panelkeeper/issues).
 
 ## How it is built
 
