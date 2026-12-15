@@ -228,10 +228,10 @@ code {
 }
 
 /* The bar back to the maker's site, at the top of each of their sites. It scrolls away; the
-   header below it is what sticks. */
+   header below it is what sticks. Dark in both schemes, like the header it sits on. */
 .ts-bar {
-  background: light-dark(var(--card), #071216);
-  border-bottom: 1px solid var(--line);
+  background: #071216;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
   padding-inline: max(5vw, 16px);
   font: 13px/1 var(--sans);
 }
@@ -240,21 +240,21 @@ code {
   align-items: center;
   gap: 6px;
   padding-block: 9px;
-  color: var(--muted);
+  color: var(--on-brand-muted);
   text-decoration: none;
 }
 .ts-bar em {
   font-style: normal;
 }
 .ts-bar strong {
-  color: var(--text);
+  color: var(--on-night);
   font-weight: 600;
 }
 .ts-bar span {
   transition: transform 0.15s ease;
 }
 .ts-bar a:hover strong {
-  color: var(--accent);
+  color: var(--glow);
 }
 .ts-bar a:hover span {
   transform: translateX(-2px);
