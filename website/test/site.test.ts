@@ -60,8 +60,9 @@ describe('the website', () => {
     for (const m of html.matchAll(/<img\b[^>]*>/g)) {
       const alt = /\salt="([^"]*)"/.exec(m[0])?.[1];
       expect(alt, m[0]).toBeDefined();
-      // The mark sits beside the name, so it says nothing more.
-      if (!m[0].includes('brand/mark')) expect(alt!.length, m[0]).toBeGreaterThan(10);
+      // A mark sits beside its name (Panelkeeper's, or a related project's), so it says nothing more.
+      if (!/brand\/mark|related\/\w+\.svg/.test(m[0]))
+        expect(alt!.length, m[0]).toBeGreaterThan(10);
     }
   });
 
