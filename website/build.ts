@@ -40,6 +40,11 @@ export const siteFiles: Record<string, string> = {
   'images/homey.png': 'homey-app/assets/images/xlarge.png',
   'images/screens/kitchen.jpg': 'tools/simulator/screens/kitchen.jpg',
   'images/screens/hallway.jpg': 'tools/simulator/screens/hallway.jpg',
+  // Works well with: the other projects' marks and pictures, copied from their repos.
+  'images/related/widgetkeeper.svg': 'docs/related/widgetkeeper.svg',
+  'images/related/widgetkeeper.jpg': 'docs/related/widgetkeeper.jpg',
+  'images/related/lightkeeper.svg': 'docs/related/lightkeeper.svg',
+  'images/related/lightkeeper.jpg': 'docs/related/lightkeeper.jpg',
 };
 
 /** Who made the site, for the footer and the structured data. Set by the deployment. */

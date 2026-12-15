@@ -162,6 +162,21 @@ mark's SVG sources in [assets/brand/](assets/brand/). What's planned is in the
 Bug reports, hardware reports and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
 `pnpm check` runs what CI runs for the TypeScript parts.
 
+## Related projects
+
+More free Homey apps by the same maker, for the same home.
+
+<table>
+<tr>
+<td width="96"><a href="https://widgetkeeper.thomassidor.com/"><img src="docs/related/widgetkeeper.svg" width="80" alt="Widgetkeeper"></a></td>
+<td><a href="https://widgetkeeper.thomassidor.com/"><b>Widgetkeeper</b></a>: Extra dashboard widgets for Homey Pro, made to sit naturally next to Homey's own: energy, climate, lights, cameras and more, on Homey's dashboards or on web dashboards in any browser.<br><i>Its web dashboards open in any browser, so they make a good screen for a Panelkeeper tablet.</i></td>
+</tr>
+<tr>
+<td width="96"><a href="https://lightkeeper.thomassidor.com/"><img src="docs/related/lightkeeper.svg" width="80" alt="Lightkeeper"></a></td>
+<td><a href="https://lightkeeper.thomassidor.com/"><b>Lightkeeper</b></a>: Control any lights from any remote, put them on a timer, and let them follow the colour of the day, without building a single Flow.<br><i>Lightkeeper makes the room's lights behave; the panel on the wall shows them and switches them.</i></td>
+</tr>
+</table>
+
 ## Licence
 
 [Apache License 2.0](LICENSE). Panelkeeper includes and installs third-party software under its own
