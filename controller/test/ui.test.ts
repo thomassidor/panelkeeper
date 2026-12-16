@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UI_FILES } from '../src/ui/routes.ts';
 import { startEnv, type TestEnv } from './helpers.ts';
@@ -67,6 +68,25 @@ describe('admin UI files (docs/design.md)', () => {
     );
     expect(fieldsets.length).toBeGreaterThan(0);
     for (const m of fieldsets) expect(m[3], m[2]).toContain('min-inline-size: 0');
+  });
+
+  // app.js runs only in a browser, so the test takes the one pure function out of it.
+  it('keeps the More menu on the screen wherever its button is', () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const src = /^function menuShift\([^)]*\) \{\n[\s\S]*?\n\}$/m.exec(js)?.[0];
+    expect(src).toBeDefined();
+    const menuShift = runInNewContext(`(${src})`) as (
+      left: number,
+      right: number,
+      viewport: number,
+      margin: number,
+    ) => number;
+    // A 288 px menu under a button whose right edge is at 210 px, on a 390 px phone.
+    expect(menuShift(-78, 210, 390, 16)).toBe(94);
+    // Too far right on a narrow window: it moves left.
+    expect(menuShift(200, 500, 390, 16)).toBe(-126);
+    // Room on both sides: it stays where it is.
+    expect(menuShift(600, 888, 1280, 16)).toBe(0);
   });
 
   // Adding a panel is the Panels page's own action, not a page of the navigation (docs/03 §5).

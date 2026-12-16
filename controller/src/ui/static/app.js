@@ -17,6 +17,13 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/** How far to move a menu that spans left..right sideways so it stays `margin` inside the window. */
+function menuShift(left, right, viewport, margin) {
+  if (left < margin) return margin - left;
+  if (right > viewport - margin) return Math.max(viewport - margin - right, margin - left);
+  return 0;
+}
+
 async function api(path, { method = 'GET', body, file } = {}) {
   const res = await fetch(`/api/v1${path}`, {
     method,
@@ -770,7 +777,13 @@ async function devicePage(id) {
   function setMenu(open) {
     menuList.hidden = !open;
     moreBtn.setAttribute('aria-expanded', String(open));
-    if (open) menuList.querySelector('button:not(:disabled)')?.focus();
+    if (!open) return;
+    // It hangs left from the button's right edge; on a phone that can be off the screen.
+    menuList.style.translate = '';
+    const r = menuList.getBoundingClientRect();
+    const shift = menuShift(r.left, r.right, document.documentElement.clientWidth, 16);
+    if (shift) menuList.style.translate = `${shift}px 0`;
+    menuList.querySelector('button:not(:disabled)')?.focus();
   }
   menuBox.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !menuList.hidden) {
