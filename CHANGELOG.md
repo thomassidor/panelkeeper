@@ -9,6 +9,8 @@ All notable changes are listed here. The format follows
 - `PK_LOCAL_ENV` points `deploy:controller`, `deploy:website` and `update:tablets` at a settings
   file outside the checkout, such as in a private repo that has Panelkeeper as a submodule.
 - Fixed: on a phone, a panel's More menu opened partly off the left edge of the screen.
+- `deploy:controller` also works with Docker on another machine (`DOCKER_HOST`, or a mounted
+  Docker socket): it tries the new image out from inside its container.
 
 ## [0.3.0] - 2026-12-14
 

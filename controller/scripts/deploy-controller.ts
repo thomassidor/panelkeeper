@@ -109,11 +109,17 @@ function throwawayKey(): string {
   return formatPublicKey(generateKeyPairSync('ed25519').publicKey);
 }
 
+/** Exits 0 if the controller in this container is healthy and serves the login page. */
+const PROBE = `const u = 'http://127.0.0.1:8470';
+Promise.all([fetch(u + '/healthz'), fetch(u + '/login')])
+  .then(([h, l]) => (h.ok && l.ok ? h.json() : {}))
+  .then((j) => process.exit(j.ok ? 0 : 1), () => process.exit(1));`;
+
 /** Starts the image with an empty database, and fails if it doesn't come up. */
 async function tryOut(image: string): Promise<void> {
   const name = `panelkeeper-try-${process.pid}`;
   const container = spawn('docker', [
-    ...['run', '--rm', '--name', name, '-p', '127.0.0.1::8470'],
+    ...['run', '--rm', '--name', name],
     ...['-e', 'PK_PUBLIC_URL=http://127.0.0.1:8470', '-e', 'PK_ALLOW_INSECURE_HTTP=true'],
     ...['-e', `PK_ARTIFACT_PUBLIC_KEY=${throwawayKey()}`],
     // A hash that no password matches.
@@ -136,9 +142,11 @@ async function tryOut(image: string): Promise<void> {
   try {
     for (let i = 0; i < 30 && !ended; i++) {
       await sleep(1000);
-      const port = spawnSync('docker', ['port', name, '8470/tcp'], { encoding: 'utf8' });
-      const url = `http://${port.stdout.split('\n')[0]}`;
-      if ((await health(url))?.ok && (await fetch(`${url}/login`)).ok) return;
+      // Asked from inside the container, so it also works when Docker runs on another machine.
+      if (
+        spawnSync('docker', ['exec', name, 'node', '-e', PROBE], { stdio: 'ignore' }).status === 0
+      )
+        return;
     }
     console.error(output.split('\n').slice(-30).join('\n'));
     throw new Error('the new image does not start, so it was not published');
