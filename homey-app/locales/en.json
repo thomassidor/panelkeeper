@@ -37,6 +37,7 @@
     "plainHttp": "With http://, the API token travels unencrypted. Use https:// unless Homey and the controller are on a network you trust."
   },
   "widget": {
+    "locale": "en-GB",
     "screenOn": "Screen on",
     "screenOnAt": "Screen on · __brightness__%",
     "screenOff": "Screen off",

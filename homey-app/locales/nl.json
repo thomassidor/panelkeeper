@@ -37,6 +37,7 @@
     "plainHttp": "Met http:// gaat de API-token onversleuteld over het netwerk. Gebruik https://, tenzij Homey en de controller op een netwerk zitten dat je vertrouwt."
   },
   "widget": {
+    "locale": "nl-NL",
     "screenOn": "Scherm aan",
     "screenOnAt": "Scherm aan · __brightness__%",
     "screenOff": "Scherm uit",

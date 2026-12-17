@@ -37,6 +37,7 @@
     "plainHttp": "Med http:// sendes API-tokenet ukrypteret. Brug https://, medmindre Homey og controlleren er på et netværk, du stoler på."
   },
   "widget": {
+    "locale": "da-DK",
     "screenOn": "Skærm tændt",
     "screenOnAt": "Skærm tændt · __brightness__%",
     "screenOff": "Skærm slukket",

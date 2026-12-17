@@ -22,6 +22,7 @@ All notable changes are listed here. The format follows
 - Homey app: *Show a page for a while* goes back to the panel's own page after an app restart too.
 - Homey app: each screenshot or photo from a Flow is an image of its own, so a later one no longer
   replaces it.
+- Homey app: the Panels widget shows times in Homey's language, not the browser's.
 
 ## [0.3.0] - 2026-12-14
 

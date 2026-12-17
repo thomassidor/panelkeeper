@@ -37,6 +37,7 @@
     "plainHttp": "Mit http:// wird das API-Token unverschlüsselt übertragen. Nutze https://, es sei denn, Homey und der Controller befinden sich in einem Netzwerk, dem du vertraust."
   },
   "widget": {
+    "locale": "de-DE",
     "screenOn": "Bildschirm an",
     "screenOnAt": "Bildschirm an · __brightness__%",
     "screenOff": "Bildschirm aus",
