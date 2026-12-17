@@ -77,7 +77,7 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 
 **Actions**
 - Show a page (with "keep as default" → `persist`)
-- Show a page for N minutes, then the panel's own page (`config.kiosk.url`) again. Another page shown meanwhile, from either card, cancels the going back. The timer lives in the app, so an app restart forgets it.
+- Show a page for N minutes, then the panel's own page (`config.kiosk.url`) again. Another page shown meanwhile, from either card, cancels the going back. When to go back is kept in the device's store, so it happens after an app restart too (at once, if the time has passed).
 - Reload the page
 - Clear the cache and reload the page (`kiosk.clearCache`, then `kiosk.reload { hard: true }`)
 - Set the brightness (with persist option)

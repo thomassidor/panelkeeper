@@ -833,6 +833,19 @@ describe('more Flow cards', () => {
     expect(state(a).kiosk.url).toBe('http://127.0.0.1/other');
   });
 
+  it('shows its own page again after a while, also if the app restarted meanwhile', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const own = state(a).kiosk.url;
+    d.minuteMs = 100;
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/doorbell', 3000, 'shown');
+    d.onUninit(); // the app stops, and starts again
+    await d.onInit();
+    await until(() => state(a).kiosk.url === own, 3000, 'back');
+    expect(d.store).not.toHaveProperty('showUntil');
+  });
+
   it('an event from long ago still changes the alarms, but starts no Flow', async () => {
     const a = await started();
     const d = await paired(a);

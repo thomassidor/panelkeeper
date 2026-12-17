@@ -92,7 +92,7 @@ export default class PanelDevice extends Homey.Device {
   override onUninit(): void {
     this.stopListening();
     this.stopWaking();
-    this.stopShowing();
+    this.clearShowTimer(); // the store keeps when to go back, for after a restart
   }
 
   override onDeleted(): void {
@@ -152,17 +152,19 @@ export default class PanelDevice extends Homey.Device {
 
   /** Shows a page; one shown "for a while" no longer goes back. */
   async showUrl(url: string, persist: boolean): Promise<void> {
-    this.stopShowing();
+    await this.stopShowing();
     await this.command('kiosk.loadUrl', { url, persist });
   }
 
-  /** Shows a page, and the panel's own page again after a while. */
+  /**
+   * Shows a page, and the panel's own page again after a while. When is kept in the device's
+   * store, so it happens after a restart of the app too.
+   */
   async showFor(url: string, minutes: number): Promise<void> {
     await this.showUrl(url, false);
-    this.showTimer = setTimeout(() => {
-      this.showTimer = null;
-      this.showOwnPage().catch((err: unknown) => this.error(err));
-    }, minutes * this.minuteMs);
+    const until = Date.now() + minutes * this.minuteMs;
+    this.goBackAt(until);
+    await this.setStoreValue('showUntil', until);
   }
 
   async clearCache(): Promise<void> {
@@ -313,6 +315,8 @@ export default class PanelDevice extends Homey.Device {
 
     if (problem) return;
     this.followScreen(panel.state?.screen?.on);
+    const until: unknown = this.getStoreValue('showUntil');
+    if (!this.showTimer && typeof until === 'number') this.goBackAt(until);
     const values = capabilityValues(panel.state);
     if (await this.updateFailed(panel)) values.alarm_generic = true;
     for (const [c, value] of Object.entries(values)) {
@@ -436,7 +440,27 @@ export default class PanelDevice extends Homey.Device {
     if (url) await this.command('kiosk.loadUrl', { url });
   }
 
-  private stopShowing(): void {
+  /** Goes back to the panel's own page at `until` (ms since 1970), or now if that has passed. */
+  private goBackAt(until: number): void {
+    this.clearShowTimer();
+    this.showTimer = setTimeout(
+      () => {
+        this.showTimer = null;
+        this.stopShowing()
+          .then(() => this.showOwnPage())
+          .catch((err: unknown) => this.error(err));
+      },
+      Math.max(0, until - Date.now()),
+    );
+  }
+
+  /** Forgets going back to the panel's own page. */
+  private async stopShowing(): Promise<void> {
+    this.clearShowTimer();
+    if (this.getStoreValue('showUntil') !== null) await this.unsetStoreValue('showUntil');
+  }
+
+  private clearShowTimer(): void {
     if (this.showTimer) clearTimeout(this.showTimer);
     this.showTimer = null;
   }
