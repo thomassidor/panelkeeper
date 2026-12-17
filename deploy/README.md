@@ -199,6 +199,8 @@ To run a controller built from your checkout instead of a release, build the ima
    It builds for `linux/amd64`; for a Raspberry Pi or another ARM machine add
    `--platform linux/arm64`. `--rollback <build>` puts an earlier build back; `--dry-run` pushes
    nothing; `--image` and `--controller` override `deploy/local.env`.
+   Docker may run on another machine (`DOCKER_HOST`, or a container with the host's Docker socket
+   mounted): the trial run is checked from inside its own container.
 
 To keep your settings out of this checkout altogether, for example in a private repo that has this
 one as a git submodule, set `PK_LOCAL_ENV` to that file's path, and `PK_SIGNING_KEY` to your key
