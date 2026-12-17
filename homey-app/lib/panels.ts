@@ -51,6 +51,7 @@ export class Panels extends EventEmitter<PanelEvents> {
   private readonly panels = new Map<string, Panel>();
   private readonly log: (message: string) => void;
   private readonly t: Translate;
+  private connection: Connection | null = null;
   private stream: AbortController | null = null;
   private down: NodeJS.Timeout | null = null;
   private lastEventId: string | null = null;
@@ -95,8 +96,11 @@ export class Panels extends EventEmitter<PanelEvents> {
     return panel.info.lastSeenAt ?? null;
   }
 
-  /** Connects to this controller from now on; null disconnects. */
+  /** Connects to this controller from now on; null disconnects. The same one again does nothing. */
   configure(connection: Connection | null): void {
+    const now = this.connection;
+    if (now && connection && now.url === connection.url && now.token === connection.token) return;
+    this.connection = connection;
     this.stream?.abort();
     this.stream = null;
     if (this.down) clearTimeout(this.down);

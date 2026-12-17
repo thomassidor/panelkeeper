@@ -412,6 +412,7 @@ describe('Flow triggers', () => {
     // Only Homey's side reads Date.now(); the controller stamps events with new Date().
     vi.spyOn(Date, 'now').mockImplementation(() => now() + 10 * 60_000);
     try {
+      app.panels.configure(null); // connects again, to read the controller's clock
       app.panels.configure({ url: env.url, token: env.apiToken });
       const a = await started();
       await paired(a);
@@ -545,6 +546,14 @@ describe('the settings page', () => {
   ])('refuses %j', async (body, message) => {
     await expect(api.test({ homey, body } as never)).rejects.toThrow(message);
     expect(homey.settings.get('url')).toBe(env.url);
+  });
+
+  it('keeps the panels available when the same connection is saved again', async () => {
+    const d = await paired(await started());
+    await api.test({ homey, body: { url: env.url, token: '' } } as never);
+    expect(app.panels.connected).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(d.unavailable).toBeNull();
   });
 
   it('shows the address, but not the token', async () => {

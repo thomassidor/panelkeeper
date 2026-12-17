@@ -112,6 +112,20 @@ describe('the client', () => {
     expect(() => panels.requireClient()).toThrow('error.setupFirst');
   });
 
+  it('keeps its stream when given the same controller again', async () => {
+    fake = await controller((res) => res.write(': connected\n\n'), noPanels);
+    start();
+    await until(() => panels.connected === true, 3000, 'connected');
+    const client = panels.client;
+    panels.configure({ url: fake.url, token: 'x' });
+    expect(panels.client).toBe(client);
+    expect(panels.connected).toBe(true);
+    await sleep(100);
+    expect(fake.streams).toBe(1);
+    panels.configure({ url: fake.url, token: 'y' });
+    expect(panels.client).not.toBe(client);
+  });
+
   it('escapes the ids it puts in addresses', async () => {
     const asked: string[] = [];
     fake = await controller(
