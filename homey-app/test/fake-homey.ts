@@ -7,12 +7,17 @@ type Run = (args: Record<string, unknown>, state?: Record<string, unknown>) => u
 
 export class FakeImage {
   updates = 0;
+  unregistered = false;
   private source: (s: Writable) => unknown = () => undefined;
   setStream(source: (s: Writable) => unknown): void {
     this.source = source;
   }
   update(): Promise<void> {
     this.updates += 1;
+    return Promise.resolve();
+  }
+  unregister(): Promise<void> {
+    this.unregistered = true;
     return Promise.resolve();
   }
   write(s: Writable): unknown {

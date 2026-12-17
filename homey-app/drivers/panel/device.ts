@@ -14,6 +14,9 @@ import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
 
+/** How many pictures from Flow actions stay; older ones are let go. */
+const KEEP_PICTURES = 10;
+
 /** A panel as the Panels widget shows it. */
 export interface PanelSummary {
   /** Homey's id for the device. */
@@ -42,10 +45,11 @@ export default class PanelDevice extends Homey.Device {
   private readonly listening = new Set<string>();
   private readonly cameras = new Map<string, Image>();
   private readonly videos = new Set<string>();
-  /** The pictures that Flow actions hand out: one image per source, made once. */
-  private readonly taken = new Map<Source, Promise<{ image: Image; jpeg: Buffer }>>();
+  /** The pictures that Flow actions handed out, newest last. */
+  private readonly taken: Image[] = [];
   private battery: number | null = null;
-  private wakeTimer: NodeJS.Timeout | null = null;
+  /** While a screen woken by "Wake the screen" waits to be turned off again. */
+  private waking: { seconds: number; timer: NodeJS.Timeout; seenOn: boolean } | null = null;
   /** Until the panel goes back to its own page, after "Show a page for a while". */
   private showTimer: NodeJS.Timeout | null = null;
   /** A minute; shorter in tests. */
@@ -72,8 +76,8 @@ export default class PanelDevice extends Homey.Device {
     const onRestarted = (id: string | null) => {
       if (id === null || id === this.panelId) this.forgetPeople();
     };
-    const onEvent = (id: string, name: string, data: Record<string, unknown>) => {
-      if (id === this.panelId) this.onPanelEvent(name, data);
+    const onEvent = (id: string, name: string, data: Record<string, unknown>, stale: boolean) => {
+      if (id === this.panelId) this.onPanelEvent(name, data, stale);
     };
     const { panels } = this;
     panels.on('change', onChange).on('config', onConfig).on('event', onEvent);
@@ -91,11 +95,13 @@ export default class PanelDevice extends Homey.Device {
   override onUninit(): void {
     this.stopListening();
     this.stopWaking();
-    this.stopShowing();
+    this.clearShowTimer(); // the store keeps when to go back, for after a restart
   }
 
   override onDeleted(): void {
     this.onUninit();
+    for (const image of this.taken.splice(0))
+      image.unregister().catch((err: unknown) => this.error(err));
   }
 
   /** The same name in Panelkeeper, so the admin page and Homey agree. */
@@ -151,17 +157,19 @@ export default class PanelDevice extends Homey.Device {
 
   /** Shows a page; one shown "for a while" no longer goes back. */
   async showUrl(url: string, persist: boolean): Promise<void> {
-    this.stopShowing();
+    await this.stopShowing();
     await this.command('kiosk.loadUrl', { url, persist });
   }
 
-  /** Shows a page, and the panel's own page again after a while. */
+  /**
+   * Shows a page, and the panel's own page again after a while. When is kept in the device's
+   * store, so it happens after a restart of the app too.
+   */
   async showFor(url: string, minutes: number): Promise<void> {
     await this.showUrl(url, false);
-    this.showTimer = setTimeout(() => {
-      this.showTimer = null;
-      this.showOwnPage().catch((err: unknown) => this.error(err));
-    }, minutes * this.minuteMs);
+    const until = Date.now() + minutes * this.minuteMs;
+    this.goBackAt(until);
+    await this.setStoreValue('showUntil', until);
   }
 
   async clearCache(): Promise<void> {
@@ -169,15 +177,21 @@ export default class PanelDevice extends Homey.Device {
     await this.command('kiosk.reload', { hard: true });
   }
 
-  /** Turns the screen on, and off again after a while if it was off. */
+  /**
+   * Turns the screen on, and off again after a while if it was off: counted from the last touch,
+   * and not at all if someone turns it off and on again meanwhile.
+   */
   async wake(seconds: number): Promise<void> {
-    if (!this.wakeTimer && this.panels.get(this.panelId)?.state?.screen?.on === true) return;
+    const on = this.panels.get(this.panelId)?.state?.screen?.on;
+    if (!this.waking && on !== false) {
+      // On already, or not known to be off: it stays on.
+      if (on !== true) await this.command('display.setPower', { on: true });
+      return;
+    }
     this.stopWaking();
     await this.command('display.setPower', { on: true });
-    this.wakeTimer = setTimeout(() => {
-      this.wakeTimer = null;
-      this.command('display.setPower', { on: false }).catch((err: unknown) => this.error(err));
-    }, seconds * 1000);
+    const seenOn = this.panels.get(this.panelId)?.state?.screen?.on === true;
+    this.waking = { seconds, seenOn, timer: this.offIn(seconds) };
   }
 
   /** Whether a camera watches for people now (asks the controller, so it's never stale). */
@@ -199,22 +213,15 @@ export default class PanelDevice extends Homey.Device {
     );
   }
 
+  /** A picture of its own for each Flow; only the newest few stay. */
   async takePicture(source: Source): Promise<Image> {
     const jpeg = await this.client.picture(this.panelId, source);
-    let made = this.taken.get(source);
-    if (!made) {
-      made = this.homey.images.createImage().then((image) => {
-        const taken = { image, jpeg };
-        image.setStream((stream) => sendJpeg(stream, taken.jpeg));
-        return taken;
-      });
-      made.catch(() => this.taken.delete(source));
-      this.taken.set(source, made);
-    }
-    const taken = await made;
-    taken.jpeg = jpeg;
-    await taken.image.update();
-    return taken.image;
+    const image = await this.homey.images.createImage();
+    image.setStream((stream) => sendJpeg(stream, jpeg));
+    this.taken.push(image);
+    for (const old of this.taken.splice(0, Math.max(0, this.taken.length - KEEP_PICTURES)))
+      old.unregister().catch((err: unknown) => this.error(err));
+    return image;
   }
 
   // ---------------------------------------------------------------- for the Panels widget
@@ -305,6 +312,9 @@ export default class PanelDevice extends Homey.Device {
     }
 
     if (problem) return;
+    this.followScreen(panel.state?.screen?.on);
+    const until: unknown = this.getStoreValue('showUntil');
+    if (!this.showTimer && typeof until === 'number') this.goBackAt(until);
     const values = capabilityValues(panel.state);
     if (await this.updateFailed(panel)) values.alarm_generic = true;
     for (const [c, value] of Object.entries(values)) {
@@ -358,20 +368,30 @@ export default class PanelDevice extends Homey.Device {
     if (changed.length) await this.setSettings(Object.fromEntries(changed));
   }
 
-  private onPanelEvent(name: string, data: Record<string, unknown>): void {
-    if (name === 'touch') this.trigger('touched');
-    else if (name === 'kiosk.error')
-      this.trigger('page_failed', { error: text(data.message), url: text(data.url) });
-    else if (name === 'person') this.onPerson(data);
+  /** A `stale` event changes what Homey shows, but starts no Flow. */
+  private onPanelEvent(name: string, data: Record<string, unknown>, stale: boolean): void {
+    const trigger = (id: string, tokens?: object) => {
+      if (!stale) this.trigger(id, tokens);
+    };
+    if (name === 'touch') {
+      trigger('touched');
+      if (!stale && this.waking) {
+        // Someone is using it: the screen stays on for as long again.
+        clearTimeout(this.waking.timer);
+        this.waking.timer = this.offIn(this.waking.seconds);
+      }
+    } else if (name === 'kiosk.error')
+      trigger('page_failed', { error: text(data.message), url: text(data.url) });
+    else if (name === 'person') this.onPerson(data, trigger);
     else if (name === 'kiosk.loaded') {
-      this.trigger('page_loaded', { url: text(data.url), title: text(data.title) });
+      trigger('page_loaded', { url: text(data.url), title: text(data.title) });
       this.cameras
         .get('screen')
         ?.update()
         .catch((err: unknown) => this.error(err));
     } else if (name === 'agent.updateFailed') {
       const version = this.panels.get(this.panelId)?.agentVersion ?? null;
-      this.trigger('update_failed', { version: text(data.version), error: text(data.error) });
+      trigger('update_failed', { version: text(data.version), error: text(data.error) });
       this.queue(async () => {
         await this.setStoreValue('updateFailed', { version });
         await this.update();
@@ -385,15 +405,15 @@ export default class PanelDevice extends Homey.Device {
   }
 
   /** Someone came or left: the motion sensor follows, and a sighting starts Flows. */
-  private onPerson(data: Record<string, unknown>): void {
+  private onPerson(data: Record<string, unknown>, trigger: (id: string, tokens: object) => void) {
     const present = data.present === true;
     if (this.hasCapability('alarm_motion'))
       this.setCapabilityValue('alarm_motion', present).catch((err: unknown) => this.error(err));
     const cameras = this.panels.get(this.panelId)?.cameras ?? [];
     const camera = cameras.find((c) => c.id === data.cameraId)?.label ?? text(data.cameraId);
-    if (!present) return this.trigger('person_left', { camera });
+    if (!present) return trigger('person_left', { camera });
     const score = typeof data.score === 'number' ? Math.round(data.score * 100) : 0;
-    this.trigger('person_seen', { camera, score });
+    trigger('person_seen', { camera, score });
   }
 
   /**
@@ -418,7 +438,27 @@ export default class PanelDevice extends Homey.Device {
     if (url) await this.command('kiosk.loadUrl', { url });
   }
 
-  private stopShowing(): void {
+  /** Goes back to the panel's own page at `until` (ms since 1970), or now if that has passed. */
+  private goBackAt(until: number): void {
+    this.clearShowTimer();
+    this.showTimer = setTimeout(
+      () => {
+        this.showTimer = null;
+        this.stopShowing()
+          .then(() => this.showOwnPage())
+          .catch((err: unknown) => this.error(err));
+      },
+      Math.max(0, until - Date.now()),
+    );
+  }
+
+  /** Forgets going back to the panel's own page. */
+  private async stopShowing(): Promise<void> {
+    this.clearShowTimer();
+    if (this.getStoreValue('showUntil') !== null) await this.unsetStoreValue('showUntil');
+  }
+
+  private clearShowTimer(): void {
     if (this.showTimer) clearTimeout(this.showTimer);
     this.showTimer = null;
   }
@@ -435,9 +475,27 @@ export default class PanelDevice extends Homey.Device {
     return false;
   }
 
+  /** Turns the screen off in so many seconds, ending the waking. */
+  private offIn(seconds: number): NodeJS.Timeout {
+    return setTimeout(() => {
+      this.waking = null;
+      this.command('display.setPower', { on: false }).catch((err: unknown) => this.error(err));
+    }, seconds * 1000);
+  }
+
+  /**
+   * While the screen is woken: once it has been on, turned off by someone else means the screen
+   * is theirs again, so it isn't turned off later.
+   */
+  private followScreen(on: boolean | null | undefined): void {
+    if (!this.waking) return;
+    if (on === true) this.waking.seenOn = true;
+    else if (on === false && this.waking.seenOn) this.stopWaking();
+  }
+
   private stopWaking(): void {
-    if (this.wakeTimer) clearTimeout(this.wakeTimer);
-    this.wakeTimer = null;
+    if (this.waking) clearTimeout(this.waking.timer);
+    this.waking = null;
   }
 }
 

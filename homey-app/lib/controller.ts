@@ -83,21 +83,21 @@ export class ControllerClient {
   }
 
   async rename(id: string, name: string): Promise<void> {
-    await this.json('PATCH', `/devices/${id}`, { name });
+    await this.json('PATCH', device(id), { name });
   }
 
   async config(id: string): Promise<PanelConfig> {
-    return (await this.json<{ config: PanelConfig }>('GET', `/devices/${id}/config`)).config;
+    return (await this.json<{ config: PanelConfig }>('GET', `${device(id)}/config`)).config;
   }
 
   async patchConfig(id: string, patch: object): Promise<void> {
-    await this.json('PATCH', `/devices/${id}/config`, patch);
+    await this.json('PATCH', `${device(id)}/config`, patch);
   }
 
   async command(id: string, name: string, params: object = {}): Promise<void> {
     const r = await this.json<{ ok: boolean; error?: { message: string } }>(
       'POST',
-      `/devices/${id}/commands`,
+      `${device(id)}/commands`,
       { name, params },
     );
     if (!r.ok) throw new Error(r.error?.message ?? this.t('error.refused'));
@@ -114,13 +114,13 @@ export class ControllerClient {
       maxWidth: String(maxWidth),
       ...(cameraId ? { cameraId } : {}),
     });
-    const res = await this.request('GET', `/devices/${id}/${source}.jpg?${query.toString()}`);
+    const res = await this.request('GET', `${device(id)}/${source}.jpg?${query.toString()}`);
     return Buffer.from(await res.arrayBuffer());
   }
 
   /** The address of live video from a camera, good for a while. */
   async video(id: string, cameraId: string): Promise<string> {
-    return (await this.json<{ url: string }>('POST', `/devices/${id}/video`, { cameraId })).url;
+    return (await this.json<{ url: string }>('POST', `${device(id)}/video`, { cameraId })).url;
   }
 
   /** The event stream. `signal` ends it. */
@@ -166,6 +166,9 @@ export class ControllerClient {
     throw new Error(error?.error?.message ?? this.t('error.status', { status: res.status }));
   }
 }
+
+/** A panel's address in the API. */
+const device = (id: string) => `/devices/${encodeURIComponent(id)}`;
 
 interface ApiError {
   code?: string;

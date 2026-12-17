@@ -184,19 +184,17 @@ describe('a paired tablet', () => {
     }
   });
 
-  it('makes one image for two screenshots taken at once', async () => {
+  it('gives each screenshot its own image, and lets go of old ones', async () => {
     const d = await paired(await started());
-    const created = vi.spyOn(homey.images, 'createImage');
-    try {
-      const [first, second] = await Promise.all([
-        run('take_screenshot', d),
-        run('take_screenshot', d),
-      ]);
-      expect(first.screenshot).toBe(second.screenshot);
-      expect(created).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    const [first, second] = await Promise.all([
+      run('take_screenshot', d),
+      run('take_screenshot', d),
+    ]);
+    expect(first.screenshot).not.toBe(second.screenshot);
+    expect(isJpeg(await read(first.screenshot!))).toBe(true);
+    for (let i = 0; i < 9; i++) await run('take_screenshot', d);
+    expect(first.screenshot!.unregistered).toBe(true);
+    expect(second.screenshot!.unregistered).toBe(false);
   });
 
   it('is renamed in Panelkeeper when renamed in Homey', async () => {
@@ -412,6 +410,7 @@ describe('Flow triggers', () => {
     // Only Homey's side reads Date.now(); the controller stamps events with new Date().
     vi.spyOn(Date, 'now').mockImplementation(() => now() + 10 * 60_000);
     try {
+      app.panels.configure(null); // connects again, to read the controller's clock
       app.panels.configure({ url: env.url, token: env.apiToken });
       const a = await started();
       await paired(a);
@@ -494,6 +493,66 @@ describe('Flow conditions and actions', () => {
     await until(() => state(a).screen.on === false, 3000, 'off again');
   });
 
+  it('turns the screen off only a while after the last touch', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await d.use('onoff', false);
+    await until(() => d.values.get('onoff') === false);
+    await run('wake_screen', d, { seconds: 0.4 });
+    await new Promise((r) => setTimeout(r, 250));
+    a.touch();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(state(a).screen.on).toBe(true);
+    await until(() => state(a).screen.on === false, 3000, 'off again');
+  });
+
+  it('leaves the screen on if it was turned off and on elsewhere meanwhile', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await d.use('onoff', false);
+    await until(() => d.values.get('onoff') === false);
+    await run('wake_screen', d, { seconds: 0.3 });
+    await until(() => d.values.get('onoff') === true, 3000, 'on');
+    const sent = vi.spyOn(env.c.hub, 'command');
+    try {
+      // As the admin page would: off, then on again.
+      const screen = (on: boolean) =>
+        env.c.bus.publish({
+          type: 'device.state',
+          deviceId: a.deviceId!,
+          data: { patch: { screen: { on } } },
+        });
+      screen(false);
+      await until(() => d.values.get('onoff') === false, 3000, 'off');
+      screen(true);
+      await new Promise((r) => setTimeout(r, 500));
+      expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('leaves the screen on if it was not known to be off', async () => {
+    const a = await started();
+    const d = await paired(a);
+    env.c.bus.publish({
+      type: 'device.state',
+      deviceId: a.deviceId!,
+      data: { patch: { screen: { on: null } } },
+    });
+    await until(() => app.panels.get(a.deviceId!)?.state?.screen?.on === null, 3000, 'unknown');
+    const sent = vi.spyOn(env.c.hub, 'command');
+    try {
+      await run('wake_screen', d, { seconds: 0.2 });
+      await new Promise((r) => setTimeout(r, 400));
+      expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([
+        ['display.setPower', { on: true }],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('leaves the screen on if someone turned it on meanwhile', async () => {
     const a = await started();
     const d = await paired(a);
@@ -545,6 +604,14 @@ describe('the settings page', () => {
   ])('refuses %j', async (body, message) => {
     await expect(api.test({ homey, body } as never)).rejects.toThrow(message);
     expect(homey.settings.get('url')).toBe(env.url);
+  });
+
+  it('keeps the panels available when the same connection is saved again', async () => {
+    const d = await paired(await started());
+    await api.test({ homey, body: { url: env.url, token: '' } } as never);
+    expect(app.panels.connected).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(d.unavailable).toBeNull();
   });
 
   it('shows the address, but not the token', async () => {
@@ -762,5 +829,30 @@ describe('more Flow cards', () => {
     await run('show_url', d, { url: 'http://127.0.0.1/other' });
     await new Promise((r) => setTimeout(r, 200));
     expect(state(a).kiosk.url).toBe('http://127.0.0.1/other');
+  });
+
+  it('shows its own page again after a while, also if the app restarted meanwhile', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const own = state(a).kiosk.url;
+    d.minuteMs = 100;
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/doorbell', 3000, 'shown');
+    d.onUninit(); // the app stops, and starts again
+    await d.onInit();
+    await until(() => state(a).kiosk.url === own, 3000, 'back');
+    expect(d.store).not.toHaveProperty('showUntil');
+  });
+
+  it('an event from long ago still changes the alarms, but starts no Flow', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await until(() => d.hasCapability('alarm_motion'), 3000, 'motion sensor');
+    app.panels.timing.staleMs = -1;
+    event(a, 'person', { cameraId: 'front', present: true, score: 0.9 });
+    event(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
+    await until(() => d.values.get('alarm_motion') === true, 3000, 'motion');
+    await until(() => d.values.get('alarm_generic') === true, 3000, 'needs attention');
+    expect(triggeredBut()).toEqual([]);
   });
 });

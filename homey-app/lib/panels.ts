@@ -12,8 +12,11 @@ interface PanelEvents {
   offline: [id: string];
   /** Its agent connected again, or (null) the controller restarted: events may have been lost. */
   restarted: [id: string | null];
-  /** An event from the panel itself, such as a touch. */
-  event: [id: string, name: string, data: Record<string, unknown>];
+  /**
+   * An event from the panel itself, such as a touch. A `stale` one, received long after it
+   * happened, still changes what Homey shows, but starts no Flow.
+   */
+  event: [id: string, name: string, data: Record<string, unknown>, stale: boolean];
 }
 
 interface Panel {
@@ -51,6 +54,7 @@ export class Panels extends EventEmitter<PanelEvents> {
   private readonly panels = new Map<string, Panel>();
   private readonly log: (message: string) => void;
   private readonly t: Translate;
+  private connection: Connection | null = null;
   private stream: AbortController | null = null;
   private down: NodeJS.Timeout | null = null;
   private lastEventId: string | null = null;
@@ -95,8 +99,11 @@ export class Panels extends EventEmitter<PanelEvents> {
     return panel.info.lastSeenAt ?? null;
   }
 
-  /** Connects to this controller from now on; null disconnects. */
+  /** Connects to this controller from now on; null disconnects. The same one again does nothing. */
   configure(connection: Connection | null): void {
+    const now = this.connection;
+    if (now && connection && now.url === connection.url && now.token === connection.token) return;
+    this.connection = connection;
     this.stream?.abort();
     this.stream = null;
     if (this.down) clearTimeout(this.down);
@@ -247,8 +254,8 @@ export class Panels extends EventEmitter<PanelEvents> {
         // On the controller's clock, so a Homey whose clock is off still starts Flows. An event
         // without a time counts as new.
         const age = Date.now() + this.clockOffsetMs - Date.parse(String(data.ts));
-        if (!(age >= this.timing.staleMs))
-          this.emit('event', id, data.event, (data.data ?? {}) as Record<string, unknown>);
+        const stale = age >= this.timing.staleMs;
+        this.emit('event', id, data.event, (data.data ?? {}) as Record<string, unknown>, stale);
       }
     }
   }
