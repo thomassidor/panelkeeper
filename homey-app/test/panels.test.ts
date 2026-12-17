@@ -3,6 +3,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sleep, until } from '../../controller/test/helpers.ts';
+import { ControllerClient } from '../lib/controller.ts';
 import { Panels } from '../lib/panels.ts';
 
 interface Fake {
@@ -109,5 +110,22 @@ describe('the client', () => {
     expect(panels.requireClient()).toBe(panels.client);
     panels.configure(null);
     expect(() => panels.requireClient()).toThrow('error.setupFirst');
+  });
+
+  it('escapes the ids it puts in addresses', async () => {
+    const asked: string[] = [];
+    fake = await controller(
+      (res) => res.end(),
+      (res) => {
+        if (res.req.url !== '/api/v1/devices') asked.push(res.req.url!);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{"ok":true}');
+      },
+    );
+    start();
+    const client = new ControllerClient({ url: fake.url, token: 'x' }, (key) => key);
+    await client.rename('a/b?c', 'Hall');
+    await client.command('a/b?c', 'kiosk.reload');
+    expect(asked).toEqual(['/api/v1/devices/a%2Fb%3Fc', '/api/v1/devices/a%2Fb%3Fc/commands']);
   });
 });
