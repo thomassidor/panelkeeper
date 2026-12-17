@@ -495,6 +495,66 @@ describe('Flow conditions and actions', () => {
     await until(() => state(a).screen.on === false, 3000, 'off again');
   });
 
+  it('turns the screen off only a while after the last touch', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await d.use('onoff', false);
+    await until(() => d.values.get('onoff') === false);
+    await run('wake_screen', d, { seconds: 0.4 });
+    await new Promise((r) => setTimeout(r, 250));
+    a.touch();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(state(a).screen.on).toBe(true);
+    await until(() => state(a).screen.on === false, 3000, 'off again');
+  });
+
+  it('leaves the screen on if it was turned off and on elsewhere meanwhile', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await d.use('onoff', false);
+    await until(() => d.values.get('onoff') === false);
+    await run('wake_screen', d, { seconds: 0.3 });
+    await until(() => d.values.get('onoff') === true, 3000, 'on');
+    const sent = vi.spyOn(env.c.hub, 'command');
+    try {
+      // As the admin page would: off, then on again.
+      const screen = (on: boolean) =>
+        env.c.bus.publish({
+          type: 'device.state',
+          deviceId: a.deviceId!,
+          data: { patch: { screen: { on } } },
+        });
+      screen(false);
+      await until(() => d.values.get('onoff') === false, 3000, 'off');
+      screen(true);
+      await new Promise((r) => setTimeout(r, 500));
+      expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('leaves the screen on if it was not known to be off', async () => {
+    const a = await started();
+    const d = await paired(a);
+    env.c.bus.publish({
+      type: 'device.state',
+      deviceId: a.deviceId!,
+      data: { patch: { screen: { on: null } } },
+    });
+    await until(() => app.panels.get(a.deviceId!)?.state?.screen?.on === null, 3000, 'unknown');
+    const sent = vi.spyOn(env.c.hub, 'command');
+    try {
+      await run('wake_screen', d, { seconds: 0.2 });
+      await new Promise((r) => setTimeout(r, 400));
+      expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([
+        ['display.setPower', { on: true }],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('leaves the screen on if someone turned it on meanwhile', async () => {
     const a = await started();
     const d = await paired(a);

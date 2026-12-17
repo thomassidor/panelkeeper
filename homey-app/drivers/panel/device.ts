@@ -45,7 +45,8 @@ export default class PanelDevice extends Homey.Device {
   /** The pictures that Flow actions hand out: one image per source, made once. */
   private readonly taken = new Map<Source, Promise<{ image: Image; jpeg: Buffer }>>();
   private battery: number | null = null;
-  private wakeTimer: NodeJS.Timeout | null = null;
+  /** While a screen woken by "Wake the screen" waits to be turned off again. */
+  private waking: { seconds: number; timer: NodeJS.Timeout; seenOn: boolean } | null = null;
   /** Until the panel goes back to its own page, after "Show a page for a while". */
   private showTimer: NodeJS.Timeout | null = null;
   /** A minute; shorter in tests. */
@@ -169,15 +170,21 @@ export default class PanelDevice extends Homey.Device {
     await this.command('kiosk.reload', { hard: true });
   }
 
-  /** Turns the screen on, and off again after a while if it was off. */
+  /**
+   * Turns the screen on, and off again after a while if it was off: counted from the last touch,
+   * and not at all if someone turns it off and on again meanwhile.
+   */
   async wake(seconds: number): Promise<void> {
-    if (!this.wakeTimer && this.panels.get(this.panelId)?.state?.screen?.on === true) return;
+    const on = this.panels.get(this.panelId)?.state?.screen?.on;
+    if (!this.waking && on !== false) {
+      // On already, or not known to be off: it stays on.
+      if (on !== true) await this.command('display.setPower', { on: true });
+      return;
+    }
     this.stopWaking();
     await this.command('display.setPower', { on: true });
-    this.wakeTimer = setTimeout(() => {
-      this.wakeTimer = null;
-      this.command('display.setPower', { on: false }).catch((err: unknown) => this.error(err));
-    }, seconds * 1000);
+    const seenOn = this.panels.get(this.panelId)?.state?.screen?.on === true;
+    this.waking = { seconds, seenOn, timer: this.offIn(seconds) };
   }
 
   /** Whether a camera watches for people now (asks the controller, so it's never stale). */
@@ -305,6 +312,7 @@ export default class PanelDevice extends Homey.Device {
     }
 
     if (problem) return;
+    this.followScreen(panel.state?.screen?.on);
     const values = capabilityValues(panel.state);
     if (await this.updateFailed(panel)) values.alarm_generic = true;
     for (const [c, value] of Object.entries(values)) {
@@ -363,8 +371,14 @@ export default class PanelDevice extends Homey.Device {
     const trigger = (id: string, tokens?: object) => {
       if (!stale) this.trigger(id, tokens);
     };
-    if (name === 'touch') trigger('touched');
-    else if (name === 'kiosk.error')
+    if (name === 'touch') {
+      trigger('touched');
+      if (!stale && this.waking) {
+        // Someone is using it: the screen stays on for as long again.
+        clearTimeout(this.waking.timer);
+        this.waking.timer = this.offIn(this.waking.seconds);
+      }
+    } else if (name === 'kiosk.error')
       trigger('page_failed', { error: text(data.message), url: text(data.url) });
     else if (name === 'person') this.onPerson(data, trigger);
     else if (name === 'kiosk.loaded') {
@@ -439,9 +453,27 @@ export default class PanelDevice extends Homey.Device {
     return false;
   }
 
+  /** Turns the screen off in so many seconds, ending the waking. */
+  private offIn(seconds: number): NodeJS.Timeout {
+    return setTimeout(() => {
+      this.waking = null;
+      this.command('display.setPower', { on: false }).catch((err: unknown) => this.error(err));
+    }, seconds * 1000);
+  }
+
+  /**
+   * While the screen is woken: once it has been on, turned off by someone else means the screen
+   * is theirs again, so it isn't turned off later.
+   */
+  private followScreen(on: boolean | null | undefined): void {
+    if (!this.waking) return;
+    if (on === true) this.waking.seenOn = true;
+    else if (on === false && this.waking.seenOn) this.stopWaking();
+  }
+
   private stopWaking(): void {
-    if (this.wakeTimer) clearTimeout(this.wakeTimer);
-    this.wakeTimer = null;
+    if (this.waking) clearTimeout(this.waking.timer);
+    this.waking = null;
   }
 }
 

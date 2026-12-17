@@ -82,7 +82,7 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 - Clear the cache and reload the page (`kiosk.clearCache`, then `kiosk.reload { hard: true }`)
 - Set the brightness (with persist option)
 - Turn person detection on or off: watch with the front camera, the rear camera, or none; the other detection settings stay
-- Wake the screen for N seconds, then restore
+- Wake the screen for N seconds, then turn it off again if it was off. A touch starts the N seconds over. It stays on if its state wasn't known, or if someone turned it off and on again meanwhile (in Homey, on the admin page or by the schedule).
 - Take a screenshot (image token)
 - Take a photo with the camera (image token)
 - Let people leave the kiosk for N minutes (`kiosk.maintenance`; Android only, others refuse it)

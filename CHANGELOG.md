@@ -17,6 +17,8 @@ All notable changes are listed here. The format follows
   for a moment.
 - Homey app: after a lost connection, an event over a minute old still updates the motion alarm
   and *Needs attention*; only its Flows don't start.
+- Homey app: *Wake the screen* starts its time over at each touch, and leaves the screen on if
+  someone turned it off and on again meanwhile, or if its state isn't known.
 
 ## [0.3.0] - 2026-12-14
 
