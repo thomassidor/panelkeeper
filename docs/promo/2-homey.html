@@ -1,0 +1,70 @@
+<!doctype html><!-- Forum post, picture 2: the widget and the Flow cards: docs/promo/README.md -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="promo.css" />
+    <style>
+      .w {
+        left: 640px;
+        top: 70px;
+        width: 500px;
+      }
+      .flows {
+        display: grid;
+        gap: 12px;
+        margin-top: 6px;
+      }
+      .card {
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+        padding: 13px 18px;
+        border-radius: 14px;
+        background: rgb(255 255 255 / 0.06);
+        border: 1px solid rgb(127 231 207 / 0.18);
+        font-size: 17px;
+        line-height: 1.4;
+        color: #d6e6e4;
+      }
+      .card b {
+        flex: none;
+        width: 52px;
+        color: #7fe7cf;
+        font-weight: 600;
+        font-size: 15px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="glow" style="left: 620px; top: 80px; width: 560px; height: 520px"></div>
+      <img class="shot w" src="../../docs/images/homey-widget.png" />
+      <div class="text stack" style="top: 70px; width: 510px">
+        <div class="eyebrow">In Homey</div>
+        <h1>Flows that know your tablets</h1>
+        <div class="flows">
+          <div class="card">
+            <b>When</b
+            ><span
+              >someone walks past · the panel is touched · it goes offline · the battery runs
+              low</span
+            >
+          </div>
+          <div class="card">
+            <b>And</b><span>it's online · its screen is on · it's charging</span>
+          </div>
+          <div class="card">
+            <b>Then</b
+            ><span>show a page for 5 minutes · dim it · wake the screen · take a photo</span>
+          </div>
+        </div>
+        <p style="font-size: 17px">
+          And the <b style="color: #fff; font-weight: 500">Panels</b> widget: every tablet's screen
+          on your dashboard, a tap to dim it or turn it off.
+        </p>
+      </div>
+    </div>
+  </body>
+</html>
