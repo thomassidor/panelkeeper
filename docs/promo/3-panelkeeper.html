@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Forum post, picture 3: the controller and its admin page: docs/promo/README.md -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="promo.css" />
+    <style>
+      .a {
+        left: 600px;
+        top: 64px;
+        width: 640px;
+        transform: perspective(1800px) rotateY(-8deg);
+      }
+      .ph {
+        left: 560px;
+        top: 300px;
+        width: 170px;
+        border-radius: 20px;
+      }
+      .steps {
+        display: grid;
+        gap: 16px;
+        margin-top: 4px;
+      }
+      .step {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        font-size: 18px;
+        line-height: 1.4;
+        color: #d6e6e4;
+      }
+      .step i {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #7fe7cf;
+        color: #0b181d;
+        font-style: normal;
+        font-weight: 600;
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+      }
+      .step b {
+        color: #fff;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="glow" style="left: 620px; top: 60px; width: 600px; height: 500px"></div>
+      <div class="window a">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <img src="../../docs/images/panel-overview.png" />
+      </div>
+      <img class="shot ph" src="../../docs/images/phone-overview.png" />
+      <div class="text stack" style="top: 80px; width: 470px">
+        <div class="eyebrow">How it works</div>
+        <h1>Set up once, then simply look after</h1>
+        <div class="steps">
+          <div class="step">
+            <i>1</i
+            ><span
+              ><b>A controller in Docker</b> on your NAS or a small PC, with an admin page for every
+              panel.</span
+            >
+          </div>
+          <div class="step">
+            <i>2</i
+            ><span
+              ><b>Tablets as kiosks:</b> a USB installer for Linux tablets, a QR code for
+              Android.</span
+            >
+          </div>
+          <div class="step">
+            <i>3</i
+            ><span><b>The Homey app</b> talks to the controller. Nothing goes to a cloud.</span>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        Brightness schedules · signed updates · live screen and cameras · person detection on your
+        own hardware
+      </div>
+    </div>
+  </body>
+</html>

@@ -41,6 +41,10 @@ export const siteFiles: Record<string, string> = {
   'images/homey-widget-list.png': 'docs/images/homey-widget-list.png',
   'images/screens/kitchen.jpg': 'tools/simulator/screens/kitchen.jpg',
   'images/screens/hallway.jpg': 'tools/simulator/screens/hallway.jpg',
+  // Pictures for posts elsewhere, linked by address: docs/promo/README.md.
+  'promo/1-header.jpg': 'docs/promo/1-header.jpg',
+  'promo/2-homey.jpg': 'docs/promo/2-homey.jpg',
+  'promo/3-panelkeeper.jpg': 'docs/promo/3-panelkeeper.jpg',
   // Works well with: the other projects' marks and pictures, copied from their repos.
   'images/related/widgetkeeper.svg': 'docs/related/widgetkeeper.svg',
   'images/related/widgetkeeper.jpg': 'docs/related/widgetkeeper.jpg',
