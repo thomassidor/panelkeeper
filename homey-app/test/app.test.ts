@@ -184,19 +184,17 @@ describe('a paired tablet', () => {
     }
   });
 
-  it('makes one image for two screenshots taken at once', async () => {
+  it('gives each screenshot its own image, and lets go of old ones', async () => {
     const d = await paired(await started());
-    const created = vi.spyOn(homey.images, 'createImage');
-    try {
-      const [first, second] = await Promise.all([
-        run('take_screenshot', d),
-        run('take_screenshot', d),
-      ]);
-      expect(first.screenshot).toBe(second.screenshot);
-      expect(created).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.restoreAllMocks();
-    }
+    const [first, second] = await Promise.all([
+      run('take_screenshot', d),
+      run('take_screenshot', d),
+    ]);
+    expect(first.screenshot).not.toBe(second.screenshot);
+    expect(isJpeg(await read(first.screenshot!))).toBe(true);
+    for (let i = 0; i < 9; i++) await run('take_screenshot', d);
+    expect(first.screenshot!.unregistered).toBe(true);
+    expect(second.screenshot!.unregistered).toBe(false);
   });
 
   it('is renamed in Panelkeeper when renamed in Homey', async () => {

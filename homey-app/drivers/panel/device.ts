@@ -14,6 +14,9 @@ import type { Panels } from '../../lib/panels.ts';
 
 type Source = 'screen' | 'camera';
 
+/** How many pictures from Flow actions stay; older ones are let go. */
+const KEEP_PICTURES = 10;
+
 /** A panel as the Panels widget shows it. */
 export interface PanelSummary {
   /** Homey's id for the device. */
@@ -42,8 +45,8 @@ export default class PanelDevice extends Homey.Device {
   private readonly listening = new Set<string>();
   private readonly cameras = new Map<string, Image>();
   private readonly videos = new Set<string>();
-  /** The pictures that Flow actions hand out: one image per source, made once. */
-  private readonly taken = new Map<Source, Promise<{ image: Image; jpeg: Buffer }>>();
+  /** The pictures that Flow actions handed out, newest last. */
+  private readonly taken: Image[] = [];
   private battery: number | null = null;
   /** While a screen woken by "Wake the screen" waits to be turned off again. */
   private waking: { seconds: number; timer: NodeJS.Timeout; seenOn: boolean } | null = null;
@@ -97,6 +100,8 @@ export default class PanelDevice extends Homey.Device {
 
   override onDeleted(): void {
     this.onUninit();
+    for (const image of this.taken.splice(0))
+      image.unregister().catch((err: unknown) => this.error(err));
   }
 
   /** The same name in Panelkeeper, so the admin page and Homey agree. */
@@ -208,22 +213,15 @@ export default class PanelDevice extends Homey.Device {
     );
   }
 
+  /** A picture of its own for each Flow; only the newest few stay. */
   async takePicture(source: Source): Promise<Image> {
     const jpeg = await this.client.picture(this.panelId, source);
-    let made = this.taken.get(source);
-    if (!made) {
-      made = this.homey.images.createImage().then((image) => {
-        const taken = { image, jpeg };
-        image.setStream((stream) => sendJpeg(stream, taken.jpeg));
-        return taken;
-      });
-      made.catch(() => this.taken.delete(source));
-      this.taken.set(source, made);
-    }
-    const taken = await made;
-    taken.jpeg = jpeg;
-    await taken.image.update();
-    return taken.image;
+    const image = await this.homey.images.createImage();
+    image.setStream((stream) => sendJpeg(stream, jpeg));
+    this.taken.push(image);
+    for (const old of this.taken.splice(0, Math.max(0, this.taken.length - KEEP_PICTURES)))
+      old.unregister().catch((err: unknown) => this.error(err));
+    return image;
   }
 
   // ---------------------------------------------------------------- for the Panels widget

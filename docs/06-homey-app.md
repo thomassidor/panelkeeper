@@ -50,7 +50,7 @@ Pair view `list_devices` → `GET /api/v1/devices` → one Homey device per tabl
 Renaming a device in Homey renames the panel in Panelkeeper too (`onRenamed` → `PATCH /devices/:id`, trimmed to the controller's 64 characters). Not the other way round: a name given in Homey stays.
 
 ### Camera images
-- `screen`, only if the panel reports `screen.capture`: an image from `this.homey.images.createImage()` whose stream is `GET /devices/:id/screen.jpg`, registered with `setCameraImage('screen', 'Screen', image)`. Two Flow screenshots at once share one picture.
+- `screen`, only if the panel reports `screen.capture`: an image from `this.homey.images.createImage()` whose stream is `GET /devices/:id/screen.jpg`, registered with `setCameraImage('screen', 'Screen', image)`.
 - One entry per camera, with id `camera-<cameraId>`, titled "Camera" if the panel has one camera and with the camera's label otherwise. If the controller reports `video` for the panel (it has `PK_RTSP_PORT` set), each camera gets live video only: `this.homey.videos.createVideoRTSP()`, registered with `setCameraVideo`, with the address from `POST /devices/:id/video` (Decision 2). Otherwise it gets a picture from `camera.jpg?cameraId=<cameraId>`.
 - Homey can't take a picture or video away again, so a camera keeps what it got first until the app restarts, even if the controller turns live video on or off meanwhile.
 
@@ -84,7 +84,7 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 - Turn person detection on or off: watch with the front camera, the rear camera, or none; the other detection settings stay
 - Wake the screen for N seconds, then turn it off again if it was off. A touch starts the N seconds over. It stays on if its state wasn't known, or if someone turned it off and on again meanwhile (in Homey, on the admin page or by the schedule).
 - Take a screenshot (image token)
-- Take a photo with the camera (image token)
+- Take a photo with the camera (image token). Each screenshot or photo is an image of its own, so a later one doesn't change it; a device keeps its newest 10 and unregisters older ones.
 - Let people leave the kiosk for N minutes (`kiosk.maintenance`; Android only, others refuse it)
 - Restart the panel
 

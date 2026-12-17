@@ -20,6 +20,8 @@ All notable changes are listed here. The format follows
 - Homey app: *Wake the screen* starts its time over at each touch, and leaves the screen on if
   someone turned it off and on again meanwhile, or if its state isn't known.
 - Homey app: *Show a page for a while* goes back to the panel's own page after an app restart too.
+- Homey app: each screenshot or photo from a Flow is an image of its own, so a later one no longer
+  replaces it.
 
 ## [0.3.0] - 2026-12-14
 
