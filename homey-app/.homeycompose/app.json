@@ -81,6 +81,7 @@
   "bugs": {
     "url": "https://github.com/thomassidor/panelkeeper/issues"
   },
+  "homeyCommunityTopicId": 163662,
   "api": {
     "connection": {
       "method": "GET",
