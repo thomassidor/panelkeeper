@@ -12,7 +12,7 @@ node website/build.ts                       # the published folder, in website/_
 - `index.html`, `site.css` and `site.js` are the site. No generator: what is here is what is
   published.
 - The pictures, the mark and the fonts stay where the repo keeps them (`docs/images/`,
-  `assets/brand/`, the admin page's `fonts/`, the Homey store picture, the simulator's dashboards).
+  `assets/brand/`, the admin page's `fonts/`, the simulator's dashboards).
   [build.ts](build.ts) lists where each is served; add a file there when the page uses a new one.
 - *Works well with* links the maker's other Homey apps, Widgetkeeper and Lightkeeper. Each card is
   in that project's colours, with its mark and a picture copied from its repo into `docs/related/`

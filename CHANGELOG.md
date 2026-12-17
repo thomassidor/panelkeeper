@@ -11,6 +11,8 @@ All notable changes are listed here. The format follows
 - Fixed: on a phone, a panel's More menu opened partly off the left edge of the screen.
 - `deploy:controller` also works with Docker on another machine (`DOCKER_HOST`, or a mounted
   Docker socket): it tries the new image out from inside its container.
+- The website's Homey section shows the app's Panels widget and more of its Flow cards.
+  `homey-app/artwork/screenshots.sh` takes the widget's screenshots again.
 
 ## [0.3.0] - 2026-12-14
 

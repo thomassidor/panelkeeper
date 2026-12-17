@@ -287,22 +287,42 @@
             </ul>
             <div class="flow" aria-label="Flow cards">
               <div>
-                <b>When</b> a person is seen · the panel was touched · its page failed to load · an
-                update failed
+                <b>When</b> a person is seen · the panel was touched · it went offline · its page
+                failed to load · its battery dropped below a level · an update failed
               </div>
-              <div><b>And</b> the panel is online · its screen is on · it is charging</div>
-              <div><b>Then</b> show a page · set the brightness · reload it</div>
+              <div>
+                <b>And</b> the panel is online · its screen is on · it is charging · its page's
+                address contains a text
+              </div>
+              <div>
+                <b>Then</b> show a page, or show one for a few minutes · set the brightness · wake
+                the screen · reload the page · take a photo
+              </div>
             </div>
             <p class="note">In English, Dutch, German and Danish. Needs Homey Pro.</p>
           </div>
-          <img
-            class="homey-art"
-            src="images/homey.png"
-            width="1000"
-            height="700"
-            loading="lazy"
-            alt="Two wall tablets on a teal background, each showing a home dashboard"
-          />
+          <figure class="homey-shots">
+            <img
+              class="back"
+              src="images/homey-widget.png"
+              width="1028"
+              height="922"
+              loading="lazy"
+              alt="The Panels widget on a Homey dashboard, showing each panel's screen: Kitchen, Hallway and Office with their dashboards, and Bedroom offline"
+            />
+            <img
+              class="front"
+              src="images/homey-widget-list.png"
+              width="840"
+              height="658"
+              loading="lazy"
+              alt="The same widget as a list in dark mode, with Kitchen opened: its screen switch and a brightness slider at 70 %"
+            />
+            <figcaption>
+              The Panels widget for Homey dashboards: each panel's screen, or a list where a tap
+              turns its screen off or dims it.
+            </figcaption>
+          </figure>
         </div>
       </section>
 

@@ -29,8 +29,8 @@ export default tseslint.config(
   },
   { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },
   {
-    // The admin UI script runs in the browser, unbundled.
-    files: ['controller/src/ui/static/**/*.js', 'website/*.js'],
+    // The admin UI's, the website's and the widget screenshots' scripts run in the browser, unbundled.
+    files: ['controller/src/ui/static/**/*.js', 'website/*.js', 'homey-app/artwork/*.js'],
     languageOptions: {
       sourceType: 'module',
       globals: Object.fromEntries(

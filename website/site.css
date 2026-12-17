@@ -547,12 +547,22 @@ figcaption {
   display: inline-block;
   min-width: 44px;
 }
-.homey-art {
-  /* the store picture without its floor */
+.homey-shots {
+  display: grid;
+  justify-items: start;
+}
+.homey-shots img {
   border-radius: var(--r-frame);
-  aspect-ratio: 1000 / 600;
-  object-fit: cover;
-  object-position: top;
+  box-shadow: 0 12px 32px rgb(11 24 29 / 0.14);
+}
+.homey-shots .back {
+  width: 86%;
+}
+/* The list over the corner of the pictures, as two widgets on one dashboard. */
+.homey-shots .front {
+  width: 58%;
+  justify-self: end;
+  margin-top: -34%;
 }
 
 /* How it works */

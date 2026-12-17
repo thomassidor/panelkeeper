@@ -37,7 +37,8 @@ export const siteFiles: Record<string, string> = {
   'images/architecture.svg': 'docs/images/architecture.svg',
   'images/architecture-dark.svg': 'docs/images/architecture-dark.svg',
   'images/social-preview.jpg': 'docs/images/social-preview.jpg',
-  'images/homey.png': 'homey-app/assets/images/xlarge.png',
+  'images/homey-widget.png': 'docs/images/homey-widget.png',
+  'images/homey-widget-list.png': 'docs/images/homey-widget-list.png',
   'images/screens/kitchen.jpg': 'tools/simulator/screens/kitchen.jpg',
   'images/screens/hallway.jpg': 'tools/simulator/screens/hallway.jpg',
   // Works well with: the other projects' marks and pictures, copied from their repos.
