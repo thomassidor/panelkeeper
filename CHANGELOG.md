@@ -15,6 +15,8 @@ All notable changes are listed here. The format follows
   `homey-app/artwork/screenshots.sh` takes the widget's screenshots again.
 - Homey app: saving the settings page without changes no longer makes every panel unavailable
   for a moment.
+- Homey app: after a lost connection, an event over a minute old still updates the motion alarm
+  and *Needs attention*; only its Flows don't start.
 
 ## [0.3.0] - 2026-12-14
 

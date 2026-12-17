@@ -72,8 +72,8 @@ export default class PanelDevice extends Homey.Device {
     const onRestarted = (id: string | null) => {
       if (id === null || id === this.panelId) this.forgetPeople();
     };
-    const onEvent = (id: string, name: string, data: Record<string, unknown>) => {
-      if (id === this.panelId) this.onPanelEvent(name, data);
+    const onEvent = (id: string, name: string, data: Record<string, unknown>, stale: boolean) => {
+      if (id === this.panelId) this.onPanelEvent(name, data, stale);
     };
     const { panels } = this;
     panels.on('change', onChange).on('config', onConfig).on('event', onEvent);
@@ -358,20 +358,24 @@ export default class PanelDevice extends Homey.Device {
     if (changed.length) await this.setSettings(Object.fromEntries(changed));
   }
 
-  private onPanelEvent(name: string, data: Record<string, unknown>): void {
-    if (name === 'touch') this.trigger('touched');
+  /** A `stale` event changes what Homey shows, but starts no Flow. */
+  private onPanelEvent(name: string, data: Record<string, unknown>, stale: boolean): void {
+    const trigger = (id: string, tokens?: object) => {
+      if (!stale) this.trigger(id, tokens);
+    };
+    if (name === 'touch') trigger('touched');
     else if (name === 'kiosk.error')
-      this.trigger('page_failed', { error: text(data.message), url: text(data.url) });
-    else if (name === 'person') this.onPerson(data);
+      trigger('page_failed', { error: text(data.message), url: text(data.url) });
+    else if (name === 'person') this.onPerson(data, trigger);
     else if (name === 'kiosk.loaded') {
-      this.trigger('page_loaded', { url: text(data.url), title: text(data.title) });
+      trigger('page_loaded', { url: text(data.url), title: text(data.title) });
       this.cameras
         .get('screen')
         ?.update()
         .catch((err: unknown) => this.error(err));
     } else if (name === 'agent.updateFailed') {
       const version = this.panels.get(this.panelId)?.agentVersion ?? null;
-      this.trigger('update_failed', { version: text(data.version), error: text(data.error) });
+      trigger('update_failed', { version: text(data.version), error: text(data.error) });
       this.queue(async () => {
         await this.setStoreValue('updateFailed', { version });
         await this.update();
@@ -385,15 +389,15 @@ export default class PanelDevice extends Homey.Device {
   }
 
   /** Someone came or left: the motion sensor follows, and a sighting starts Flows. */
-  private onPerson(data: Record<string, unknown>): void {
+  private onPerson(data: Record<string, unknown>, trigger: (id: string, tokens: object) => void) {
     const present = data.present === true;
     if (this.hasCapability('alarm_motion'))
       this.setCapabilityValue('alarm_motion', present).catch((err: unknown) => this.error(err));
     const cameras = this.panels.get(this.panelId)?.cameras ?? [];
     const camera = cameras.find((c) => c.id === data.cameraId)?.label ?? text(data.cameraId);
-    if (!present) return this.trigger('person_left', { camera });
+    if (!present) return trigger('person_left', { camera });
     const score = typeof data.score === 'number' ? Math.round(data.score * 100) : 0;
-    this.trigger('person_seen', { camera, score });
+    trigger('person_seen', { camera, score });
   }
 
   /**

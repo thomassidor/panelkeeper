@@ -12,8 +12,11 @@ interface PanelEvents {
   offline: [id: string];
   /** Its agent connected again, or (null) the controller restarted: events may have been lost. */
   restarted: [id: string | null];
-  /** An event from the panel itself, such as a touch. */
-  event: [id: string, name: string, data: Record<string, unknown>];
+  /**
+   * An event from the panel itself, such as a touch. A `stale` one, received long after it
+   * happened, still changes what Homey shows, but starts no Flow.
+   */
+  event: [id: string, name: string, data: Record<string, unknown>, stale: boolean];
 }
 
 interface Panel {
@@ -251,8 +254,8 @@ export class Panels extends EventEmitter<PanelEvents> {
         // On the controller's clock, so a Homey whose clock is off still starts Flows. An event
         // without a time counts as new.
         const age = Date.now() + this.clockOffsetMs - Date.parse(String(data.ts));
-        if (!(age >= this.timing.staleMs))
-          this.emit('event', id, data.event, (data.data ?? {}) as Record<string, unknown>);
+        const stale = age >= this.timing.staleMs;
+        this.emit('event', id, data.event, (data.data ?? {}) as Record<string, unknown>, stale);
       }
     }
   }

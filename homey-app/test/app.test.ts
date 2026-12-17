@@ -772,4 +772,16 @@ describe('more Flow cards', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(state(a).kiosk.url).toBe('http://127.0.0.1/other');
   });
+
+  it('an event from long ago still changes the alarms, but starts no Flow', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await until(() => d.hasCapability('alarm_motion'), 3000, 'motion sensor');
+    app.panels.timing.staleMs = -1;
+    event(a, 'person', { cameraId: 'front', present: true, score: 0.9 });
+    event(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
+    await until(() => d.values.get('alarm_motion') === true, 3000, 'motion');
+    await until(() => d.values.get('alarm_generic') === true, 3000, 'needs attention');
+    expect(triggeredBut()).toEqual([]);
+  });
 });
