@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  The Panels widget as it looks on a Homey dashboard, for the website and the guides.
+  screenshots.sh serves the repo and opens this page in headless Chrome: #pictures is the widget
+  showing each panel's screen, #list the plain list in dark mode with one panel's controls open.
+  The widget is the real one (widgets/panels/public/index.html) with Homey faked: the four demo
+  panels, their made-up dashboards (tools/simulator/screens/), and Homey's text sizes and colours.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: #eef1f1;
+        padding: 24px;
+      }
+      body.dark {
+        background: #0b0f10;
+      }
+      .card {
+        width: 464px;
+        overflow: hidden;
+        border-radius: 20px;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+      }
+      .dark .card {
+        width: 372px;
+        background: #1c2124;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card"><iframe id="widget" title="Panels"></iframe></div>
+    <script src="screenshots.js"></script>
+  </body>
+</html>

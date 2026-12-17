@@ -50,6 +50,8 @@ Each tablet is a device with:
   where camera video is encoded, and person detection (which camera, where it runs, whether it
   wakes the screen).
 
+<img src="../docs/images/homey-widget.png" alt="The Panels widget on a Homey dashboard, showing each panel's screen, battery and whether its screen is on" width="420">
+
 If Homey can't reach the controller, the panels show *Can’t reach the Panelkeeper controller*; a
 panel that is off shows *The panel is offline*.
 
@@ -75,5 +77,6 @@ the CLI from `.homeycompose/` and the drivers' `*.compose.json`: edit those, not
 
 The store and driver images, and the widget's previews, are drawn in
 [artwork/images.html](artwork/images.html), with the demo's dashboards from
-`tools/simulator/screens/`; `artwork/render.sh` saves them at every size with headless Chrome. `README.txt` is the App Store text: plain, one or two paragraphs, no links
+`tools/simulator/screens/`; `artwork/render.sh` saves them at every size with headless Chrome. `artwork/screenshots.sh` takes
+the widget's screenshots for the website and this README, of the real widget with Homey faked. `README.txt` is the App Store text: plain, one or two paragraphs, no links
 (Athom's rules). What's new in each version goes in `.homeychangelog.json`.

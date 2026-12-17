@@ -21,6 +21,10 @@ How they were taken, so new ones match:
   a real one. Leave that out for the other pages: the simulated tablets connect to the address it
   gives them, so with it they go offline.
 
+The Homey widget's two are not of `pnpm demo`: `homey-app/artwork/screenshots.sh` takes them of the
+real widget, with Homey faked by `homey-app/artwork/screenshots.html`. Run it when the widget
+changes.
+
 Nothing private belongs in them: no real addresses, tokens or keys, and no computer names (the
 simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hide it).
 
@@ -37,6 +41,8 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 | `updates.png`                | The Updates page with an update installed             | getting-started, updates                      |
 | `settings.png`               | Settings: Homey and other apps, About this controller | getting-started, homey-app/README             |
 | `welcome.png`                | The welcome page a new tablet shows                   | getting-started, design                       |
+| `homey-widget.png`           | The Homey app's Panels widget, showing the screens    | website, homey-app/README                     |
+| `homey-widget-list.png`      | The same widget as a list, dark, one panel opened     | website                                       |
 
 Not screenshots:
 
