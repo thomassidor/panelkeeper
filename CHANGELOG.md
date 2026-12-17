@@ -13,6 +13,7 @@ All notable changes are listed here. The format follows
   Docker socket): it tries the new image out from inside its container.
 - The website's Homey section shows the app's Panels widget and more of its Flow cards.
   `homey-app/artwork/screenshots.sh` takes the widget's screenshots again.
+- The Homey app's App Store page links to its thread on the Homey Community forum.
 
 ## [0.3.0] - 2026-12-14
 
