@@ -33,7 +33,7 @@ class AndroidDriver(private val context: Context) : Driver {
         val cameras = camera.list()
         val capabilities = buildList {
             addAll(listOf("kiosk", "kiosk.maintenance", "screen.capture", "screen.stream", "display.power", "input"))
-            if (Panel.policies.isDeviceOwner) addAll(listOf("display.brightness", "device.reboot"))
+            if (Panel.policies.isDeviceOwner) addAll(listOf("display.brightness", "display.sun", "device.reboot"))
             if (cameras.isNotEmpty()) add("camera")
             if (cameras.isNotEmpty() && VideoEncoder.isAvailable) add("camera.h264")
             if (updater.available) add("agent.update")

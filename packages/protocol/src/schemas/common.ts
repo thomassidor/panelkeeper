@@ -28,6 +28,7 @@ export const KNOWN_CAPABILITIES = [
   'camera',
   'camera.h264',
   'camera.detect',
+  'display.sun',
   'device.reboot',
   'agent.update',
   'system.exec',

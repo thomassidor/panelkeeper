@@ -3,10 +3,17 @@ package com.thomassidor.panelkeeper.core
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.time.Instant
-import java.time.ZonedDateTime
+import java.time.ZoneOffset
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.sign
+import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -153,8 +160,54 @@ fun inWindow(now: Int, from: String, to: String): Boolean {
     return if (a <= b) now in a until b else now >= a || now < b
 }
 
-/** The brightness the config asks for at [now], which must be in the config's timezone. */
-fun scheduledBrightness(config: DeviceConfig, now: ZonedDateTime = ZonedDateTime.now(config.timezone)): Int {
-    val m = now.hour * 60 + now.minute
-    return config.schedule.firstOrNull { inWindow(m, it.from, it.to) }?.brightness ?: config.brightness
+/** A change of brightness is spread over this many minutes, however sudden the schedule is. */
+const val FADE_MINUTES = 15
+
+/** The sun's height in degrees (negative below the horizon); packages/protocol `sunElevation`. */
+fun sunElevation(at: Instant, latitude: Double, longitude: Double): Double {
+    val utc = at.atZone(ZoneOffset.UTC)
+    val minutes = utc.hour * 60 + utc.minute + utc.second / 60.0
+    val day = utc.dayOfYear - 1 + minutes / (24 * 60)
+    val g = 2 * PI / 365 * (day - 0.5)
+    val equationOfTime = 229.18 *
+        (0.000075 + 0.001868 * cos(g) - 0.032077 * sin(g) - 0.014615 * cos(2 * g) - 0.040849 * sin(2 * g))
+    val declination = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) +
+        0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g)
+    val hourAngle = Math.toRadians((minutes + equationOfTime + 4 * longitude) / 4 - 180)
+    val lat = Math.toRadians(latitude)
+    val sine = sin(lat) * sin(declination) + cos(lat) * cos(declination) * cos(hourAngle)
+    return Math.toDegrees(asin(sine.coerceIn(-1.0, 1.0)))
+}
+
+/**
+ * What to show: [value] in whole percent, [trend] -1 while it fades down, 1 while it fades up and 0
+ * while it is steady, and the schedule's [window] this moment is in.
+ */
+data class BrightnessPlan(val value: Int, val trend: Int, val window: ScheduleEntry?)
+
+/** What the config asks for at one moment, before fading. */
+private fun askedFor(config: DeviceConfig, at: Instant): Pair<Double, ScheduleEntry?> {
+    val local = at.atZone(config.timezone)
+    val m = local.hour * 60 + local.minute
+    val window = config.schedule.firstOrNull { inWindow(m, it.from, it.to) }
+    val day = config.brightness.toDouble()
+    if (window != null) return window.brightness.toDouble() to window
+    if (config.darkBrightness == null || config.location == null) return day to null
+    // 1 with the sun 6° up or higher, 0 with it 6° under the horizon.
+    val (latitude, longitude) = config.location
+    val light = ((sunElevation(at, latitude, longitude) + 6) / 12).coerceIn(0.0, 1.0)
+    return config.darkBrightness + (day - config.darkBrightness) * light to null
+}
+
+/**
+ * The brightness the config asks for, averaged over the last [FADE_MINUTES] so that it fades. The
+ * same as packages/protocol `brightnessPlan`, which explains it; both pass the same examples.
+ */
+fun brightnessPlan(config: DeviceConfig, now: Instant = Instant.now()): BrightnessPlan {
+    fun before(minutes: Int) = askedFor(config, now.minusSeconds(minutes * 60L))
+    val (value, window) = before(0)
+    val sum = value + (1 until FADE_MINUTES).sumOf { before(it).first }
+    val change = value - before(FADE_MINUTES).first
+    val trend = if (abs(change) < 1e-6) 0 else sign(change).toInt()
+    return BrightnessPlan((sum / FADE_MINUTES).roundToInt(), trend, window)
 }

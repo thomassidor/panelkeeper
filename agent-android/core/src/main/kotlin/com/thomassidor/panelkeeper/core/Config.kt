@@ -35,6 +35,10 @@ data class DeviceConfig(
     val rotation: Int?,
     /** Degrees each camera's picture is turned clockwise, by camera id; a missing one isn't turned. */
     val cameraRotations: Map<String, Int> = emptyMap(),
+    /** The brightness when it is dark outside (`display.sun`); null = don't follow the sun. */
+    val darkBrightness: Int? = null,
+    /** Latitude and longitude in degrees. */
+    val location: Pair<Double, Double>? = null,
     val telemetryIntervalS: Int
 )
 
@@ -111,6 +115,19 @@ fun parseConfig(root: JsonObject): DeviceConfig {
                     ROTATIONS[r]?.takeIf { r != "auto" } ?: return@read null
                 }
             }
+        },
+        // Optional, both: missing from controllers older than them (docs/02-protocol.md Decision 21).
+        darkBrightness = if ((root["display"] as? JsonObject)?.get("sun") == null) {
+            null
+        } else {
+            int("/display/sun/darkBrightness", 0..100).takeIf { bool("/display/sun/follow") }
+        },
+        location = if (root["location"].let { it == null || it is JsonNull }) {
+            null
+        } else {
+            fun degrees(key: String, max: Double) =
+                read("/location/$key", 0.0, "a number from -$max to $max") { el -> num(el)?.doubleOrNull?.takeIf { it in -max..max } }
+            degrees("latitude", 90.0) to degrees("longitude", 180.0)
         },
         telemetryIntervalS = int("/telemetryIntervalS", 10..Int.MAX_VALUE)
     )

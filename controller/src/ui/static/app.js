@@ -411,6 +411,11 @@ const FIELD_NAMES = {
   'display.brightness': 'brightness',
   'display.screenTimeoutS': 'screen timeout',
   'display.schedule': 'brightness schedule',
+  'display.sun.follow': 'following the sun',
+  'display.sun.darkBrightness': 'brightness after dark',
+  'location.latitude': 'location',
+  'location.longitude': 'location',
+  location: 'location',
   'display.wakeOnTouch': 'wake on touch',
   'display.offMode': 'screen off mode',
   'video.encoder': 'video encoding',
@@ -598,55 +603,122 @@ function inWindow(m, from, to) {
   if (a === b) return false;
   return a < b ? m >= a && m < b : m >= a || m < b;
 }
-const wantedAt = (display, m) =>
-  display.schedule.find((e) => inWindow(m, e.from, e.to))?.brightness ?? display.brightness;
-/** The day cut where the brightness changes: [{ from, to, value }] in minutes, 0 to 1440. */
-function scheduleSegments(display) {
-  const cuts = [
-    ...new Set([0, 1440, ...display.schedule.flatMap((e) => [toMinutes(e.from), toMinutes(e.to)])]),
-  ].sort((a, b) => a - b);
-  const out = [];
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const value = wantedAt(display, cuts[i]);
-    const last = out.at(-1);
-    if (last && last.value === value) last.to = cuts[i + 1];
-    else out.push({ from: cuts[i], to: cuts[i + 1], value });
-  }
-  return out;
+/** The sun's height in degrees at a time in ms, negative below the horizon. */
+function sunElevation(ms, latitude, longitude) {
+  const at = new Date(ms);
+  const rad = Math.PI / 180;
+  const minutes = at.getUTCHours() * 60 + at.getUTCMinutes() + at.getUTCSeconds() / 60;
+  const day = (ms - Date.UTC(at.getUTCFullYear(), 0, 1)) / 86_400_000;
+  const g = ((2 * Math.PI) / 365) * (day - 0.5);
+  const equationOfTime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(g) -
+      0.032077 * Math.sin(g) -
+      0.014615 * Math.cos(2 * g) -
+      0.040849 * Math.sin(2 * g));
+  const declination =
+    0.006918 -
+    0.399912 * Math.cos(g) +
+    0.070257 * Math.sin(g) -
+    0.006758 * Math.cos(2 * g) +
+    0.000907 * Math.sin(2 * g) -
+    0.002697 * Math.cos(3 * g) +
+    0.00148 * Math.sin(3 * g);
+  const hourAngle = (minutes + equationOfTime + 4 * longitude) / 4 - 180;
+  const sine =
+    Math.sin(latitude * rad) * Math.sin(declination) +
+    Math.cos(latitude * rad) * Math.cos(declination) * Math.cos(hourAngle * rad);
+  return Math.asin(Math.max(-1, Math.min(1, sine))) / rad;
 }
-/** The next time the scheduled brightness changes, within a day: { at, value } or null. */
-function nextChange(display, now) {
-  const current = wantedAt(display, now);
-  let best = null;
-  for (const e of display.schedule)
-    for (const at of [toMinutes(e.from), toMinutes(e.to)]) {
-      const ahead = (at - now + 1440) % 1440 || 1440;
-      const value = wantedAt(display, at);
-      if (value !== current && (!best || ahead < best.ahead)) best = { at, value, ahead };
+/**
+ * The brightness a config asks for around now, by minute of the panel's day (below 0 or past 1440
+ * for the days beside it): `at(m)` in percent, `trend(m)` -1, 0 or 1 as it fades down, stays or
+ * fades up. Agents without the capability `display.sun` change at once and don't know the sun.
+ */
+function brightnessDay(config, now, nowMs, fades) {
+  const { display, location } = config;
+  const span = fades ? 15 : 1;
+  const sun = fades && display.sun?.follow && location ? display.sun : null;
+  const known = new Map();
+  const asked = (m) => {
+    if (known.has(m)) return known.get(m);
+    const ofDay = ((m % 1440) + 1440) % 1440;
+    let value = display.schedule.find((e) => inWindow(ofDay, e.from, e.to))?.brightness;
+    if (value === undefined) {
+      value = display.brightness;
+      if (sun) {
+        const height = sunElevation(
+          nowMs + (m - now) * 60_000,
+          location.latitude,
+          location.longitude,
+        );
+        const light = Math.max(0, Math.min(1, (height + 6) / 12));
+        value = sun.darkBrightness + (display.brightness - sun.darkBrightness) * light;
+      }
     }
-  return best;
+    known.set(m, value);
+    return value;
+  };
+  return {
+    fades,
+    at: (m) => {
+      let sum = 0;
+      for (let i = 0; i < span; i++) sum += asked(m - i);
+      return Math.round(sum / span);
+    },
+    trend: (m) => {
+      const change = asked(m) - asked(m - span);
+      return Math.abs(change) < 1e-6 ? 0 : Math.sign(change);
+    },
+  };
 }
+/** The fade `day` is in at minute `now`, or the next one within a day: { under, from, to, value }. */
+function nextFade(day, now) {
+  const under = day.trend(now) !== 0;
+  let from = now;
+  while (!under && day.trend(from) === 0) if (++from > now + 1440) return null;
+  const trend = day.trend(from);
+  let to = from;
+  while (day.trend(to) === trend) if (++to > from + 1440) return null;
+  return { under, from, to, value: day.at(to) };
+}
+// End of the brightness schedule.
+
+const usesSchedule = (config) =>
+  config.display.schedule.length > 0 || Boolean(config.display.sun?.follow && config.location);
 
 /**
- * A day's brightness as a bar, each part as bright as the schedule makes it, with `now` marked
- * (minutes since midnight, or null for no marker), and the hours under it.
+ * Today's brightness as a bar, as bright as the panel will be, with `now` marked (minutes since
+ * midnight, or null for no marker), and the hours under it.
  */
-function scheduleBar(display, now) {
+function scheduleBar(day, now) {
   const bar = h('div', { class: 'sched-bar', role: 'img' });
-  const parts = scheduleSegments(display);
+  const colour = (value) =>
+    `color-mix(in srgb, var(--glow) ${Math.round(12 + (value / 100) * 50)}%, var(--bg))`;
+  const stops = [];
+  const steady = []; // { from, to, value }
+  for (let m = 0; m < 1440; m += 5) {
+    const value = day.at(m);
+    if (stops.at(-1)?.value !== value || day.at(m + 5) !== value) stops.push({ m, value });
+    if (steady.at(-1)?.value === value) steady.at(-1).to = m + 5;
+    else steady.push({ from: m, to: m + 5, value });
+  }
+  const left = (m) => `${((m / 1440) * 100).toFixed(2)}%`;
+  bar.style.background = `linear-gradient(90deg, ${stops.map((s) => `${colour(s.value)} ${left(s.m)}`).join(', ')}, ${colour(day.at(1439))} 100%)`;
+  const long = steady.filter((p) => p.to - p.from > 140);
   bar.setAttribute(
     'aria-label',
-    `Brightness through the day: ${parts.map((p) => `${p.value}% from ${fmtMinutes(p.from)}`).join(', ')}`,
+    `Brightness through the day: ${long.map((p) => `${p.value}% from ${fmtMinutes(p.from)} to ${fmtMinutes(p.to)}`).join(', ')}`,
   );
-  for (const p of parts) {
-    const part = h('span', {}, (p.to - p.from) / 1440 > 0.1 ? `${p.value}%` : '');
-    part.style.width = `${((p.to - p.from) / 1440) * 100}%`;
-    part.style.setProperty('--level', `${Math.round(12 + (p.value / 100) * 50)}%`);
-    bar.append(part);
+  for (const p of long) {
+    const label = h('span', {}, `${p.value}%`);
+    label.style.left = left((p.from + p.to) / 2);
+    bar.append(label);
   }
   if (now != null) {
     const marker = h('i', { title: `Now, ${fmtMinutes(now)}` });
-    marker.style.left = `${(now / 1440) * 100}%`;
+    marker.style.left = left(now);
     bar.append(marker);
   }
   const axis = h(
@@ -682,7 +754,7 @@ function eventTone(type, data) {
 }
 
 async function devicePage(id) {
-  let d = await api(`/devices/${encodeURIComponent(id)}`);
+  let [d, info] = await Promise.all([api(`/devices/${encodeURIComponent(id)}`), api('/info')]);
   document.title = `${d.name} · Panelkeeper`;
   const enc = encodeURIComponent(id);
   // A command, and its result. Remote touches and keys pass { audit: false }: they aren't in
@@ -1286,11 +1358,13 @@ async function devicePage(id) {
     h('a', { class: 'small more-link', href: '#settings' }, 'Screen settings →'),
   );
 
-  function drawSchedule(display, now) {
-    if (!display?.schedule?.length) return scheduleBox.replaceChildren();
+  // Today's brightness as this panel's agent works it out.
+  const dayOf = (config, now) => brightnessDay(config, now, Date.now(), has('display.sun'));
+  function drawSchedule(config, now) {
+    if (!config || !usesSchedule(config)) return scheduleBox.replaceChildren();
     scheduleBox.replaceChildren(
       h('div', { class: 'small muted' }, 'Brightness today'),
-      ...scheduleBar(display, now),
+      ...scheduleBar(dayOf(config, now), now),
     );
   }
 
@@ -1442,23 +1516,34 @@ async function devicePage(id) {
       nowBrightnessLabel.textContent = `${s.screen.brightness}%`;
     }
     nowBrightness.disabled = !d.online || !has('display.brightness');
-    const display = cfg?.display;
     const now = localMinutes(cfg?.timezone ?? 'UTC');
-    if (display) {
-      const wanted = wantedAt(display, now);
-      const next = nextChange(display, now);
-      const nextText = next ? `${next.value}% at ${fmtMinutes(next.at)}` : null;
+    if (cfg) {
+      const day = dayOf(cfg, now);
+      const wanted = day.at(now);
+      const fade = nextFade(day, now);
+      const shown = s.screen?.brightness;
+      // An agent follows a fade in steps, so it may be a little behind.
+      const asSet = shown == null || Math.abs(shown - wanted) <= (fade?.under ? 4 : 1);
+      // A brightness set by hand outlasts the fade it was set in.
+      const ends = asSet ? fade : fade?.under ? nextFade(day, fade.to) : fade;
+      const change =
+        ends &&
+        (day.fades
+          ? `fades to ${ends.value}% from ${fmtMinutes(ends.from)}`
+          : `goes to ${ends.value}% at ${fmtMinutes(ends.from)}`);
       brightHint.textContent = !d.online
         ? ''
-        : s.screen?.brightness == null || s.screen.brightness === wanted
-          ? next
-            ? `As set. Goes to ${nextText}.`
-            : 'As set.'
-          : next
-            ? `For now, not saved: back to ${wanted}% at the next change, ${nextText}.`
-            : `For now, not saved: the setting is ${wanted}%.`;
+        : !asSet
+          ? change
+            ? `For now, not saved: until it ${change}.`
+            : `For now, not saved: the setting is ${wanted}%.`
+          : fade?.under && day.fades
+            ? `Fading to ${fade.value}% until ${fmtMinutes(fade.to)}.`
+            : change
+              ? `As set. ${capitalize(change)}.`
+              : 'As set.';
     }
-    drawSchedule(display, now);
+    drawSchedule(cfg, now);
     const timeout = cfg?.display?.screenTimeoutS;
     const watching = cfg?.detection?.cameraId != null;
     const facts = [
@@ -1758,7 +1843,6 @@ async function devicePage(id) {
         ),
       );
     });
-    const display = configAt('display');
     return h(
       'div',
       { class: 'sched-editor' },
@@ -1783,9 +1867,71 @@ async function devicePage(id) {
           rows.length ? 'Add a time' : 'Add a night',
         ),
       ),
-      display?.schedule?.length
-        ? h('div', { class: 'sched-preview' }, ...scheduleBar(display, null))
+      d.config && usesSchedule(d.config)
+        ? h(
+            'div',
+            { class: 'sched-preview' },
+            ...scheduleBar(dayOf(d.config, localMinutes(d.config.timezone)), null),
+          )
         : null,
+    );
+  };
+
+  const locationText = (l) => (l ? `${l.latitude}, ${l.longitude}` : '');
+  const locationControl = () => {
+    const input = h('input', {
+      value: locationText(configAt('location')),
+      placeholder: locationText(info.defaultLocation) || '52.5, 13.4',
+      inputmode: 'text',
+      autocomplete: 'off',
+    });
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    input.addEventListener('change', () => {
+      const text = input.value.trim();
+      const m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(text);
+      const [latitude, longitude] = [Number(m?.[1]), Number(m?.[2])];
+      const ok = !text || (m && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180);
+      input.setCustomValidity(ok ? '' : 'Latitude and longitude, such as 52.5, 13.4');
+      if (input.reportValidity())
+        saveConfig({ location: text ? { latitude, longitude } : null }, 'location');
+    });
+    return input;
+  };
+  /** When the sun is up today, in the panel's time; null where it doesn't rise or set. */
+  const sunTimes = () => {
+    const l = configAt('location');
+    if (!l) return null;
+    const now = localMinutes(configAt('timezone'));
+    const up = (m) =>
+      sunElevation(Date.now() + (m - now) * 60_000, l.latitude, l.longitude) > -0.83;
+    const times = Array.from({ length: 1440 }, (_, m) => m);
+    const rise = times.find((m) => up(m) && !up(m - 1));
+    const set = times.find((m) => !up(m) && up(m - 1));
+    return rise === undefined || set === undefined
+      ? null
+      : `Today the sun is up from ${fmtMinutes(rise)} to ${fmtMinutes(set)}.`;
+  };
+  // Turned on for the first time, it takes the controller's location if the panel has none.
+  const followSunControl = () => {
+    const place = configAt('location') ?? info.defaultLocation;
+    const on = configAt('display.sun.follow') === true && Boolean(configAt('location'));
+    return h(
+      'button',
+      {
+        class: 'switch',
+        role: 'switch',
+        type: 'button',
+        id: 'set-display-sun-follow',
+        'aria-checked': String(on),
+        'aria-label': 'Follow the sun',
+        disabled: !has('display.sun') || !place,
+        onclick: () =>
+          saveConfig(
+            { display: { sun: { follow: !on } }, ...(on ? {} : { location: place }) },
+            'display.sun.follow',
+          ),
+      },
+      h('span'),
     );
   };
 
@@ -1999,6 +2145,7 @@ async function devicePage(id) {
     if (!redraw && busy) return;
     const watching = configAt('detection.cameraId') != null;
     const linuxExec = configAt('linux.execAllowed') === true;
+    const sun = configAt('display.sun.follow') === true && Boolean(configAt('location'));
     const sections = [
       section(
         'page',
@@ -2066,13 +2213,46 @@ async function devicePage(id) {
           'display.brightness',
           'Brightness',
           rangeControl('display.brightness', 'Brightness'),
-          'At times the schedule doesn’t cover.',
+          sun
+            ? 'In daylight, at times the schedule doesn’t cover.'
+            : 'At times the schedule doesn’t cover.',
         ),
+        row(
+          'display.sun.follow',
+          'Follow the sun',
+          followSunControl(),
+          !has('display.sun')
+            ? 'Update this panel first.'
+            : configAt('location') || info.defaultLocation
+              ? 'Fades as the sun sets, and back as it rises.'
+              : 'Needs the location below.',
+        ),
+        sun &&
+          row(
+            'display.sun.darkBrightness',
+            'Brightness after dark',
+            rangeControl('display.sun.darkBrightness', 'Brightness after dark'),
+          ),
+        has('display.sun') &&
+          row(
+            'location',
+            'Location',
+            locationControl(),
+            ['Latitude and longitude; one decimal is enough.', sunTimes()]
+              .filter(Boolean)
+              .join(' '),
+          ),
         row(
           'display.schedule',
           'Brightness by time of day',
           scheduleEditor(),
-          `In ${configAt('timezone') ?? 'UTC'} time; a time may cross midnight.`,
+          [
+            `In ${configAt('timezone') ?? 'UTC'} time; a time may cross midnight.`,
+            sun && 'Goes before the sun.',
+            has('display.sun') && 'Each change fades over 15 minutes.',
+          ]
+            .filter(Boolean)
+            .join(' '),
           { wide: true },
         ),
       ),
@@ -3309,6 +3489,12 @@ async function settingsPage() {
           fact('Address', info.publicUrl, { mono: true }),
           fact('Address for tablets', info.wsUrl, { mono: true }),
           fact('Time zone for new panels', info.defaultTimezone),
+          fact(
+            'Location for new panels',
+            info.defaultLocation
+              ? `${info.defaultLocation.latitude}, ${info.defaultLocation.longitude}`
+              : 'Not set (PK_LOCATION)',
+          ),
           fact('Updates must be signed by', info.artifactPublicKey, { mono: true }),
           fact(
             'Android app signature',

@@ -24,7 +24,6 @@ import {
   parseControllerMessage,
   lightChanged,
   roundLux,
-  scheduledBrightness,
   validateCommandParams,
   validateConfig,
   validateEnrollResponse,
@@ -43,6 +42,7 @@ import {
   type CaptureOptions,
   type MediaSource,
 } from './driver.ts';
+import { BrightnessFollower } from './brightness.ts';
 import { FrameGate } from './h264.ts';
 
 export interface Credentials {
@@ -124,7 +124,7 @@ export class AgentCore extends EventEmitter {
   private stopped = true;
   private attempt = 0;
   private lastSent: DeviceState | null = null;
-  private lastScheduled: number | null = null;
+  private readonly brightness = new BrightnessFollower();
   private lastInteraction = Date.now();
   private lastTouchEventAt = 0;
   private queue: Promise<void> = Promise.resolve();
@@ -387,7 +387,7 @@ export class AgentCore extends EventEmitter {
       reset();
       this.state = emptyState();
       this.lastSent = null;
-      this.lastScheduled = null;
+      this.brightness.reset();
       void (async () => {
         await this.refreshTelemetry();
         if (this.config) await this.applyConfig(this.config, this.configVersion ?? 0, false);
@@ -547,9 +547,9 @@ export class AgentCore extends EventEmitter {
         errors.push({ path, message: errorMessage(err) });
       }
     };
-    const brightness = scheduledBrightness(cfg);
-    if (brightness !== this.lastScheduled || this.state.screen.brightness === null) {
-      this.lastScheduled = brightness;
+    if (this.state.screen.brightness === null) this.brightness.reset();
+    const brightness = this.brightness.configured(cfg, previous);
+    if (brightness !== null) {
       await attempt('/display/brightness', () => this.setBrightness(brightness));
     }
     if (this.state.screen.on === null)
@@ -622,6 +622,7 @@ export class AgentCore extends EventEmitter {
       case 'display.setBrightness': {
         const value = p.value as number;
         await this.setBrightness(value);
+        this.brightness.byHand(value, this.config);
         return { data: { value } };
       }
       case 'display.setPower': {
@@ -804,10 +805,9 @@ export class AgentCore extends EventEmitter {
   private async scheduleTick(): Promise<void> {
     const cfg = this.config;
     if (!cfg) return;
-    const scheduled = scheduledBrightness(cfg);
-    if (scheduled !== this.lastScheduled) {
-      this.lastScheduled = scheduled;
-      await this.setBrightness(scheduled).catch((err: unknown) =>
+    const brightness = this.brightness.tick(cfg);
+    if (brightness !== null) {
+      await this.setBrightness(brightness).catch((err: unknown) =>
         this.log(`scheduled brightness failed: ${errorMessage(err)}`),
       );
     }

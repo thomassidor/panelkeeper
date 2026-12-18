@@ -24,5 +24,8 @@ tasks.test {
     val schemas = rootDir.resolve("../packages/protocol/schemas")
     inputs.dir(schemas)
     systemProperty("schemas", schemas.path)
+    val brightness = rootDir.resolve("../packages/protocol/test/brightness-examples.json")
+    inputs.file(brightness)
+    systemProperty("brightnessExamples", brightness.path)
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

@@ -7,7 +7,7 @@ Node.js 24 LTS + TypeScript. Libraries: Fastify (HTTP), `ws` (WebSocket), `qrcod
 - Single image `ghcr.io/thomassidor/panelkeeper`, multi-arch (amd64 and arm64).
 - `deploy/docker-compose.yml` for any Docker host (a NAS or small home server):
   - Volume `/data` (`PK_DATA_DIR`) → the SQLite database `panelkeeper.db`, uploaded updates in `artifacts/`, and daily copies of the database in `backups/`.
-  - Env: `PK_PUBLIC_URL` and `PK_ARTIFACT_PUBLIC_KEY` are required; the controller doesn't start without them. The others are `PK_ADMIN_PASSWORD_HASH`, `PK_TIMEZONE`, `PK_TRUST_PROXY`, `PK_RTSP_PORT` (live video; off if unset), `PK_RTSP_ALLOW` (who may connect to it; Decision 37), `PK_PORT`, `PK_HOST`, `PK_DATA_DIR`, `PK_LOG_LEVEL` and `PK_ALLOW_INSECURE_HTTP`. The settings reference in [deploy/README.md](../deploy/README.md#settings-reference) has their defaults and meaning; `controller/src/settings.ts` reads them.
+  - Env: `PK_PUBLIC_URL` and `PK_ARTIFACT_PUBLIC_KEY` are required; the controller doesn't start without them. The others are `PK_ADMIN_PASSWORD_HASH`, `PK_TIMEZONE`, `PK_LOCATION`, `PK_TRUST_PROXY`, `PK_RTSP_PORT` (live video; off if unset), `PK_RTSP_ALLOW` (who may connect to it; Decision 37), `PK_PORT`, `PK_HOST`, `PK_DATA_DIR`, `PK_LOG_LEVEL` and `PK_ALLOW_INSECURE_HTTP`. The settings reference in [deploy/README.md](../deploy/README.md#settings-reference) has their defaults and meaning; `controller/src/settings.ts` reads them.
 - Health check: `GET /healthz` → `200 {"ok":true,"version":"…","build":"…"}` (`build` is `null` outside a published image).
 - Backups: back up the `/data` volume with the host's own backups; `deploy/README.md` says how. The controller also keeps daily copies of its database there (Decision 15).
 
@@ -122,7 +122,9 @@ Unused setup codes are listed; used and expired ones on request. A tablet that c
 
 ## 6. Scheduling
 
-The controller does **not** run brightness schedules: agents apply `display.schedule` themselves, so it keeps working when the controller is down. The controller only stores and sends it.
+The controller does **not** run brightness schedules: agents apply `display.schedule` and `display.sun` themselves, so it keeps working when the controller is down. The controller only stores and sends them.
+
+How an agent works out the brightness is in `02-protocol.md` Decision 21. Every 30 s it moves towards it by at most 4 %. A brightness set by hand (`display.setBrightness` without `persist`) stays until the next fade starts: the rest of a fade that was already under way doesn't count, but the start or end of a schedule window always does, so a panel someone brightened at dusk still goes dark at night. A config that asks for another brightness than the last one applies at once, so that moving a slider shows.
 
 ## 7. Tests
 
@@ -144,7 +146,7 @@ The controller does **not** run brightness schedules: agents apply `display.sche
 11. **MJPEG**: all viewers of one device's screen, or of one camera, share one agent stream with the options of the first viewer. Keepalive every 5 s; the stream stops 5 s after the last viewer leaves. A viewer with more than 1 MB unsent is skipped for that frame.
 12. **SSE ids** are `<epoch>-<seq>`, where the epoch changes on every restart. A `Last-Event-ID` from another epoch, or older than the 500-event buffer, gets an `event: resync` and the client should refetch. A comment heartbeat every 25 s keeps proxies from closing the stream.
 13. **Android provisioning QR**: the Wi-Fi password is only put in the QR in the response, never stored or audited. The admin extras bundle carries `controllerUrl`, `enrollmentToken` and `name`. The signature checksum is read from the newest uploaded Android app, which `/agent/android/provision.apk` serves. Until one is uploaded that is a 404, and the UI warns that the code won't work. An app signed with another key than the last one is refused.
-14. **New devices start with** `kiosk.url = <PK_PUBLIC_URL>/welcome` (a "panel ready" page) and `timezone = PK_TIMEZONE` (default UTC).
+14. **New devices start with** `kiosk.url = <PK_PUBLIC_URL>/welcome` (a "panel ready" page) `timezone = PK_TIMEZONE` (default UTC) and `location = PK_LOCATION` (default none). Turning on *Follow the sun* for a panel without a location gives it `PK_LOCATION`, so panels from before it was set need no typing.
 15. **Backups**: the controller writes a consistent `VACUUM INTO` copy to `/data/backups/` at start-up and daily, and keeps 7, because a file copy of a live WAL database can be torn.
 16. **Releases publish a public image**, `ghcr.io/thomassidor/panelkeeper`, from version tags: a GitHub Actions release workflow builds it for amd64 and arm64. CI builds and smoke-tests the image on every push but doesn't publish it. For those who deploy their own builds, `pnpm deploy:controller` builds an image from any checkout and pushes it to a registry of your own, set in a gitignored `deploy/local.env` (`PK_DEPLOY_IMAGE`, `PK_CONTROLLER_URL`). The controller's host pulls the image itself, so the machine that builds it needs no login there. `/healthz` reports the `build`, which is how the command knows that the controller runs it.
 17. Withdrawn (it noted a gap in the §7 tests, which `controller/test/updates.test.ts` now covers).

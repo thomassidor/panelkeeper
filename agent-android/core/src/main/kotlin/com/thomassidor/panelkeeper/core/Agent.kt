@@ -113,7 +113,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private var state = emptyState()
     private var lastSent: JsonObject? = null
     private var config: DeviceConfig? = null
-    private var lastScheduled: Int? = null
+    private val brightness = BrightnessFollower()
     private var lastLight: Double? = null
     private var lastInteraction = System.currentTimeMillis()
     private var lastTouchEvent = 0L
@@ -461,11 +461,11 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             return
         }
         attempt("") { driver.applyConfig(cfg) }
-        synchronized(lock) { config = cfg }
+        val previous = synchronized(lock) { config.also { config = cfg } }
         update(mapOf("configVersion" to version))
         rescheduleTelemetry()
 
-        changedScheduledBrightness(cfg)?.let { brightness -> attempt("/display/brightness") { setBrightness(brightness) } }
+        brightness.configured(cfg, previous)?.let { value -> attempt("/display/brightness") { setBrightness(value) } }
         if (synchronized(lock) { screenOn() } == null) attempt("/display") { setPower(true) }
         // Applying a config ends a temporary `kiosk.loadUrl`; the same URL isn't loaded again.
         val shown = synchronized(lock) { (state["kiosk"] as JsonObject).text("url") }
@@ -486,14 +486,6 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             "errors" to errors.map { mapOf("path" to it.path, "message" to it.message) }
         )
     )
-
-    /** The brightness [cfg]'s schedule asks for now, if it changed since last time; null if not. */
-    private fun changedScheduledBrightness(cfg: DeviceConfig): Int? {
-        val brightness = scheduledBrightness(cfg)
-        if (brightness == lastScheduled) return null
-        lastScheduled = brightness
-        return brightness
-    }
 
     private fun setBrightness(value: Int) {
         driver.setBrightness(value)
@@ -549,6 +541,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             "display.setBrightness" -> {
                 val value = p.int("value", 0..100)
                 setBrightness(value)
+                brightness.byHand(value, synchronized(lock) { config })
                 return mapOf("value" to value)
             }
             "display.setPower" -> {
@@ -738,8 +731,8 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private fun scheduleTick() {
         refreshLight()
         val cfg = synchronized(lock) { config } ?: return
-        changedScheduledBrightness(cfg)?.let { brightness ->
-            runCatching { setBrightness(brightness) }.onFailure { log("scheduled brightness failed: ${it.message}") }
+        brightness.tick(cfg)?.let { value ->
+            runCatching { setBrightness(value) }.onFailure { log("scheduled brightness failed: ${it.message}") }
         }
         // Someone is working on the tablet, outside the kiosk, so no touches reach us. The timeout
         // counts from the end of maintenance (docs/05-agent-android.md Decision 22).

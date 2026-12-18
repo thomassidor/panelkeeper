@@ -139,6 +139,7 @@ Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md)
 | `PK_ARTIFACT_PUBLIC_KEY` | required             | `ed25519:<base64>`: the public key updates must be signed with                                |
 | `PK_ADMIN_PASSWORD_HASH` | none: no login       | argon2id hash of the admin password (`hash-password`)                                         |
 | `PK_TIMEZONE`            | `UTC`                | Time zone new tablets get (IANA name); each tablet's can be changed later                     |
+| `PK_LOCATION`            | none                 | Where new tablets are, for brightness that follows the sun: `52.5, 13.4` (latitude, longitude); each tablet's can be changed later |
 | `PK_TRUST_PROXY`         | `false`              | Take client addresses from `X-Forwarded-For`: `true` (one proxy), a number of proxies, or their addresses. Only behind a proxy |
 | `PK_RTSP_PORT`           | off                  | Port for live video (RTSP); set in the compose file                                           |
 | `PK_RTSP_ALLOW`          | anyone               | Who may connect to the RTSP port: IP addresses and ranges, e.g. `192.168.1.20, 10.0.0.0/8`    |

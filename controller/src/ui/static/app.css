@@ -1282,21 +1282,18 @@ label.bright {
 }
 .sched-bar {
   position: relative;
-  display: flex;
   height: 26px;
   margin-top: 0.3rem;
   border-radius: 6px;
   overflow: hidden;
 }
 .sched-bar > span {
-  display: flex;
-  align-items: center;
-  padding-left: 0.4rem;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
   font-size: 0.75rem;
+  line-height: 26px;
   color: var(--text);
-  background: color-mix(in srgb, var(--glow) var(--level), var(--bg));
-  white-space: nowrap;
-  overflow: hidden;
 }
 .sched-bar > i {
   position: absolute;

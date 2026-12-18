@@ -167,11 +167,13 @@ The full desired config. The agent applies it idempotently and keeps it, so it b
              "userAgentSuffix": "Panelkeeper" },
   "display": { "brightness": 70, "screenTimeoutS": 0,
                "schedule": [ { "from": "23:00", "to": "06:30", "brightness": 5 } ],
-               "wakeOnTouch": true, "offMode": "black" },
+               "wakeOnTouch": true, "offMode": "black",
+               "sun": { "follow": true, "darkBrightness": 30 } },
   "video": { "encoder": "auto" },
   "detection": { "cameraId": null, "where": "auto", "wakeScreen": false },
   "cameras": { "video0": { "rotation": "180" } },
   "timezone": "Europe/Berlin",
+  "location": { "latitude": 52.5, "longitude": 13.4 },
   "updates": { "osWindow": { "from": "03:00", "to": "05:00" } },
   "android": { "hiddenPackages": ["com.samsung.android.bixby.agent"], "statusBar": false,
                "maintenancePin": null, "rotation": "auto" },
@@ -187,9 +189,11 @@ Agents ignore the other platform's section.
 | `kiosk.reloadOnErrorS` | Seconds before a page that failed to load is tried again, at most 86400 | `30` |
 | `kiosk.zoom` | Page zoom, 0.25–5 | `1` |
 | `kiosk.userAgentSuffix` | Added to the browser's user agent, after a space | `"Panelkeeper"` |
-| `display.brightness` | Brightness outside the schedule, 0–100 | `70` |
+| `display.brightness` | Brightness outside the schedule, 0–100; with `display.sun.follow`, the one in daylight | `70` |
 | `display.screenTimeoutS` | Seconds without a touch before the screen turns off, `0` = never, at most 86400 | `0` |
-| `display.schedule[]` | Local-time windows (`HH:MM`, may cross midnight), each with a brightness | `[]` |
+| `display.schedule[]` | Local-time windows (`HH:MM`, may cross midnight), each with a brightness. They go before the sun | `[]` |
+| `display.sun.follow` | Outside the schedule, fade to `display.sun.darkBrightness` as the sun sets and back as it rises. Needs `location` and an agent with the capability `display.sun` (Decision 21) | `false` |
+| `display.sun.darkBrightness` | Brightness when it is dark outside, 0–100 | `30` |
 | `display.wakeOnTouch` | A touch turns a screen that is off back on | `true` |
 | `display.offMode` | `"black"`: brightness 0 and a black overlay, touch wakes it. `"off"`: the panel truly off (Android `lockNow()`), touch may not wake it | `"black"` |
 | `video.encoder` | Where live video becomes H.264: `"auto"` (the tablet if it has `camera.h264`, otherwise the controller), `"tablet"` or `"controller"`. For the controller; agents ignore it | `"auto"` |
@@ -198,6 +202,7 @@ Agents ignore the other platform's section.
 | `detection.wakeScreen` | Turn the screen on when someone comes, and off again when they have gone if this is what turned it on. Whoever watches does it: the agent itself (only the Linux agent has `camera.detect`), or the controller with `display.setPower` (`03-controller.md` Decision 24) | `false` |
 | `cameras.<id>.rotation` | Turns that camera's picture clockwise: `"normal"`, `"90"`, `"180"`, `"270"`, for pictures, video and person detection alike. `<id>` is the camera's id in `hello.cameras`; a camera that isn't listed isn't turned | `{}` |
 | `timezone` | IANA time zone for the schedule | see below |
+| `location` | Where the panel is, `{ latitude, longitude }` in degrees, or `null`. For the sun; one decimal is enough | see below |
 | `updates.osWindow` | Local-time window (`from`, `to`) for system updates. Android only; Linux tablets install security updates nightly and reboot at 03:30 if one needs it | `03:00`–`05:00` |
 | `android.hiddenPackages` | Apps the device owner hides | `[]` |
 | `android.statusBar` | Show the status bar | `false` |
@@ -209,7 +214,7 @@ Agents ignore the other platform's section.
 | `linux.chargeLimit` | Battery charge threshold, 50–100 %, written only where the kernel offers `charge_control_end_threshold` | `80` |
 | `telemetryIntervalS` | Seconds between readings of the battery, network and system values, 10–86400 | `300` |
 
-The defaults are `DEFAULT_CONFIG` in `packages/protocol`, except three that enrollment sets: `name` (the name in the request, else the setup code's label, else the device ID), `timezone` (the controller's `PK_TIMEZONE`) and `kiosk.url` (the controller's `<PK_PUBLIC_URL>/welcome` page).
+The defaults are `DEFAULT_CONFIG` in `packages/protocol`, except four that enrollment sets: `name` (the name in the request, else the setup code's label, else the device ID), `timezone` (the controller's `PK_TIMEZONE`), `location` (its `PK_LOCATION`, else `null`) and `kiosk.url` (the controller's `<PK_PUBLIC_URL>/welcome` page).
 
 ### `cmd`
 <!-- example: controller-message -->
@@ -329,3 +334,4 @@ sequenceDiagram
 18. **Kiosk addresses are http, https or `about:blank`**, in `kiosk.url` and `kiosk.loadUrl`. A `javascript:` address would run in the page the tablet shows (a dashboard with its own login), and `file:` or `data:` would open what the kiosk isn't meant to show, so an API token could do more than choose the page. The schema refuses the rest, so the controller answers 400 and agents refuse them too.
 19. **Timings in seconds stop at a day:** `kiosk.reloadOnErrorS`, `display.screenTimeoutS` and `telemetryIntervalS` are at most 86400, because Node runs a timer longer than 2³¹ ms after 1 ms. Tightening a range like this is safe because an agent answers a `config` it can't validate with `config.applied` `ok: false` and the paths, rather than dropping it.
 20. **`screen.lightLux` is a rough reading, sent sparingly.** The agent reads the sensor every 30 s and reports a value at least 1 lux and 10 % away from the last one it reported, because a sensor is never still and each patch reaches the admin page and Homey. Sensors aren't calibrated against each other, and the number depends on where the tablet hangs, so compare a panel only with itself. The field is optional in the schema: agents from before it leave it out, which is how the admin page tells them from a tablet without a sensor (`null`).
+21. **Brightness fades, and the agent works out the sun itself.** The config holds a place and two levels, not times: sunrise times would need a new config every day, and a panel that is cut off from the controller would fall behind. The brightness asked for at a moment is the first matching schedule window, else a level between `darkBrightness` (the sun 6° under the horizon or lower, the end of civil twilight) and `brightness` (6° above it or higher), in proportion to the sun's height, so the fade is as long as dusk is there and then, and a place where the sun doesn't set needs no special case. What is shown is that, averaged over the last 15 minutes, which makes a window's start and end fade too, and depends only on the time, so a restart doesn't disturb it. The capability `display.sun` says an agent does this: older ones change at the window's edges and ignore the sun, and the admin page shows them so. `packages/protocol/test/brightness-examples.json` holds the TypeScript, Kotlin and admin-page versions to the same results.

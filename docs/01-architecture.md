@@ -60,7 +60,7 @@ For Android tablets on stock firmware.
 | Persistence | Stored in the controller's database, pushed on every connect; the agent keeps the last copy | Only in the audit log |
 | Offline device | Applied when it reconnects | Fails at once with `device_offline` |
 
-A command that changes something config also covers is a temporary override, unless it is sent with `persist: true`, in which case the controller also updates the config. A temporary `kiosk.loadUrl` lasts until the next config is applied. A temporary `display.setBrightness` survives config applies and lasts until the brightness the schedule asks for changes.
+A command that changes something config also covers is a temporary override, unless it is sent with `persist: true`, in which case the controller also updates the config. A temporary `kiosk.loadUrl` lasts until the next config is applied. A temporary `display.setBrightness` survives config applies and lasts until the next fade starts, or a config asks for another brightness (`03-controller.md` §6).
 
 ## Network
 
