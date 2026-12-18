@@ -42,6 +42,7 @@ Pair view `list_devices` → `GET /api/v1/devices` → one Homey device per tabl
 | `panel_charging` (custom, boolean, read-only) | `state.battery.charging` |
 | `panel_url` (custom, string, read-only, not shown on the device: Homey does not wrap long text, which breaks the layout) | `state.kiosk.url` |
 | `measure_temperature` | `state.battery.temperatureC` (hidden if null) |
+| `measure_luminance`, titled "Light in the room" | `state.screen.lightLux`, in lux. Added once the panel reports a reading; a rough number, to compare a panel only with itself (`02-protocol.md` Decision 20) |
 | `alarm_generic`, titled "Needs attention" | On while the page fails to load (`state.kiosk.loaded` false with a `lastError`), and after an `agent.updateFailed` event until an `agent.updating` event or another `agentVersion` (Decision 17). Added to every panel with `kiosk` |
 | `alarm_motion` | The `person` event: on when someone comes, off once nobody has been seen for 10 seconds (Decision 12). Added to every panel with a camera; it only changes while person detection is on |
 

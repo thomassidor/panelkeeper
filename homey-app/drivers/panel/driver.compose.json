@@ -39,6 +39,14 @@
         "da": "Batteritemperatur"
       }
     },
+    "measure_luminance": {
+      "title": {
+        "en": "Light in the room",
+        "nl": "Licht in de kamer",
+        "de": "Licht im Raum",
+        "da": "Lys i rummet"
+      }
+    },
     "alarm_generic": {
       "title": {
         "en": "Needs attention",

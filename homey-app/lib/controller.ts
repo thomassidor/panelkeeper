@@ -18,7 +18,8 @@ export interface PanelInfo {
 
 /** Unknown values are null (docs/02-protocol.md §3). */
 export interface PanelState {
-  screen?: { on?: boolean | null; brightness?: number | null };
+  /** `lightLux` is left out by agents from before it. */
+  screen?: { on?: boolean | null; brightness?: number | null; lightLux?: number | null };
   kiosk?: {
     url?: string | null;
     title?: string | null;
