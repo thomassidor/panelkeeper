@@ -22,6 +22,8 @@ describe('admin UI files (docs/design.md)', () => {
       'mark.svg': 'image/svg+xml',
       'mark-night.svg': 'image/svg+xml',
       'app.css': 'text/css; charset=utf-8',
+      'map.js': 'text/javascript; charset=utf-8',
+      'map.json': 'application/json; charset=utf-8',
     };
     for (const [path, type] of Object.entries(types)) {
       const res = await fetch(`${env.url}/ui/${path}`);
@@ -69,6 +71,26 @@ describe('admin UI files (docs/design.md)', () => {
     );
     expect(fieldsets.length).toBeGreaterThan(0);
     for (const m of fieldsets) expect(m[3], m[2]).toContain('min-inline-size: 0');
+  });
+
+  it('knows the cities the map needs to start in the right place', async () => {
+    type City = [name: string, longitude: number, latitude: number, rank: number, ...string[]];
+    const { cities } = JSON.parse(readFileSync(new URL('map.json', STATIC), 'utf8')) as {
+      cities: City[];
+    };
+    const map = (await import(new URL('map.js', STATIC).href)) as {
+      zoneCity(cities: City[], timeZone?: string): City | undefined;
+      nearestCity(cities: City[], place: { latitude: number; longitude: number }): City | undefined;
+    };
+    expect(map.zoneCity(cities, 'Europe/Berlin')?.slice(1, 3)).toEqual([13.4, 52.52]);
+    expect(map.zoneCity(cities, 'America/New_York')?.[2]).toBeCloseTo(40.7, 0);
+    for (const zone of ['Europe/Zurich', 'Europe/Kiev', 'Europe/Kyiv'])
+      expect(map.zoneCity(cities, zone), zone).toBeDefined();
+    expect(map.zoneCity(cities, 'Europe/Vienna')?.[0]).toBe('Vienna');
+    expect(map.zoneCity(cities, 'UTC')).toBeUndefined();
+    expect(map.nearestCity(cities, { latitude: 52.4, longitude: 13.1 })?.[0]).toBe('Berlin');
+    expect(map.nearestCity(cities, { latitude: 52, longitude: 15.3 })?.[0]).not.toBe('Berlin');
+    expect(map.nearestCity(cities, { latitude: -40, longitude: -120 })).toBeUndefined();
   });
 
   // The agents' examples (packages/protocol/test), so the page shows what the panels do.

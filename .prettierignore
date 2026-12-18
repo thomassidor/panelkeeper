@@ -11,3 +11,4 @@ packages/protocol/schemas/
 *.md
 # The identity proposal page, kept as published (docs/design.md, Decision 6).
 docs/identity.html
+controller/src/ui/static/map.json

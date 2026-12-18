@@ -26,6 +26,9 @@
 
 :root {
   color-scheme: light dark;
+  --map-sea: #dce8ea;
+  --map-land: #fbfcfb;
+  --map-border: #a9b9b9;
   --bg: #f3f5f4;
   --card: #fff;
   --text: #0f2229;
@@ -50,6 +53,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    --map-sea: #0b181d;
+    --map-land: #1c343c;
+    --map-border: #3f5a62;
     --bg: #0b181d;
     --card: #12242a;
     --text: #e6efee;
@@ -1688,5 +1694,63 @@ pre.log .error {
   }
   .timeline .who:empty {
     display: none;
+  }
+}
+
+/* A panel's location: typed, or chosen on a map. */
+.place {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+dialog.map-dialog {
+  width: min(44rem, calc(100vw - 1rem));
+}
+.map-box {
+  position: relative;
+}
+canvas.map {
+  display: block;
+  width: 100%;
+  height: min(55vh, 26rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctl);
+  touch-action: none;
+  cursor: crosshair;
+  font-family: var(--sans);
+}
+.map-zoom {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.map-zoom button {
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+.map-chosen {
+  margin: 0.75rem 0;
+  font-weight: 500;
+}
+.map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.map-actions > button:first-child:not(:nth-last-child(2)) {
+  margin-right: auto;
+}
+/* On a phone, the choice of place has a line of its own, and the two answers share one. */
+@media (max-width: 480px) {
+  .map-actions > button {
+    flex: 1 1 auto;
+  }
+  .map-actions > button:first-child:not(:nth-last-child(2)) {
+    flex-basis: 100%;
   }
 }

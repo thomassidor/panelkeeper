@@ -1880,6 +1880,7 @@ async function devicePage(id) {
   const locationText = (l) => (l ? `${l.latitude}, ${l.longitude}` : '');
   const locationControl = () => {
     const input = h('input', {
+      id: 'set-location',
       value: locationText(configAt('location')),
       placeholder: locationText(info.defaultLocation) || '52.5, 13.4',
       inputmode: 'text',
@@ -1895,8 +1896,47 @@ async function devicePage(id) {
       if (input.reportValidity())
         saveConfig({ location: text ? { latitude, longitude } : null }, 'location');
     });
-    return input;
+    return h(
+      'div',
+      { class: 'place' },
+      input,
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () =>
+            choosePlace({
+              intro: 'Tap the map. The brightness follows the sun there.',
+              saveText: 'Save',
+              save: (place) => saveConfig({ location: place }, 'location'),
+            }),
+        },
+        'Choose on a map',
+      ),
+    );
   };
+  /** Where another panel is: most likely in the same house. */
+  const otherPlace = async () => {
+    const { devices } = await api('/devices');
+    for (const other of devices.filter((x) => x.id !== id)) {
+      const { config } = await api(`/devices/${encodeURIComponent(other.id)}/config`);
+      if (config.location) return config.location;
+    }
+    return null;
+  };
+  const choosePlace = ({ intro, saveText, save }) =>
+    action(async () => {
+      const { pickPlace } = await import('/ui/map.js');
+      const place = await pickPlace({
+        h,
+        title: `Where is ${d.name}?`,
+        intro,
+        saveText,
+        place: configAt('location') ?? info.defaultLocation ?? (await otherPlace()),
+        timeZone: configAt('timezone'),
+      });
+      if (place) save(place);
+    })();
   /** When the sun is up today, in the panel's time; null where it doesn't rise or set. */
   const sunTimes = () => {
     const l = configAt('location');
@@ -1911,9 +1951,8 @@ async function devicePage(id) {
       ? null
       : `Today the sun is up from ${fmtMinutes(rise)} to ${fmtMinutes(set)}.`;
   };
-  // Turned on for the first time, it takes the controller's location if the panel has none.
+  // It needs to know where the panel is, so turning it on without a location asks for that first.
   const followSunControl = () => {
-    const place = configAt('location') ?? info.defaultLocation;
     const on = configAt('display.sun.follow') === true && Boolean(configAt('location'));
     return h(
       'button',
@@ -1924,12 +1963,17 @@ async function devicePage(id) {
         id: 'set-display-sun-follow',
         'aria-checked': String(on),
         'aria-label': 'Follow the sun',
-        disabled: !has('display.sun') || !place,
-        onclick: () =>
-          saveConfig(
-            { display: { sun: { follow: !on } }, ...(on ? {} : { location: place }) },
-            'display.sun.follow',
-          ),
+        disabled: !has('display.sun'),
+        onclick: () => {
+          const follow = (more = {}) =>
+            saveConfig({ display: { sun: { follow: !on } }, ...more }, 'display.sun.follow');
+          if (on || configAt('location')) return follow();
+          return choosePlace({
+            intro: 'Tap the map, so the panel knows when the sun sets there.',
+            saveText: 'Save and turn on',
+            save: (location) => follow({ location }),
+          });
+        },
       },
       h('span'),
     );
@@ -2223,9 +2267,9 @@ async function devicePage(id) {
           followSunControl(),
           !has('display.sun')
             ? 'Update this panel first.'
-            : configAt('location') || info.defaultLocation
+            : configAt('location')
               ? 'Fades as the sun sets, and back as it rises.'
-              : 'Needs the location below.',
+              : 'Fades as the sun sets, and back as it rises. When you turn it on, you first choose on a map where the panel is.',
         ),
         sun &&
           row(
@@ -2234,6 +2278,7 @@ async function devicePage(id) {
             rangeControl('display.sun.darkBrightness', 'Brightness after dark'),
           ),
         has('display.sun') &&
+          configAt('location') &&
           row(
             'location',
             'Location',

@@ -7,8 +7,9 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 - Brightness can follow the sun: turn on *Follow the sun* in a panel's settings, and it fades to
-  its brightness after dark as the sun sets, and back as it rises. `PK_LOCATION` sets where new
-  panels are.
+  its brightness after dark as the sun sets, and back as it rises. You choose where the panel
+  is on a map, which is part of the controller and loads nothing from elsewhere. `PK_LOCATION` sets
+  it for new panels.
 - The brightness schedule fades too, over 15 minutes, instead of changing at once. A brightness
   set by hand stays until the next fade.
 - A panel's Overview shows the light in the room, on tablets with a light sensor that works. *More
