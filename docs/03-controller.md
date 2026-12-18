@@ -122,7 +122,7 @@ Unused setup codes are listed; used and expired ones on request. A tablet that c
 
 ## 6. Scheduling
 
-The controller does **not** run brightness schedules: agents apply `display.schedule` and `display.sun` themselves, so it keeps working when the controller is down. The controller only stores and sends them.
+The controller does **not** run brightness schedules: agents apply `display.schedule`, `display.sun` and `display.light` themselves, so it keeps working when the controller is down. The controller only stores and sends them.
 
 How an agent works out the brightness is in `02-protocol.md` Decision 21. Every 30 s it moves towards it by at most 4 %. A brightness set by hand (`display.setBrightness` without `persist`) stays until the next fade starts: the rest of a fade that was already under way doesn't count, but the start or end of a schedule window always does, so a panel someone brightened at dusk still goes dark at night. A config that asks for another brightness than the last one applies at once, so that moving a slider shows.
 

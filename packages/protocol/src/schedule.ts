@@ -124,3 +124,37 @@ export function brightnessPlan(config: BrightnessConfig, now: Date = new Date())
 /** The brightness to show now, see `brightnessPlan`. */
 export const scheduledBrightness = (config: BrightnessConfig, now: Date = new Date()): number =>
   brightnessPlan(config, now).value;
+
+/** The most the light in the room takes from the brightness, or adds to it, in points. */
+export const ROOM_POINTS = 20;
+
+/**
+ * What the light in the room adds to the sun's brightness: -20 points at `display.light.darkLux`
+ * or darker, 20 at `brightLux` or brighter, and in proportion to the logarithm of the light
+ * between them, as eyes see it. `null` if it has no say: off, not taught, or no reading.
+ */
+export function roomShift(config: BrightnessConfig, lux: number | null): number | null {
+  const { light, sun } = config.display;
+  if (!light?.follow || !sun?.follow || !config.location || lux === null) return null;
+  if (light.darkLux === null || light.brightLux === null) return null;
+  const dark = Math.log1p(light.darkLux);
+  const bright = Math.log1p(light.brightLux);
+  if (bright <= dark) return null;
+  const t = Math.max(0, Math.min(1, (Math.log1p(Math.max(0, lux)) - dark) / (bright - dark)));
+  return (2 * t - 1) * ROOM_POINTS;
+}
+
+/**
+ * The plan's brightness with the room's `shift`. The room moves it between the levels for daylight
+ * and for after dark, never past them, and not in a `display.schedule` window.
+ */
+export function roomBrightness(
+  config: BrightnessConfig,
+  plan: BrightnessPlan,
+  shift: number | null,
+): number {
+  if (shift === null || plan.window !== null) return plan.value;
+  const levels = [config.display.brightness, config.display.sun!.darkBrightness, plan.value];
+  const value = Math.max(Math.min(...levels), Math.min(Math.max(...levels), plan.value + shift));
+  return Math.round(value);
+}

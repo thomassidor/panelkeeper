@@ -788,6 +788,7 @@ export class AgentCore extends EventEmitter {
 
   private async refreshLight(): Promise<void> {
     const lux = (await this.driver.light?.()) ?? null;
+    this.brightness.light(lux);
     const light = lux === null ? null : roundLux(lux);
     if (lightChanged(this.state.screen.lightLux, light)) {
       this.update((s) => (s.screen.lightLux = light));
@@ -801,8 +802,9 @@ export class AgentCore extends EventEmitter {
     this.telemetryTimer = setInterval(() => void this.refreshTelemetry(), ms);
   }
 
-  /** Brightness schedule, screen timeout and light reading; runs every `scheduleTickMs`. */
+  /** Light reading, brightness and screen timeout; runs every `scheduleTickMs`. */
   private async scheduleTick(): Promise<void> {
+    await this.refreshLight();
     const cfg = this.config;
     if (!cfg) return;
     const brightness = this.brightness.tick(cfg);
@@ -815,7 +817,6 @@ export class AgentCore extends EventEmitter {
     if (timeout > 0 && this.state.screen.on && Date.now() - this.lastInteraction > timeout * 1000) {
       await this.setPower(false, 'screen timeout').catch(() => undefined);
     }
-    await this.refreshLight();
   }
 
   // ------------------------------------------------------------------ helpers

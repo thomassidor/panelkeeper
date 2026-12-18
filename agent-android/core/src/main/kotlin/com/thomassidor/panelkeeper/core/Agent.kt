@@ -714,7 +714,9 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
 
     /** Only called on [work]. */
     private fun refreshLight() {
-        val light = driver.lightLux?.let(::roundLux)
+        val lux = driver.lightLux
+        brightness.light(lux)
+        val light = lux?.let(::roundLux)
         if (!lightChanged(lastLight, light)) return
         lastLight = light
         update(mapOf("screen" to mapOf("lightLux" to light)))

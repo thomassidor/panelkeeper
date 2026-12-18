@@ -43,6 +43,18 @@ export const DeviceConfig = Type.Object(
           darkBrightness: Percent,
         }),
       ),
+      // Optional like `sun`, which it needs (docs/02 Decision 22).
+      light: Type.Optional(
+        Type.Object({
+          follow: Type.Boolean({ description: 'Adjust the brightness to the light in the room' }),
+          darkLux: Nullable(
+            Type.Number({ minimum: 0, description: "The sensor's reading with the lights off" }),
+          ),
+          brightLux: Nullable(
+            Type.Number({ minimum: 0, description: "The sensor's reading with the lights on" }),
+          ),
+        }),
+      ),
     }),
     /** For the controller; agents have no use for it, and may meet a controller without it. */
     video: Type.Optional(

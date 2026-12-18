@@ -12,6 +12,7 @@ export const DEFAULT_CONFIG: DeviceConfig = {
     wakeOnTouch: true,
     offMode: 'black',
     sun: { follow: false, darkBrightness: 30 },
+    light: { follow: false, darkLux: null, brightLux: null },
   },
   video: { encoder: 'auto' },
   detection: { cameraId: null, where: 'auto', wakeScreen: false },

@@ -43,6 +43,8 @@ export interface FakeAgentOptions {
   screenPicture?: Buffer;
   /** Encodes video itself, with ffmpeg, as a tablet does in hardware. */
   h264?: boolean;
+  /** The light sensor's reading in lux; without it, the tablet has none. */
+  light?: () => number;
   /** Simulated touch every N seconds (±50 %). 0 disables. */
   touchIntervalS?: number;
   /** Changes the capabilities it reports. */
@@ -179,6 +181,7 @@ class SimDriver implements AgentDriver {
       'screen.capture',
       'screen.stream',
     ];
+    if (this.opts.light) caps.push('display.light');
     if (this.opts.camera !== false) caps.push('camera');
     if (this.opts.camera !== false && this.opts.h264) caps.push('camera.h264');
     caps.push('device.reboot', 'agent.update', 'input');
@@ -234,6 +237,10 @@ class SimDriver implements AgentDriver {
         storageFreeMb: 20_000,
       },
     });
+  }
+
+  light(): Promise<number | null> {
+    return Promise.resolve(this.opts.light?.() ?? null);
   }
 
   setBrightness(): Promise<void> {

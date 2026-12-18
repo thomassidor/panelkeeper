@@ -100,24 +100,33 @@ describe('admin UI files (docs/design.md)', () => {
     const end = js.indexOf('// End of the brightness schedule.');
     expect(start).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(start);
-    const { day, next } = runInNewContext(
-      `${js.slice(start, end)}; ({ day: brightnessDay, next: nextFade })`,
+    const { day, next, shift, room } = runInNewContext(
+      `${js.slice(start, end)}; ({ day: brightnessDay, next: nextFade, shift: roomShift, room: roomBrightness })`,
     ) as {
       day: (config: object, now: number, nowMs: number, fades: boolean) => Day;
       next: (day: Day, now: number) => object | null;
+      shift: (config: object, lux: number) => number | null;
+      room: (config: object, plan: number, now: number, shift: number | null) => number;
     };
     type Day = { at(m: number): number; trend(m: number): number };
     const file = new URL('../../packages/protocol/test/brightness-examples.json', import.meta.url);
     const examples = JSON.parse(readFileSync(file, 'utf8')) as {
       config: { timezone: string };
       plans: [string, number, number][];
+      room?: [string, number, number][];
     }[];
-    for (const { config, plans } of examples)
+    for (const { config, plans, room: lit = [] } of examples) {
       for (const [iso, value, trend] of plans) {
         const now = localMinutes(new Date(iso), config.timezone);
         const today = day(config, now, Date.parse(iso), true);
         expect([today.at(now), today.trend(now)], iso).toEqual([value, trend]);
       }
+      for (const [iso, lux, value] of lit) {
+        const now = localMinutes(new Date(iso), config.timezone);
+        const plan = day(config, now, Date.parse(iso), true).at(now);
+        expect(room(config, plan, now, shift(config, lux)), `${iso}, ${lux} lux`).toBe(value);
+      }
+    }
 
     const { config } = examples[0]!;
     const noon = Date.parse('2026-12-21T12:00:00+01:00');

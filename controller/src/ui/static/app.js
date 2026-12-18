@@ -683,6 +683,27 @@ function nextFade(day, now) {
   while (day.trend(to) === trend) if (++to > from + 1440) return null;
   return { under, from, to, value: day.at(to) };
 }
+/**
+ * What the light in the room adds to the brightness, in points; null if it has no say. The agent
+ * averages its readings, so it may be a little behind.
+ */
+function roomShift(config, lux) {
+  const { light, sun } = config.display;
+  if (!light?.follow || !sun?.follow || !config.location || lux == null) return null;
+  if (light.darkLux === null || light.brightLux === null) return null;
+  const dark = Math.log1p(light.darkLux);
+  const bright = Math.log1p(light.brightLux);
+  if (bright <= dark) return null;
+  const t = Math.max(0, Math.min(1, (Math.log1p(Math.max(0, lux)) - dark) / (bright - dark)));
+  return (2 * t - 1) * 20;
+}
+/** The planned brightness `plan` at minute `now`, with the room's `shift`. */
+function roomBrightness(config, plan, now, shift) {
+  const { display } = config;
+  if (shift === null || display.schedule.some((e) => inWindow(now, e.from, e.to))) return plan;
+  const levels = [display.brightness, display.sun.darkBrightness, plan];
+  return Math.round(Math.max(Math.min(...levels), Math.min(Math.max(...levels), plan + shift)));
+}
 // End of the brightness schedule.
 
 const usesSchedule = (config) =>
@@ -1519,11 +1540,21 @@ async function devicePage(id) {
     const now = localMinutes(cfg?.timezone ?? 'UTC');
     if (cfg) {
       const day = dayOf(cfg, now);
-      const wanted = day.at(now);
+      const plan = day.at(now);
+      const shift = has('display.light') ? roomShift(cfg, s.screen?.lightLux) : null;
+      const wanted = roomBrightness(cfg, plan, now, shift);
       const fade = nextFade(day, now);
       const shown = s.screen?.brightness;
-      // An agent follows a fade in steps, so it may be a little behind.
-      const asSet = shown == null || Math.abs(shown - wanted) <= (fade?.under ? 4 : 1);
+      // An agent follows a fade in steps, and the room's light later than its reading is shown.
+      const near = (fade?.under ? 4 : 1) + (shift === null ? 0 : 5);
+      const asSet = shown == null || Math.abs(shown - wanted) <= near;
+      const room = shift === null || shown == null ? 0 : shown - plan;
+      const roomText =
+        Math.abs(room) > 1
+          ? ` ${Math.abs(room)}% ${room > 0 ? 'brighter' : 'darker'} for the light in the room.`
+          : '';
+      // It takes a few minutes to follow a lamp, and looks set by hand until then.
+      const moving = !asSet && shift !== null && Math.abs(shown - plan) <= 20;
       // A brightness set by hand outlasts the fade it was set in.
       const ends = asSet ? fade : fade?.under ? nextFade(day, fade.to) : fade;
       const change =
@@ -1533,17 +1564,20 @@ async function devicePage(id) {
           : `goes to ${ends.value}% at ${fmtMinutes(ends.from)}`);
       brightHint.textContent = !d.online
         ? ''
-        : !asSet
-          ? change
-            ? `For now, not saved: until it ${change}.`
-            : `For now, not saved: the setting is ${wanted}%.`
-          : fade?.under && day.fades
-            ? `Fading to ${fade.value}% until ${fmtMinutes(fade.to)}.`
-            : change
-              ? `As set. ${capitalize(change)}.`
-              : 'As set.';
+        : moving
+          ? `Going to ${wanted}% for the light in the room, unless you set it by hand.`
+          : !asSet
+            ? change
+              ? `For now, not saved: until it ${change}.`
+              : `For now, not saved: the setting is ${wanted}%.`
+            : fade?.under && day.fades
+              ? `Fading to ${fade.value}% until ${fmtMinutes(fade.to)}.${roomText}`
+              : change
+                ? `As set.${roomText} ${capitalize(change)}.`
+                : `As set.${roomText}`;
     }
     drawSchedule(cfg, now);
+    showRoomLight();
     const timeout = cfg?.display?.screenTimeoutS;
     const watching = cfg?.detection?.cameraId != null;
     const facts = [
@@ -1979,6 +2013,50 @@ async function devicePage(id) {
     );
   };
 
+  // Teaching a panel its room: what its sensor reads with the lights on, and with them off.
+  const roomNow = h('strong', {});
+  const roomButtons = [
+    ['brightLux', 'Lights are on now'],
+    ['darkLux', 'Lights are off now'],
+  ].map(([key, text]) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        onclick: () =>
+          saveConfig({ display: { light: { [key]: d.state.screen.lightLux } } }, 'display.light'),
+      },
+      text,
+    ),
+  );
+  const showRoomLight = () => {
+    const lux = d.online ? d.state?.screen?.lightLux : null;
+    roomNow.textContent = lux == null ? 'No reading now' : `Now ${lux} lux`;
+    for (const b of roomButtons) b.disabled = lux == null;
+  };
+  const teachControl = () => {
+    showRoomLight();
+    return h('div', { class: 'teach' }, roomNow, ...roomButtons);
+  };
+  /** What the panel knows of its room, and what is still to do. */
+  const taught = () => {
+    const { darkLux, brightLux } = configAt('display.light') ?? {};
+    const known = [
+      brightLux != null && `Lights on: ${brightLux} lux.`,
+      darkLux != null && `Lights off: ${darkLux} lux.`,
+    ].filter(Boolean);
+    if (known.length < 2)
+      return [
+        'When it is dark outside, turn the lights on, wait half a minute and tap the first button. Then the same with the lights off.',
+        ...known,
+      ].join(' ');
+    if (brightLux <= darkLux)
+      return `${known.join(' ')} It can’t tell them apart like this, so it ignores the light in the room. Do both again after dark.`;
+    if (1 + brightLux < 2 * (1 + darkLux))
+      return `${known.join(' ')} That is close together, so small changes will show. Doing both again after dark may help.`;
+    return known.join(' ');
+  };
+
   // android.hiddenPackages: one package per line, saved whole.
   const packagesControl = () => {
     const area = h('textarea', { rows: 3, spellcheck: 'false' });
@@ -2190,6 +2268,9 @@ async function devicePage(id) {
     const watching = configAt('detection.cameraId') != null;
     const linuxExec = configAt('linux.execAllowed') === true;
     const sun = configAt('display.sun.follow') === true && Boolean(configAt('location'));
+    const roomLight = has('display.light') && configAt('display.light.follow') === true;
+    const { darkLux, brightLux } = configAt('display.light') ?? {};
+    const roomTaught = darkLux != null && brightLux != null && brightLux > darkLux;
     const sections = [
       section(
         'page',
@@ -2277,6 +2358,23 @@ async function devicePage(id) {
             'Brightness after dark',
             rangeControl('display.sun.darkBrightness', 'Brightness after dark'),
           ),
+        sun &&
+          (has('display.light') || d.state?.screen?.lightLux != null) &&
+          row(
+            'display.light.follow',
+            'Adjust to the light in the room',
+            switchControl('display.light.follow', 'Adjust to the light in the room', {
+              disabled: !has('display.light'),
+            }),
+            !has('display.light')
+              ? 'Update this panel first.'
+              : roomLight && !roomTaught
+                ? 'Not working yet: teach it this room below.'
+                : 'Up to 20% brighter with the lights on and darker with them off, between the two brightnesses above.',
+          ),
+        sun &&
+          roomLight &&
+          row('display.light', 'Teach it this room', teachControl(), taught(), { wide: true }),
         has('display.sun') &&
           configAt('location') &&
           row(
