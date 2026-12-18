@@ -23,6 +23,7 @@ api_tokens(id PK, name, token_hash, created_at, last_used_at, revoked_at)
 artifacts(id PK, platform, version, filename, sha256, signature, size, uploaded_at, deleted_at)
 deployments(id PK, artifact_id FK, device_id FK, status, created_at, finished_at, error)
 audit_log(id PK, ts, actor, device_id, action, params JSON, result JSON)
+settings(key PK, value)
 ```
 Config defaults live in code; `device_config.config` stores the full merged object so agents always receive a complete config. A revoked API token keeps its row with `revoked_at` set. A deleted artifact loses its file but keeps its row with `deleted_at` set, because deployments refer to it. The schema changes only by migrations appended in `controller/src/store.ts`.
 
@@ -32,7 +33,8 @@ Auth: `Authorization: Bearer pk_api_…`, or the admin UI's session cookie. A fe
 
 | Method & path | Purpose |
 |---|---|
-| `GET /info` | `version`, `protocol`, `publicUrl`, `wsUrl`, `defaultTimezone`, `artifactPublicKey`, `androidSignatureChecksum` (empty until an Android app is uploaded) |
+| `GET /info` | `version`, `protocol`, `publicUrl`, `wsUrl`, `defaultTimezone`, `artifactPublicKey`, `androidSignatureChecksum` (empty until an Android app is uploaded), `clock` |
+| `PATCH /settings` | `{ clock }`: `auto`, `12h` or `24h`, how the admin page writes times (admin session only, Decision 38). Audited |
 | `GET /devices` | List devices with online flag, capabilities, latest state |
 | `GET /devices/:id` | One device incl. config and state, its `recentEvents` (newest first, in the shape `GET /events` sends them plus `type`) and `lastPersonAt` (Decision 32) |
 | `PATCH /devices/:id` | Rename |
@@ -92,7 +94,7 @@ Password login. The words follow `design.md` §7 (*panel*, *setup code*, *Remove
 
 - **Panels**: a card per panel with name, online dot, battery, brightness, URL, agent version and a screenshot thumbnail that refreshes every 10 s while visible. Its main action is **Add a panel**. Above the cards, **Get started** lists the steps to a working panel (upload the Android app, add a panel, choose its start page, connect Homey), ticked off from what the controller knows, until the last three are done or the admin hides it (remembered in the browser).
 - **Updates**: upload an update (on choosing the file), install it on panels (chosen in a dialog), see how many panels run each, a notice for each platform whose panels don't all run its newest upload, and how installs went.
-- **Settings**: **Homey and other apps** (API tokens, with the address to enter in Homey) and **About this controller** (version, addresses, signing key, Android app signature).
+- **Settings**: **General** (the 12- or 24-hour clock), **Homey and other apps** (API tokens, with the address to enter in Homey) and **About this controller** (version, addresses, signing key, Android app signature).
 
 <img src="images/panels.png" alt="The Panels page: Get started, and a card per panel with its screenshot, battery and brightness" width="640">
 
@@ -177,3 +179,4 @@ How an agent works out the brightness is in `02-protocol.md` Decision 21. Every 
 35. **The audit log keeps a year, at most 200,000 entries**, because every remote tap and key is an entry. Older entries are deleted at start and after every 1000 new ones. Cancelling a deployment is audited too (`deployment.cancel`).
 36. **Streams end with what opened them.** Revoking an API token ends the event streams and MJPEG views it opened, and logging out ends the session's, so a revoked Homey or a shared browser doesn't keep watching. RTSP tickets already handed out stay valid until they expire (an hour at most). An event stream whose reader has more than 4 MiB waiting is ended too; it catches up from the last 500 events when it reconnects, or resyncs.
 37. **`PK_RTSP_ALLOW` limits who can connect to the RTSP port.** The port is open to the whole network, and the random ticket in an address is all that stands between a listener and the video. `PK_RTSP_ALLOW` lists IP addresses and CIDR ranges (usually just Homey's); the controller hangs up on any other client before it reads a byte, and logs its address. Unset, anyone may connect. An allowlist rather than an address to listen on, because in Docker the container's own address is all the controller can listen on, while the client's address arrives intact through a published port (iptables NAT). Where Docker's userland proxy hides it, the log shows the address the controller sees. Binding the port to one of the host's addresses is still possible in the compose file (`'192.168.1.10:8554:8554'`).
+38. **The clock is one setting for the whole admin page, kept by the controller**, so a phone and a computer show the same. `auto` writes times as the browser does. A browser's own time field always follows the device, so times are picked from an hour and a minute list instead. The protocol and the API keep `HH:MM` in 24 hours, and a panel's dashboard and the Homey app follow their own settings.

@@ -63,6 +63,46 @@ function copyButton(text, attrs = {}) {
   return h('button', { ...attrs, onclick: action(copy, 'Copied') }, 'Copy');
 }
 
+/**
+ * A time of day, `value` as HH:MM, in an hour and a minute list: browsers write their own time
+ * field in the clock of the device, whatever is set here. It sends `change` a moment after the
+ * last choice, as a change may redraw the page and the second list would close.
+ */
+function timeInput(value, label) {
+  const two = (n) => String(n).padStart(2, '0');
+  const list = (count, text, chosen, what) => {
+    const options = Array.from({ length: count }, (_, n) =>
+      h('option', { value: two(n) }, text(n)),
+    );
+    const select = h('select', { 'aria-label': `${label}, ${what}` }, ...options);
+    select.value = chosen;
+    return select;
+  };
+  const hour = list(24, fmtHour, value.slice(0, 2), 'hour');
+  const minute = list(60, two, value.slice(3, 5), 'minute');
+  const box = h('span', { class: 'time-input', role: 'group', 'aria-label': label }, hour, minute);
+  Object.defineProperty(box, 'value', { get: () => `${hour.value}:${minute.value}` });
+  let timer = null;
+  let pending = false;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      pending = false;
+      box.dispatchEvent(new Event('change'));
+    }, 1000);
+  };
+  for (const select of [hour, minute]) {
+    select.addEventListener('change', (ev) => {
+      ev.stopPropagation();
+      pending = true;
+      soon();
+    });
+    select.addEventListener('focus', () => clearTimeout(timer));
+    select.addEventListener('blur', () => pending && soon());
+  }
+  return box;
+}
+
 /** Runs an async action from a button, disabling it meanwhile and reporting errors. */
 function action(fn, okText) {
   return async (ev) => {
@@ -79,10 +119,36 @@ function action(fn, okText) {
   };
 }
 
-const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
+// How times are written: the 12- or 24-hour clock set under Settings, else as the browser does.
+let clock = 'auto';
+const clockOptions = () => (clock === 'auto' ? {} : { hourCycle: clock === '12h' ? 'h12' : 'h23' });
+const twelveHours = () =>
+  new Intl.DateTimeFormat([], { hour: 'numeric', ...clockOptions() }).resolvedOptions().hour12;
+/** A time of day, such as 22:30 or 10:30 pm. */
+const fmtClock = (date) =>
+  date.toLocaleTimeString([], {
+    hour: twelveHours() ? 'numeric' : '2-digit',
+    minute: '2-digit',
+    ...clockOptions(),
+  });
+/** The same from minutes since midnight. */
+const fmtMinutes = (m) => fmtClock(new Date(2000, 0, 1, Math.floor(m / 60) % 24, m % 60));
+/** An hour by itself: 22, or 10 pm. */
+const fmtHour = (hour) =>
+  twelveHours()
+    ? `${hour % 12 || 12} ${hour % 24 < 12 ? 'am' : 'pm'}`
+    : String(hour).padStart(2, '0');
+// End of the clock.
+const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString([], clockOptions()) : '—');
 /** Date and time without seconds, for table columns. */
 const fmtShort = (iso) =>
-  iso ? new Date(iso).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  iso
+    ? new Date(iso).toLocaleString([], {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        ...clockOptions(),
+      })
+    : '—';
 const ago = (iso) => {
   if (!iso) return 'never';
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
@@ -572,7 +638,7 @@ function fmtWhen(iso) {
   const t = new Date(iso);
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day(new Date()) - day(t)) / 86_400_000);
-  const time = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = fmtClock(t);
   if (days === 0) return time;
   if (days === 1) return `Yesterday ${time}`;
   return t.toLocaleDateString([], { day: 'numeric', month: 'short' });
@@ -580,8 +646,6 @@ function fmtWhen(iso) {
 
 // The brightness schedule as the agents work it out (packages/protocol/src/schedule.ts).
 const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-const fmtMinutes = (m) =>
-  `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function localMinutes(timeZone) {
   let parts;
   try {
@@ -745,7 +809,7 @@ function scheduleBar(day, now) {
   const axis = h(
     'div',
     { class: 'sched-axis small muted' },
-    ...['00', '06', '12', '18', '24'].map((t) => h('span', {}, t)),
+    ...[0, 6, 12, 18, 24].map((t) => h('span', {}, fmtHour(t))),
   );
   return [bar, axis];
 }
@@ -1764,15 +1828,8 @@ async function devicePage(id) {
     return input;
   };
   const timeControl = (path, label) => {
-    const input = h('input', {
-      type: 'time',
-      value: configAt(path) ?? '',
-      required: true,
-      'aria-label': label,
-    });
-    input.addEventListener('change', () => {
-      if (input.reportValidity()) saveConfig(patchFor(path, input.value), path);
-    });
+    const input = timeInput(configAt(path) ?? '00:00', label);
+    input.addEventListener('change', () => saveConfig(patchFor(path, input.value), path));
     return input;
   };
   /** An on/off switch; `confirmOn` asks before turning it on. */
@@ -1838,13 +1895,8 @@ async function devicePage(id) {
     const rows = (configAt('display.schedule') ?? []).map((e) => ({ ...e }));
     const save = () => saveConfig({ display: { schedule: rows } }, 'display.schedule');
     const lines = rows.map((e, i) => {
-      const from = h('input', {
-        type: 'time',
-        value: e.from,
-        required: true,
-        'aria-label': 'From',
-      });
-      const to = h('input', { type: 'time', value: e.to, required: true, 'aria-label': 'To' });
+      const from = timeInput(e.from, 'From');
+      const to = timeInput(e.to, 'To');
       const level = h('input', {
         type: 'number',
         min: 0,
@@ -1853,15 +1905,15 @@ async function devicePage(id) {
         'aria-label': 'Brightness in percent',
       });
       const changed = () => {
-        if (![from, to, level].every((x) => x.reportValidity())) return;
-        rows[i] = { from: from.value, to: to.value, brightness: Number(level.value) };
+        if (!level.reportValidity()) return;
+        Object.assign(e, { from: from.value, to: to.value, brightness: Number(level.value) });
         save();
       };
       for (const x of [from, to, level]) x.addEventListener('change', changed);
       return h(
         'div',
         { class: 'sched' },
-        h('span', {}, 'From', from, 'to', to),
+        h('span', {}, h('span', {}, 'From', from), h('span', {}, 'to', to)),
         h('span', {}, 'at', level, '%'),
         h(
           'button',
@@ -2452,8 +2504,7 @@ async function devicePage(id) {
             'div',
             { class: 'time-range' },
             timeControl('updates.osWindow.from', 'From'),
-            'and',
-            timeControl('updates.osWindow.to', 'To'),
+            h('span', {}, 'and', timeControl('updates.osWindow.to', 'To')),
           ),
           'The tablet may restart in this window.',
         ),
@@ -2709,7 +2760,7 @@ async function devicePage(id) {
                     h(
                       'time',
                       { class: 'muted', datetime: e.ts, title: fmtTime(e.ts) },
-                      new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                      fmtClock(new Date(e.ts)),
                     ),
                     h('span', { class: `mark ${e.tone}` }),
                     h('span', { class: 'what' }, e.text),
@@ -3497,6 +3548,7 @@ async function updatesPage() {
 async function settingsPage() {
   document.title = 'Settings · Panelkeeper';
   const info = await api('/info');
+  clock = info.clock;
   const tokens = h('tbody');
   const created = h('div', { class: 'stack' });
   const showRevoked = h('input', { type: 'checkbox' });
@@ -3505,6 +3557,25 @@ async function settingsPage() {
     placeholder: 'e.g. Homey',
     required: true,
     maxlength: 64,
+  });
+
+  const clockSelect = h(
+    'select',
+    { id: 'set-clock' },
+    h('option', { value: 'auto' }, 'Automatic, as your browser'),
+    h('option', { value: '12h' }, '12-hour (10:30 pm)'),
+    h('option', { value: '24h' }, '24-hour (22:30)'),
+  );
+  clockSelect.value = info.clock;
+  clockSelect.addEventListener('change', async () => {
+    try {
+      ({ clock } = await api('/settings', { method: 'PATCH', body: { clock: clockSelect.value } }));
+      await load();
+      toast('Saved');
+    } catch (err) {
+      clockSelect.value = clock;
+      toast(err.message, true);
+    }
   });
 
   const load = async () => {
@@ -3572,6 +3643,26 @@ async function settingsPage() {
     h(
       'div',
       { class: 'stack' },
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', {}, 'General'),
+        h(
+          'div',
+          { class: 'set-row' },
+          h(
+            'div',
+            { class: 'set-label' },
+            h('label', { for: 'set-clock' }, 'Clock'),
+            h(
+              'div',
+              { class: 'small muted' },
+              'How these pages write times, on every phone and computer. What the panels show follows the dashboard’s own settings.',
+            ),
+          ),
+          h('div', { class: 'set-control' }, clockSelect),
+        ),
+      ),
       h(
         'div',
         { class: 'card stack' },
@@ -3700,4 +3791,8 @@ document.addEventListener('click', (ev) => {
 });
 // A change of the hash alone (a panel's tabs) is the page's own business.
 window.addEventListener('popstate', () => location.pathname !== routedPath && void route());
-void route();
+// Pages write times, so the clock comes first; without it they can still be shown.
+api('/info')
+  .then((info) => (clock = info.clock))
+  .catch(() => {})
+  .then(route);

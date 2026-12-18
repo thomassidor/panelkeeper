@@ -96,7 +96,17 @@ const MIGRATIONS: string[] = [
   ALTER TABLE artifacts ADD COLUMN deleted_at TEXT;
   CREATE INDEX deployment_device ON deployments(device_id);
   `,
+  // What is set on the admin page for the controller as a whole.
+  `
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
 ];
+
+export const CLOCKS = ['auto', '12h', '24h'] as const;
+export type Clock = (typeof CLOCKS)[number];
 
 export interface DeviceRow {
   id: string;
@@ -588,6 +598,19 @@ export class Store {
       finishedAt: (r.finished_at as string | null) ?? null,
       error: (r.error as string | null) ?? null,
     };
+  }
+
+  // ------------------------------------------------------------------ settings
+
+  /** How the admin page writes times; `auto` is as the browser does. */
+  get clock(): Clock {
+    const row = this.db.prepare("SELECT value FROM settings WHERE key = 'clock'").get() as
+      Row | undefined;
+    return CLOCKS.find((c) => c === row?.value) ?? 'auto';
+  }
+
+  set clock(value: Clock) {
+    this.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('clock', ?)").run(value);
   }
 
   // ------------------------------------------------------------------ audit
