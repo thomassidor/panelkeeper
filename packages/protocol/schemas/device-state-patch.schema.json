@@ -27,6 +27,18 @@
               "type": "null"
             }
           ]
+        },
+        "lightLux": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "description": "Light on the tablet; null = no sensor found",
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },

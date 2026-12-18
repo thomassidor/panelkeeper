@@ -20,6 +20,7 @@ import {
   readMemFreeMb,
   readUptimeS,
 } from '../src/telemetry.ts';
+import { LightSensor } from '../src/light.ts';
 import {
   INPUT_EVENT_SIZE,
   TouchReader,
@@ -39,6 +40,39 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pk-sys-'));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+describe('light sensor', () => {
+  it('reads lux from raw, offset and scale, past sensors of other kinds', async () => {
+    put('bus/iio/devices/iio:device0/in_accel_x_raw', 12);
+    put('bus/iio/devices/iio:device1/name', 'als');
+    put('bus/iio/devices/iio:device1/in_illuminance_raw', 1234);
+    put('bus/iio/devices/iio:device1/in_illuminance_offset', 6);
+    put('bus/iio/devices/iio:device1/in_illuminance_scale', 0.1);
+    const sensor = new LightSensor(root);
+    expect(await sensor.read()).toBeCloseTo(124);
+    expect(sensor.name).toBe('als');
+    put('bus/iio/devices/iio:device1/in_illuminance_raw', 0);
+    expect(await sensor.read()).toBeCloseTo(0.6);
+  });
+
+  it('prefers a value that is already in lux, and falls back to intensity', async () => {
+    put('bus/iio/devices/iio:device0/in_intensity_both_raw', 50);
+    expect(await new LightSensor(root).read()).toBe(50);
+    put('bus/iio/devices/iio:device0/in_illuminance_input', 80);
+    expect(await new LightSensor(root).read()).toBe(80);
+  });
+
+  it('finds a sensor whose driver loads later, and one that moved', async () => {
+    const sensor = new LightSensor(root);
+    expect(await sensor.read()).toBeNull();
+    expect(sensor.name).toBeNull();
+    put('bus/iio/devices/iio:device0/in_illuminance_raw', 40);
+    expect(await sensor.read()).toBe(40);
+    rmSync(join(root, 'bus/iio/devices/iio:device0'), { recursive: true });
+    put('bus/iio/devices/iio:device3/in_illuminance_raw', 41);
+    expect(await sensor.read()).toBe(41);
+  });
+});
 
 describe('backlight', () => {
   it('prefers the raw interface and maps percent to raw values', async () => {

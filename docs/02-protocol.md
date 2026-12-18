@@ -106,7 +106,7 @@ A full `state` on connect and every 5 min; a `state.patch` on any change, deboun
 <!-- example: agent-message -->
 ```json
 { "type": "state", "state": {
-  "screen": { "on": true, "brightness": 70 },
+  "screen": { "on": true, "brightness": 70, "lightLux": 140 },
   "kiosk": { "url": "https://my.homey.app/dashboard", "title": "Homey", "loaded": true, "lastError": null },
   "battery": { "level": 78, "charging": true, "health": "good", "temperatureC": 31.5 },
   "network": { "ip": "192.0.2.41", "ssid": "Example-Panels", "rssiDbm": -58 },
@@ -114,7 +114,7 @@ A full `state` on connect and every 5 min; a `state.patch` on any change, deboun
   "configVersion": 12,
   "lastInteractionAt": "2026-12-07T19:40:12Z" } }
 ```
-Unknown values are `null`, never left out of a full `state`.
+Unknown values are `null`, never left out of a full `state`. `screen.lightLux` is the light that falls on the tablet, `null` without a sensor (Decision 20).
 
 A `state.patch` carries any subset of the sections, and any subset of the fields in a section. The receiver deep-merges it into the last full state. `null` sets a value to unknown; it does **not** delete it (so this is not RFC 7396 merge-patch).
 <!-- example: agent-message -->
@@ -328,3 +328,4 @@ sequenceDiagram
 17. **Remote touch and keys act on the kiosk page:** capability `input`, commands `input.touch` and `input.key`. Each agent gives them to its own kiosk: the Linux agent through Chrome's DevTools connection (`Input.dispatchTouchEvent`, `Input.dispatchKeyEvent`, `Input.insertText`), the Android agent to the kiosk window. So neither needs a virtual input device or an accessibility service, and nothing outside the kiosk can be touched (Android Settings in maintenance mode, for one). Points are fractions of the screen picture, because that is what the admin sees and clicks. One finger only. Text is typed as text, not as key presses, so any character works. The controller audits where each touch starts and which key is pressed, but typed text only as its length, as it may be a password.
 18. **Kiosk addresses are http, https or `about:blank`**, in `kiosk.url` and `kiosk.loadUrl`. A `javascript:` address would run in the page the tablet shows (a dashboard with its own login), and `file:` or `data:` would open what the kiosk isn't meant to show, so an API token could do more than choose the page. The schema refuses the rest, so the controller answers 400 and agents refuse them too.
 19. **Timings in seconds stop at a day:** `kiosk.reloadOnErrorS`, `display.screenTimeoutS` and `telemetryIntervalS` are at most 86400, because Node runs a timer longer than 2³¹ ms after 1 ms. Tightening a range like this is safe because an agent answers a `config` it can't validate with `config.applied` `ok: false` and the paths, rather than dropping it.
+20. **`screen.lightLux` is a rough reading, sent sparingly.** The agent reads the sensor every 30 s and reports a value at least 1 lux and 10 % away from the last one it reported, because a sensor is never still and each patch reaches the admin page and Homey. Sensors aren't calibrated against each other, and the number depends on where the tablet hangs, so compare a panel only with itself. The field is optional in the schema: agents from before it leave it out, which is how the admin page tells them from a tablet without a sensor (`null`).

@@ -6,6 +6,7 @@ export * from './envelope.ts';
 export * from './frames.ts';
 export * from './defaults.ts';
 export * from './state-patch.ts';
+export * from './light.ts';
 export * from './schedule.ts';
 export * from './camera.ts';
 export * from './update-file.ts';

@@ -23,6 +23,7 @@ import java.io.File
 
 class AndroidDriver(private val context: Context) : Driver {
     private val telemetry = Telemetry(context)
+    private val light = LightSensor(context)
     private val camera = CameraStreamer(context)
     private val screen = ScreenCapture()
     private val display = DisplayControl(context)
@@ -49,6 +50,8 @@ class AndroidDriver(private val context: Context) : Driver {
     }
 
     override fun telemetry() = telemetry.read()
+
+    override val lightLux: Double? get() = light.lux
 
     override fun applyConfig(config: DeviceConfig) {
         display.panelOff = config.panelOff

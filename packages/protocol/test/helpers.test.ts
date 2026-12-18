@@ -203,7 +203,7 @@ describe('state patches', () => {
   it('applies and diffs', () => {
     const a = emptyState();
     const b = applyStatePatch(a, { screen: { on: true }, configVersion: 3 });
-    expect(b.screen).toEqual({ on: true, brightness: null });
+    expect(b.screen).toEqual({ on: true, brightness: null, lightLux: null });
     expect(b.configVersion).toBe(3);
     expect(a.screen.on).toBeNull(); // not mutated
     expect(diffState(a, b)).toEqual({ screen: { on: true }, configVersion: 3 });

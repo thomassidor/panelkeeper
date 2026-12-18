@@ -57,6 +57,7 @@ Node.js 24 LTS, TypeScript. The protocol half (enrollment, WebSocket, backoff, m
 | `encoder` | Finds a hardware H.264 encoder that works | ffmpeg with VAAPI on `/dev/dri/renderD*` (Decision 21) |
 | `detection` | Watches a camera for people (`camera.detect`) | `packages/detect` (Decision 23) |
 | `touch` | Reads the touchscreen | A `cat` of the evdev node (Decision 17) |
+| `light` | The ambient light sensor, if the kernel has a driver for it | sysfs (`/sys/bus/iio`) |
 | `telemetry` | Battery, temperatures, Wi-Fi (`iw dev`), uptime, memory, disk | sysfs |
 | `update` | OTA per protocol §7: downloads, and asks the updater to install | `update.py` (Decision 18) |
 | `exec` | `system.exec` | `execFile` with timeout, no shell, gated by config; as root through `sudo` and `systemd-run` (Decision 29) |

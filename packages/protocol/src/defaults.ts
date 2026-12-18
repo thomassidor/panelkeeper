@@ -19,7 +19,7 @@ export const DEFAULT_CONFIG: DeviceConfig = {
 /** A full state with every value unknown. */
 export function emptyState(): DeviceState {
   return {
-    screen: { on: null, brightness: null },
+    screen: { on: null, brightness: null, lightLux: null },
     kiosk: { url: null, title: null, loaded: null, lastError: null },
     battery: { level: null, charging: null, health: null, temperatureC: null },
     network: { ip: null, ssid: null, rssiDbm: null },

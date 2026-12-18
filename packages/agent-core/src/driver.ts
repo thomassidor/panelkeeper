@@ -67,6 +67,8 @@ export interface AgentDriver {
   stop?(): void | Promise<void>;
   /** Fresh readings of battery, network and system; called every `telemetryIntervalS`. */
   telemetry(): Promise<Partial<Pick<DeviceState, 'battery' | 'network' | 'system'>>>;
+  /** The light on the tablet in lux, or `null` without a (working) sensor. */
+  light?(): Promise<number | null>;
   /** Platform settings (rotation, charge limit, zoom…), before the core applies the rest. */
   applyConfig?(config: DeviceConfig, previous: DeviceConfig | null): Promise<void>;
 

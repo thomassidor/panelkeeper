@@ -42,6 +42,9 @@ interface Driver {
     /** Fresh `battery`, `network` and `system` sections of the state. */
     fun telemetry(): Map<String, Map<String, Any?>>
 
+    /** The light on the tablet in lux, or null without a sensor (or before its first reading). */
+    val lightLux: Double? get() = null
+
     /** Platform settings, before [Agent] applies brightness, power and URL. */
     fun applyConfig(config: DeviceConfig)
 
