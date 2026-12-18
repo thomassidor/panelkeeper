@@ -7,6 +7,7 @@ const STATIC_DIR = new URL('./static/', import.meta.url);
 const TYPES: Record<string, string> = {
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8',
   svg: 'image/svg+xml',
   woff2: 'font/woff2',
 };
@@ -14,6 +15,8 @@ const TYPES: Record<string, string> = {
 export const UI_FILES = [
   'app.js',
   'app.css',
+  'map.js',
+  'map.json',
   'mark.svg',
   'mark-night.svg',
   'fonts/instrument-sans-400.woff2',
