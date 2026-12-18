@@ -13,6 +13,7 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
     ...(can('kiosk') ? ['panel_url', 'alarm_generic'] : []),
     ...(battery?.level != null ? ['measure_battery', 'alarm_battery', 'panel_charging'] : []),
     ...(battery?.temperatureC != null ? ['measure_temperature'] : []),
+    ...(panel.state?.screen?.lightLux != null ? ['measure_luminance'] : []),
     // A motion sensor once it can see people: on the panel, or on the controller for it.
     ...(panel.cameras.length ? ['alarm_motion'] : []),
   ];
@@ -40,6 +41,7 @@ export function capabilityValues(
     alarm_battery: batteryLow(battery),
     panel_charging: battery?.charging ?? null,
     measure_temperature: battery?.temperatureC ?? null,
+    measure_luminance: screen?.lightLux ?? null,
   };
 }
 

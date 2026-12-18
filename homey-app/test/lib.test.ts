@@ -71,6 +71,10 @@ describe('capabilities', () => {
     const warm = info();
     warm.state!.battery!.temperatureC = 31;
     expect(capabilitiesFor(warm)).toContain('measure_temperature');
+    const withSensor = (lightLux: number | null) =>
+      info({ state: { screen: { on: true, brightness: 40, lightLux } } });
+    expect(capabilitiesFor(withSensor(0))).toContain('measure_luminance'); // dark is a reading
+    expect(capabilitiesFor(withSensor(null))).not.toContain('measure_luminance');
   });
 
   it('get their values from the state', () => {
@@ -82,7 +86,9 @@ describe('capabilities', () => {
       alarm_battery: false,
       panel_charging: true,
       measure_temperature: null,
+      measure_luminance: null,
     });
+    expect(capabilityValues({ screen: { lightLux: 140 } }).measure_luminance).toBe(140);
     expect(Object.values(capabilityValues(null)).every((v) => v === null)).toBe(true);
   });
 

@@ -115,6 +115,22 @@ describe('a paired tablet', () => {
     await until(() => d.values.get('dim') === 0.25, 3000, 'dim');
   });
 
+  it('shows the light in the room once the panel reports it', async () => {
+    const a = await started();
+    const d = await paired(a);
+    expect(d.hasCapability('measure_luminance')).toBe(false);
+    const light = (lightLux: number) =>
+      env.c.bus.publish({
+        type: 'device.state',
+        deviceId: a.deviceId!,
+        data: { patch: { screen: { lightLux } } },
+      });
+    light(140);
+    await until(() => d.values.get('measure_luminance') === 140, 3000, 'light');
+    light(0);
+    await until(() => d.values.get('measure_luminance') === 0, 3000, 'dark');
+  });
+
   it('is dimmed and turned off from Homey', async () => {
     const a = await started();
     const d = await paired(a);
