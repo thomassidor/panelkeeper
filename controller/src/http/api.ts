@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { DeviceRow } from '../store.ts';
+import { CLOCKS, type DeviceRow } from '../store.ts';
 import { isOlderVersion } from '../deployments.ts';
 import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
@@ -87,7 +87,19 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       defaultLocation: c.settings.defaultLocation,
       artifactPublicKey: c.settings.artifactPublicKey,
       androidSignatureChecksum: await c.artifacts.androidSignatureChecksum(),
+      clock: c.store.clock,
     };
+  });
+
+  app.patch('/api/v1/settings', (req: Req) => {
+    auth(req, true);
+    const { clock } = (req.body ?? {}) as { clock?: unknown };
+    const known = CLOCKS.find((x) => x === clock);
+    if (!known)
+      throw new HttpError(400, 'invalid_request', `clock must be one of ${CLOCKS.join(', ')}`);
+    c.store.clock = known;
+    c.store.audit({ actor: 'admin', action: 'settings.patch', params: { clock: known } });
+    return { clock: known };
   });
 
   // ---------------------------------------------------------------- devices

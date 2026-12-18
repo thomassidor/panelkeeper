@@ -57,6 +57,7 @@ export default tseslint.config(
           'URL',
           'Blob',
           'Path2D',
+          'Event',
           'ResizeObserver',
           'getComputedStyle',
           'requestAnimationFrame',

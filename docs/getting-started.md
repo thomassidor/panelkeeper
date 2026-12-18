@@ -112,7 +112,7 @@ panel's own log, to copy or download when something goes wrong.
 Install the Panelkeeper app on Homey ([homey-app/README.md](../homey-app/README.md)). In the admin
 page, **Settings → Homey and other apps**, make a token and copy the address shown there:
 
-<img src="images/settings.png" alt="The Settings page: Homey and other apps, with the address to copy, a token name field and Create token; below it About this controller" width="720">
+<img src="images/settings.png" alt="The Settings page: General, with the clock; Homey and other apps, with the address to copy, a token name field and Create token; below it About this controller" width="720">
 
 Enter both in the Homey app's settings (**Test and save**), then add the tablets as devices
 (**Devices → + → Panelkeeper → Panel**). They get an on/off switch for the screen, dimming, battery

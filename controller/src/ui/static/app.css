@@ -750,7 +750,8 @@ body.plain.night .login h1 img {
   align-items: center;
   gap: 0.5rem 1rem;
 }
-.sched > span {
+.sched span:not(.time-input),
+.time-range > span:not(.time-input) {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -760,9 +761,13 @@ body.plain.night .login h1 img {
 .sched input[type='number'] {
   width: 5.5rem;
 }
-.sched input[type='time'] {
-  width: 8.5rem;
-  padding-inline: 0.5rem;
+.time-input {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.time-input select {
+  width: auto;
+  padding-inline: 0.5rem 0.25rem;
 }
 /* Controls: one label column, so the controls line up; stacked on phones. */
 .url-row {
@@ -1511,12 +1516,9 @@ button.touch-toggle[aria-pressed='true'] {
 }
 .time-range {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-.time-range input[type='time'] {
-  width: 8rem;
-  padding-inline: 0.5rem;
 }
 .range-row {
   display: flex;

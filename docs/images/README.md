@@ -39,7 +39,7 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 | `add-panel-linux.png`        | Add a panel, a Linux setup code made                  | getting-started, installer-linux/README       |
 | `add-panel-android-form.png` | Add a panel, the Android form before an app is there  | agent-android/README                          |
 | `updates.png`                | The Updates page with an update installed             | getting-started, updates                      |
-| `settings.png`               | Settings: Homey and other apps, About this controller | getting-started, homey-app/README             |
+| `settings.png`               | Settings: General, Homey and other apps, About this controller | getting-started, homey-app/README             |
 | `welcome.png`                | The welcome page a new tablet shows                   | getting-started, design                       |
 | `homey-widget.png`           | The Homey app's Panels widget, showing the screens    | website, homey-app/README                     |
 | `homey-widget-list.png`      | The same widget as a list, dark, one panel opened     | website                                       |

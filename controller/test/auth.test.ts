@@ -326,6 +326,21 @@ describe('event stream', () => {
     })();
   }
 
+  it('keeps the clock the admin sets, and lets nothing else set it', async () => {
+    const clock = async () =>
+      ((await (await env.api('/api/v1/info')).json()) as { clock: string }).clock;
+    expect(await clock()).toBe('auto');
+    const admin = await env.admin();
+    const set = async (value: unknown, as = {}) =>
+      (await env.api('/api/v1/settings', { ...as, method: 'PATCH', json: { clock: value } }))
+        .status;
+    expect(await set('12h')).toBe(403);
+    expect(await set('12h', admin)).toBe(200);
+    expect(await clock()).toBe('12h');
+    expect(await set('25h', admin)).toBe(400);
+    expect(await clock()).toBe('12h');
+  });
+
   it('ends when the API token that opened it is revoked', async () => {
     const admin = await env.admin();
     const created = await env.api('/api/v1/api-tokens', {

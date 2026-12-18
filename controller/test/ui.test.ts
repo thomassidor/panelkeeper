@@ -94,6 +94,24 @@ describe('admin UI files (docs/design.md)', () => {
   });
 
   // The agents' examples (packages/protocol/test), so the page shows what the panels do.
+  it('writes times in the clock that is set', () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const part = js.slice(js.indexOf("let clock = 'auto'"), js.indexOf('// End of the clock.'));
+    const times = (clock: string) =>
+      (
+        runInNewContext(
+          `${part}; clock = '${clock}'; [fmtMinutes(0), fmtMinutes(1350), fmtHour(0), fmtHour(18)]`,
+        ) as string[]
+      ).map((t) => t.toLowerCase().replace(/\s/g, ' '));
+    expect(times('24h')).toEqual(['00:00', '22:30', '00', '18']);
+    expect(times('12h')).toEqual(['12:00 am', '10:30 pm', '12 am', '6 pm']);
+  });
+
+  // Browsers write those in the device's clock, not the one that is set.
+  it("doesn't use the browser's own time fields", () => {
+    expect(readFileSync(new URL('app.js', STATIC), 'utf8')).not.toContain("type: 'time'");
+  });
+
   it('works out the brightness as the agents do', () => {
     const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const start = js.indexOf('// The brightness schedule as the agents work it out');
