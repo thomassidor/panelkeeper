@@ -4,7 +4,16 @@ import { Nullable, Percent, Timestamp } from './common.ts';
 /** Full device state. Unknown values are `null`, never omitted. */
 export const DeviceState = Type.Object(
   {
-    screen: Type.Object({ on: Nullable(Type.Boolean()), brightness: Nullable(Percent) }),
+    screen: Type.Object({
+      on: Nullable(Type.Boolean()),
+      brightness: Nullable(Percent),
+      // Optional: added after agents shipped without it (docs/02 Decision 20).
+      lightLux: Type.Optional(
+        Nullable(
+          Type.Number({ minimum: 0, description: 'Light on the tablet; null = no sensor found' }),
+        ),
+      ),
+    }),
     kiosk: Type.Object({
       url: Nullable(Type.String()),
       title: Nullable(Type.String()),

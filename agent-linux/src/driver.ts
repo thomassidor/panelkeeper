@@ -28,6 +28,7 @@ import { Display, findBacklight } from './display.ts';
 import { findEncoder, type Encoder } from './encoder.ts';
 import { runCommand } from './exec.ts';
 import { Kiosk } from './kiosk.ts';
+import { LightSensor } from './light.ts';
 import type { Paths } from './paths.ts';
 import { readAttr } from './sysfs.ts';
 import { reboot, restartKiosk, writeKioskEnv } from './system.ts';
@@ -74,6 +75,7 @@ export class LinuxDriver implements AgentDriver {
   private readonly opts: LinuxDriverOptions;
   private display = new Display(null);
   private batteryDir: string | null = null;
+  private lightSensor: LightSensor | null = null;
   /** The charge limit last set, so a failed attempt is tried again with the next config. */
   private chargeLimit: number | null = null;
   private cameras: Camera[] = [];
@@ -104,10 +106,13 @@ export class LinuxDriver implements AgentDriver {
       (id) => this.shared.get(id) ?? null,
       this.opts.detection,
     );
+    this.lightSensor = new LightSensor(sys);
+    await this.lightSensor.read();
     this.os = await osName(proc);
     ctx.log(
       `hardware: backlight ${this.display.backlight?.name ?? 'none'}, battery ${this.batteryDir ? 'yes' : 'none'}, ` +
-        `cameras ${this.cameras.map((c) => c.label).join(', ') || 'none'}`,
+        `cameras ${this.cameras.map((c) => c.label).join(', ') || 'none'}, ` +
+        `light sensor ${this.lightSensor.name ?? 'none'}`,
     );
     for (const ts of await findTouchscreens(proc, dev)) {
       const reader = new TouchReader(
@@ -178,6 +183,10 @@ export class LinuxDriver implements AgentDriver {
         serial: await readAttr(sys, 'class/dmi/id/product_serial'), // root-only; null otherwise
       },
     };
+  }
+
+  light(): Promise<number | null> {
+    return this.lightSensor?.read() ?? Promise.resolve(null);
   }
 
   async telemetry() {

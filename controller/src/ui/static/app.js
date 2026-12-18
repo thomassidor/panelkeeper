@@ -1540,6 +1540,12 @@ async function devicePage(id) {
         tone: sys.cpuTempC >= 80 ? 'warn' : '',
         sub: sys.cpuTempC >= 80 ? 'Hot' : sys.cpuTempC >= 70 ? 'Warm' : 'Normal',
       });
+    if (s.screen?.lightLux != null)
+      tiles.push({
+        label: 'Light in the room',
+        value: `${s.screen.lightLux} lux`,
+        sub: 'At the tablet',
+      });
     if (sys.uptimeS != null)
       tiles.push({
         label: 'Running for',
@@ -1571,11 +1577,15 @@ async function devicePage(id) {
           'Settings version',
           `v${d.configVersion ?? '?'}, the panel has v${d.appliedConfigVersion ?? '?'}`,
         ],
+        // Agents from before the reading leave it out.
+        s.screen?.lightLux === null && ['Light sensor', 'None found'],
         ['Capabilities', d.capabilities.join(', ') || '—', true],
-      ].flatMap(([k, v, mono]) => [
-        h('dt', {}, k),
-        h('dd', { class: mono ? 'mono break' : '' }, v),
-      ]),
+      ]
+        .filter(Boolean)
+        .flatMap(([k, v, mono]) => [
+          h('dt', {}, k),
+          h('dd', { class: mono ? 'mono break' : '' }, v),
+        ]),
     );
     syncMedia();
     renderApplyState();

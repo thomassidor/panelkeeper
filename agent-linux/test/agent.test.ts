@@ -164,6 +164,7 @@ beforeAll(async () => {
   put('class/power_supply/BAT0/capacity', 77);
   put('class/power_supply/BAT0/status', 'Discharging');
   put('class/power_supply/BAT0/charge_control_end_threshold', 100);
+  put('bus/iio/devices/iio:device0/in_illuminance_raw', 120);
   put('class/dmi/id/sys_vendor', 'Dell Inc.');
   put('class/dmi/id/product_name', 'Venue 11 Pro 7130 vPro');
 
@@ -226,6 +227,23 @@ describe('Linux agent', () => {
     expect(hello.capabilities).not.toContain('camera');
     expect(hello.capabilities).not.toContain('agent.update'); // no updater here
     expect(agent.state.battery.level).toBe(77);
+  });
+
+  it('reports the light in the room, and again when it changes enough to matter', async () => {
+    const light = () => agent.state.screen.lightLux;
+    expect(light()).toBe(120);
+    put('bus/iio/devices/iio:device0/in_illuminance_raw', 125);
+    await new Promise((r) => setTimeout(r, 300)); // a few ticks
+    expect(light()).toBe(120);
+    put('bus/iio/devices/iio:device0/in_illuminance_raw', 8.26);
+    await until(() => light() === 8.3, 'the new reading');
+    await until(
+      () =>
+        stub.devices
+          .get(deviceId)!
+          .messages.some((m) => m.type === 'state.patch' && m.state.screen?.lightLux === 8.3),
+      'its state.patch',
+    );
   });
 
   it('applies config: loads the URL in Chrome, sets the backlight, writes kiosk.env', async () => {

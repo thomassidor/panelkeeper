@@ -107,6 +107,7 @@ agent/Panel.kt                the app's single instances; starts the agent
 agent/AndroidDriver.kt        what core's Agent calls to touch the tablet
 agent/Store.kt                encrypted device credentials, last config, PIN lockout
 agent/Telemetry.kt            BatteryManager, WifiManager, uptime, memory, storage, temps
+agent/LightSensor.kt          the ambient light sensor (needs no permission)
 media/ScreenCapture.kt        PixelCopy of KioskActivity window → JPEG (no MediaProjection)
 media/CameraStreamer.kt       CameraX ImageAnalysis → JPEG or H.264 frames, auto-stop on keepalive loss
 media/VideoEncoder.kt         camera pictures → H.264, with MediaCodec

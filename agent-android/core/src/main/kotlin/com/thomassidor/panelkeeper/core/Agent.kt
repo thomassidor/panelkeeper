@@ -114,6 +114,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private var lastSent: JsonObject? = null
     private var config: DeviceConfig? = null
     private var lastScheduled: Int? = null
+    private var lastLight: Double? = null
     private var lastInteraction = System.currentTimeMillis()
     private var lastTouchEvent = 0L
     private var patchTimer: ScheduledFuture<*>? = null
@@ -140,6 +141,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             identity = driver.identity()
             options.config?.let { (json, version) -> applyConfig(json, version, report = false) }
             refreshTelemetry()
+            refreshLight()
             rescheduleTelemetry()
             submit(loop) { enrollOrConnect() }
         }
@@ -717,6 +719,14 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         runCatching { driver.telemetry() }.onSuccess(::update).onFailure { log("telemetry failed: ${it.message}") }
     }
 
+    /** Only called on [work]. */
+    private fun refreshLight() {
+        val light = driver.lightLux?.let(::roundLux)
+        if (!lightChanged(lastLight, light)) return
+        lastLight = light
+        update(mapOf("screen" to mapOf("lightLux" to light)))
+    }
+
     private fun rescheduleTelemetry() = synchronized(lock) {
         val seconds = config?.telemetryIntervalS ?: 60
         if (seconds == telemetryIntervalS) return@synchronized
@@ -726,6 +736,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     }
 
     private fun scheduleTick() {
+        refreshLight()
         val cfg = synchronized(lock) { config } ?: return
         changedScheduledBrightness(cfg)?.let { brightness ->
             runCatching { setBrightness(brightness) }.onFailure { log("scheduled brightness failed: ${it.message}") }

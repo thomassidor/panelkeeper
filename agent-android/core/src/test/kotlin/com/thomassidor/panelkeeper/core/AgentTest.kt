@@ -122,6 +122,21 @@ class AgentTest {
     private fun JsonObject.str(key: String) = getValue(key).jsonPrimitive.content
     private fun JsonObject.obj(key: String) = getValue(key).jsonObject
 
+    @Test
+    fun `reports the light in the room when it changes enough to matter`() {
+        connected()
+        val light = { agent!!.currentState.obj("screen").getValue("lightLux") }
+        assertEquals(JsonPrimitive(120.0), light())
+        driver.lightLux = 125.0
+        Thread.sleep(300) // a few ticks
+        assertEquals(JsonPrimitive(120.0), light())
+        driver.lightLux = 8.26
+        while (true) {
+            val screen = next("state.patch").obj("state")["screen"]?.jsonObject ?: continue
+            if (screen["lightLux"] == JsonPrimitive(8.3)) break
+        }
+    }
+
     private fun connected(): WebSocket {
         acceptSocket()
         run()
@@ -558,6 +573,8 @@ private class FakeDriver : Driver {
         cameras,
         2000 to 1200
     )
+
+    @Volatile override var lightLux: Double? = 120.0
 
     override fun telemetry() = mapOf("battery" to mapOf("level" to 42, "charging" to true))
     override fun applyConfig(config: DeviceConfig) = Unit

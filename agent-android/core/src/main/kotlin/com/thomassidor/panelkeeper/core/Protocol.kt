@@ -102,7 +102,7 @@ fun json(value: Any?): JsonElement = when (value) {
 /** A full state with every value unknown. */
 fun emptyState(): JsonObject = json(
     mapOf(
-        "screen" to mapOf("on" to null, "brightness" to null),
+        "screen" to mapOf("on" to null, "brightness" to null, "lightLux" to null),
         "kiosk" to mapOf("url" to null, "title" to null, "loaded" to null, "lastError" to null),
         "battery" to mapOf("level" to null, "charging" to null, "health" to null, "temperatureC" to null),
         "network" to mapOf("ip" to null, "ssid" to null, "rssiDbm" to null),
@@ -131,6 +131,15 @@ fun diffState(prev: JsonObject, next: JsonObject): JsonObject? {
     }
     return if (patch.isEmpty()) null else JsonObject(patch)
 }
+
+// ---------------------------------------------------------------- light
+
+/** Lux as `screen.lightLux` reports it: one decimal below 10, whole numbers above. */
+fun roundLux(lux: Double): Double = lux.coerceAtLeast(0.0).let { if (it < 10) Math.round(it * 10) / 10.0 else Math.round(it).toDouble() }
+
+/** Whether a new reading is worth a patch: at least 1 lux and 10 % from the one last reported. */
+fun lightChanged(reported: Double?, now: Double?): Boolean =
+    if (reported == null || now == null) reported != now else Math.abs(now - reported) >= maxOf(1.0, reported * 0.1)
 
 // ---------------------------------------------------------------- brightness schedule
 

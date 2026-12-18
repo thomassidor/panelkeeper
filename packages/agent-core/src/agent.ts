@@ -22,6 +22,8 @@ import {
   isKnownCommand,
   mediaId,
   parseControllerMessage,
+  lightChanged,
+  roundLux,
   scheduledBrightness,
   validateCommandParams,
   validateConfig,
@@ -185,6 +187,7 @@ export class AgentCore extends EventEmitter {
     if (this.opts.config)
       await this.applyConfig(this.opts.config.config, this.opts.config.version, false);
     await this.refreshTelemetry();
+    await this.refreshLight();
     this.rescheduleTelemetry();
     this.every(
       this.timing.scheduleTickMs,
@@ -782,6 +785,14 @@ export class AgentCore extends EventEmitter {
     }
   }
 
+  private async refreshLight(): Promise<void> {
+    const lux = (await this.driver.light?.()) ?? null;
+    const light = lux === null ? null : roundLux(lux);
+    if (lightChanged(this.state.screen.lightLux, light)) {
+      this.update((s) => (s.screen.lightLux = light));
+    }
+  }
+
   private rescheduleTelemetry(): void {
     if (this.telemetryTimer) clearInterval(this.telemetryTimer);
     const ms =
@@ -789,7 +800,7 @@ export class AgentCore extends EventEmitter {
     this.telemetryTimer = setInterval(() => void this.refreshTelemetry(), ms);
   }
 
-  /** Brightness schedule and screen timeout; runs every `scheduleTickMs`. */
+  /** Brightness schedule, screen timeout and light reading; runs every `scheduleTickMs`. */
   private async scheduleTick(): Promise<void> {
     const cfg = this.config;
     if (!cfg) return;
@@ -804,6 +815,7 @@ export class AgentCore extends EventEmitter {
     if (timeout > 0 && this.state.screen.on && Date.now() - this.lastInteraction > timeout * 1000) {
       await this.setPower(false, 'screen timeout').catch(() => undefined);
     }
+    await this.refreshLight();
   }
 
   // ------------------------------------------------------------------ helpers
