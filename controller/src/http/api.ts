@@ -84,6 +84,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       publicUrl: c.settings.publicUrl,
       wsUrl: agentWsUrl(c.settings),
       defaultTimezone: c.settings.defaultTimezone,
+      defaultLocation: c.settings.defaultLocation,
       artifactPublicKey: c.settings.artifactPublicKey,
       androidSignatureChecksum: await c.artifacts.androidSignatureChecksum(),
     };

@@ -22,6 +22,8 @@ export interface Settings {
   dataDir: string;
   /** Timezone put in new devices' config. */
   defaultTimezone: string;
+  /** Where new devices are, for brightness that follows the sun. */
+  defaultLocation: { latitude: number; longitude: number } | null;
   /** Ed25519 public key updates must be signed for, `ed25519:<base64>`. */
   artifactPublicKey: string;
   /** Protocol timings; tests shorten these. */
@@ -52,6 +54,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     logLevel: env.PK_LOG_LEVEL ?? 'info',
     dataDir: env.PK_DATA_DIR ?? '/data',
     defaultTimezone: env.PK_TIMEZONE ?? 'UTC',
+    defaultLocation: locationFromEnv(env.PK_LOCATION),
     artifactPublicKey: env.PK_ARTIFACT_PUBLIC_KEY ?? '',
     timing: {
       pingIntervalMs: Timing.pingIntervalMs,
@@ -81,6 +84,16 @@ function trustProxyFromEnv(value: string | undefined): boolean | number | string
   throw new Error(
     `PK_TRUST_PROXY must be true, false, a number of proxies, or their addresses: ${v}`,
   );
+}
+
+/** `52.5, 13.4`: latitude and longitude in degrees, south and west negative. */
+function locationFromEnv(value: string | undefined): Settings['defaultLocation'] {
+  if (!value?.trim()) return null;
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(value);
+  const [latitude, longitude] = [Number(m?.[1]), Number(m?.[2])];
+  if (!m || Math.abs(latitude) > 90 || Math.abs(longitude) > 180)
+    throw new Error(`PK_LOCATION must be a latitude and longitude, e.g. 52.5, 13.4: ${value}`);
+  return { latitude, longitude };
 }
 
 /** `192.168.1.20, 10.0.0.0/8, fd00::/8`: IP addresses and CIDR ranges, no host names. */

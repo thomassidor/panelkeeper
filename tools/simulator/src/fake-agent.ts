@@ -173,6 +173,7 @@ class SimDriver implements AgentDriver {
   capabilities(): string[] {
     const caps: Capability[] = [
       'display.brightness',
+      'display.sun',
       'display.power',
       'kiosk',
       'screen.capture',

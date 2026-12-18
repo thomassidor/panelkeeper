@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { localMinutes } from '@panelkeeper/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UI_FILES } from '../src/ui/routes.ts';
 import { startEnv, type TestEnv } from './helpers.ts';
@@ -68,6 +69,44 @@ describe('admin UI files (docs/design.md)', () => {
     );
     expect(fieldsets.length).toBeGreaterThan(0);
     for (const m of fieldsets) expect(m[3], m[2]).toContain('min-inline-size: 0');
+  });
+
+  // The agents' examples (packages/protocol/test), so the page shows what the panels do.
+  it('works out the brightness as the agents do', () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const start = js.indexOf('// The brightness schedule as the agents work it out');
+    const end = js.indexOf('// End of the brightness schedule.');
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const { day, next } = runInNewContext(
+      `${js.slice(start, end)}; ({ day: brightnessDay, next: nextFade })`,
+    ) as {
+      day: (config: object, now: number, nowMs: number, fades: boolean) => Day;
+      next: (day: Day, now: number) => object | null;
+    };
+    type Day = { at(m: number): number; trend(m: number): number };
+    const file = new URL('../../packages/protocol/test/brightness-examples.json', import.meta.url);
+    const examples = JSON.parse(readFileSync(file, 'utf8')) as {
+      config: { timezone: string };
+      plans: [string, number, number][];
+    }[];
+    for (const { config, plans } of examples)
+      for (const [iso, value, trend] of plans) {
+        const now = localMinutes(new Date(iso), config.timezone);
+        const today = day(config, now, Date.parse(iso), true);
+        expect([today.at(now), today.trend(now)], iso).toEqual([value, trend]);
+      }
+
+    const { config } = examples[0]!;
+    const noon = Date.parse('2026-12-21T12:00:00+01:00');
+    const today = day(config, 720, noon, true);
+    expect(next(today, 720)).toMatchObject({ under: false, value: 30 });
+    expect(next(today, 950)).toMatchObject({ under: true, value: 30 });
+    expect(next(today, 1200)).toEqual({ under: false, from: 1380, to: 1395, value: 5 });
+    // An agent from before the fade: at once, and without the sun.
+    const old = day(config, 720, noon, false);
+    expect([old.at(1200), old.at(1379), old.at(1380)]).toEqual([70, 70, 5]);
+    expect(next(old, 720)).toEqual({ under: false, from: 1380, to: 1381, value: 5 });
   });
 
   // app.js runs only in a browser, so the test takes the one pure function out of it.

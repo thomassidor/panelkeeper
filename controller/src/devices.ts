@@ -110,6 +110,7 @@ export class DeviceService {
       {
         name,
         timezone: this.settings.defaultTimezone,
+        location: this.settings.defaultLocation,
         kiosk: { url: `${this.settings.publicUrl}/welcome` },
       },
       DEFAULT_CONFIG,

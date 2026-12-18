@@ -146,6 +146,16 @@ describe('settings', () => {
         PK_TIMEZONE: 'Europe/Berln',
       }),
     ).toThrow(/PK_TIMEZONE/);
+    const withLocation = (PK_LOCATION?: string) =>
+      settingsFromEnv({
+        PK_PUBLIC_URL: 'https://pk.test',
+        PK_ARTIFACT_PUBLIC_KEY: KEY,
+        PK_LOCATION,
+      }).defaultLocation;
+    expect(withLocation()).toBeNull();
+    expect(withLocation('-33.9, 151.2')).toEqual({ latitude: -33.9, longitude: 151.2 });
+    for (const bad of ['Berlin', '52.5', '91, 0', '0, 181'])
+      expect(() => withLocation(bad), bad).toThrow(/PK_LOCATION/);
     expect(() => settingsFromEnv({ PK_PUBLIC_URL: 'http://nas:8470' })).toThrow(
       /PK_ALLOW_INSECURE_HTTP/,
     );

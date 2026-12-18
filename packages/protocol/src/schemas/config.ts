@@ -36,6 +36,13 @@ export const DeviceConfig = Type.Object(
       schedule: Type.Array(ScheduleEntry),
       wakeOnTouch: Type.Boolean(),
       offMode: Type.Union([Type.Literal('black'), Type.Literal('off')]),
+      // Optional: added after agents and controllers shipped without it (docs/02 Decision 21).
+      sun: Type.Optional(
+        Type.Object({
+          follow: Type.Boolean({ description: 'Fade to darkBrightness as the sun sets, and back' }),
+          darkBrightness: Percent,
+        }),
+      ),
     }),
     /** For the controller; agents have no use for it, and may meet a controller without it. */
     video: Type.Optional(
@@ -72,6 +79,15 @@ export const DeviceConfig = Type.Object(
       }),
     ),
     timezone: Type.String({ minLength: 1, description: 'IANA zone, e.g. Europe/Berlin' }),
+    /** Where the panel is, for the sun. Optional like `display.sun`. */
+    location: Type.Optional(
+      Nullable(
+        Type.Object({
+          latitude: Type.Number({ minimum: -90, maximum: 90 }),
+          longitude: Type.Number({ minimum: -180, maximum: 180 }),
+        }),
+      ),
+    ),
     updates: Type.Object({ osWindow: TimeWindow }),
     android: Type.Object({
       hiddenPackages: Type.Array(Type.String()),

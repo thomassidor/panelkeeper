@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Brightness can follow the sun: turn on *Follow the sun* in a panel's settings, and it fades to
+  its brightness after dark as the sun sets, and back as it rises. `PK_LOCATION` sets where new
+  panels are.
+- The brightness schedule fades too, over 15 minutes, instead of changing at once. A brightness
+  set by hand stays until the next fade.
 - A panel's Overview shows the light in the room, on tablets with a light sensor that works. *More
   details* says so when a tablet has none.
 - `PK_LOCAL_ENV` points `deploy:controller`, `deploy:website` and `update:tablets` at a settings

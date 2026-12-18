@@ -1,9 +1,13 @@
 package com.thomassidor.panelkeeper.core
 
+import java.io.File
 import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,9 +64,60 @@ class ProtocolTest {
     @Test
     fun `the schedule decides the brightness`() {
         val config = parseConfig(SAMPLE_CONFIG)
-        fun at(h: Int) = scheduledBrightness(config, ZonedDateTime.now(config.timezone).with(LocalTime.of(h, 0)))
+        fun at(h: Int) = brightnessPlan(config, ZonedDateTime.now(config.timezone).with(LocalTime.of(h, 0)).toInstant()).value
         assertEquals(5, at(2))
         assertEquals(70, at(12))
+    }
+
+    /** The same file packages/protocol and the admin page are tested with. */
+    @Test
+    fun `the brightness agrees with the other implementations`() {
+        val examples = Json.parseToJsonElement(File(System.getProperty("brightnessExamples")).readText()) as JsonArray
+        for (example in examples) {
+            val part = (example as JsonObject).getValue("config") as JsonObject
+            val display = JsonObject((SAMPLE_CONFIG["display"] as JsonObject) + (part["display"] as JsonObject))
+            val config = parseConfig(JsonObject(SAMPLE_CONFIG + part + mapOf("display" to display)))
+            for (plan in example.getValue("plans") as JsonArray) {
+                val (at, value, trend) = (plan as JsonArray).map { it.jsonPrimitive.content }
+                val actual = brightnessPlan(config, OffsetDateTime.parse(at).toInstant())
+                assertEquals(at, value.toInt() to trend.toInt(), actual.value to actual.trend)
+            }
+        }
+    }
+
+    @Test
+    fun `a brightness set by hand stays until the next fade`() {
+        val config = parseConfig(SAMPLE_CONFIG).copy(darkBrightness = 30, location = 52.5 to 13.4)
+        fun at(time: String) = OffsetDateTime.parse("2026-12-21T$time:00+01:00").toInstant()
+        val follower = BrightnessFollower()
+        assertEquals(70, follower.configured(config, null, at("12:00")))
+        follower.byHand(100, config, at("12:00"))
+        assertNull(follower.tick(config, at("14:00")))
+        assertNull(follower.configured(config.copy(name = "other"), config, at("14:00")))
+        assertEquals(96, follower.tick(config, at("15:30"))) // joins the fade in small steps
+        follower.byHand(80, config, at("15:30"))
+        assertNull(follower.tick(config, at("15:31"))) // the rest of this fade
+        assertNull(follower.tick(config, at("20:00")))
+        assertEquals(76, follower.tick(config, at("23:01")))
+        assertEquals(75, follower.configured(config.copy(brightness = 75), config, at("12:00")))
+    }
+
+    @Test
+    fun `the sun's settings may be missing, but not wrong`() {
+        assertNull(parseConfig(SAMPLE_CONFIG).darkBrightness)
+        fun with(sun: String, location: String): DeviceConfig {
+            val display = JsonObject((SAMPLE_CONFIG["display"] as JsonObject) + mapOf("sun" to Json.parseToJsonElement(sun)))
+            return parseConfig(JsonObject(SAMPLE_CONFIG + mapOf("display" to display, "location" to Json.parseToJsonElement(location))))
+        }
+        val off = with("""{"follow":false,"darkBrightness":30}""", "null")
+        assertNull(off.darkBrightness)
+        assertNull(off.location)
+        val on = with("""{"follow":true,"darkBrightness":30}""", """{"latitude":-33.9,"longitude":151}""")
+        assertEquals(30, on.darkBrightness)
+        assertEquals(-33.9 to 151.0, on.location)
+        val issues = runCatching { with("""{"follow":true,"darkBrightness":101}""", """{"latitude":91,"longitude":0}""") }
+            .exceptionOrNull() as InvalidConfig
+        assertEquals(setOf("/display/sun/darkBrightness", "/location/latitude"), issues.issues.map { it.path }.toSet())
     }
 
     @Test
