@@ -8,6 +8,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.cos
+import kotlin.math.ln1p
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -210,4 +211,24 @@ fun brightnessPlan(config: DeviceConfig, now: Instant = Instant.now()): Brightne
     val change = value - before(FADE_MINUTES).first
     val trend = if (abs(change) < 1e-6) 0 else sign(change).toInt()
     return BrightnessPlan((sum / FADE_MINUTES).roundToInt(), trend, window)
+}
+
+/** The most the light in the room takes from the brightness, or adds to it, in points. */
+private const val ROOM_POINTS = 20
+
+/** What the light in the room adds to the brightness, or null if it has no say; packages/protocol `roomShift`. */
+fun roomShift(config: DeviceConfig, lux: Double?): Double? {
+    if (config.roomLight == null || config.darkBrightness == null || config.location == null || lux == null) return null
+    val dark = ln1p(config.roomLight.first)
+    val bright = ln1p(config.roomLight.second)
+    if (bright <= dark) return null
+    val t = ((ln1p(lux.coerceAtLeast(0.0)) - dark) / (bright - dark)).coerceIn(0.0, 1.0)
+    return (2 * t - 1) * ROOM_POINTS
+}
+
+/** The plan's brightness with the room's [shift]; packages/protocol `roomBrightness`. */
+fun roomBrightness(config: DeviceConfig, plan: BrightnessPlan, shift: Double?): Int {
+    if (shift == null || plan.window != null || config.darkBrightness == null) return plan.value
+    val levels = listOf(config.brightness, config.darkBrightness, plan.value)
+    return (plan.value + shift).coerceIn(levels.min().toDouble(), levels.max().toDouble()).roundToInt()
 }

@@ -82,6 +82,11 @@ class ProtocolTest {
                 val actual = brightnessPlan(config, OffsetDateTime.parse(at).toInstant())
                 assertEquals(at, value.toInt() to trend.toInt(), actual.value to actual.trend)
             }
+            for (room in example["room"] as? JsonArray ?: emptyList()) {
+                val (at, lux, value) = (room as JsonArray).map { it.jsonPrimitive.content }
+                val plan = brightnessPlan(config, OffsetDateTime.parse(at).toInstant())
+                assertEquals("$at, $lux lux", value.toInt(), roomBrightness(config, plan, roomShift(config, lux.toDouble())))
+            }
         }
     }
 
@@ -100,6 +105,41 @@ class ProtocolTest {
         assertNull(follower.tick(config, at("20:00")))
         assertEquals(76, follower.tick(config, at("23:01")))
         assertEquals(75, follower.configured(config.copy(brightness = 75), config, at("12:00")))
+    }
+
+    @Test
+    fun `follows the light in the room in small steps`() {
+        val config = parseConfig(SAMPLE_CONFIG).copy(darkBrightness = 30, location = 52.5 to 13.4, roomLight = 2.0 to 47.0)
+        val evening = OffsetDateTime.parse("2026-12-21T20:00:00+01:00").toInstant()
+        val follower = BrightnessFollower()
+        fun tick(lux: Double?): Int? {
+            follower.light(lux)
+            return follower.tick(config, evening)
+        }
+        follower.light(2.0)
+        assertEquals(30, follower.configured(config, null, evening))
+        assertNull(tick(2.0))
+        assertNull(tick(2.5)) // too little to matter
+        val up = List(8) { tick(47.0) }.filterNotNull()
+        assertEquals(50, up.last())
+        assertTrue((listOf(30) + up).zipWithNext().all { (a, b) -> b - a <= 4 })
+        assertEquals(30, List(8) { tick(null) }.filterNotNull().last()) // just the sun
+        follower.byHand(80, config, evening)
+        assertTrue(List(5) { tick(47.0) }.all { it == null })
+    }
+
+    @Test
+    fun `the room's light may be missing or not taught yet, but not wrong`() {
+        assertNull(parseConfig(SAMPLE_CONFIG).roomLight)
+        fun with(light: String): DeviceConfig {
+            val display = JsonObject((SAMPLE_CONFIG["display"] as JsonObject) + mapOf("light" to Json.parseToJsonElement(light)))
+            return parseConfig(JsonObject(SAMPLE_CONFIG + mapOf("display" to display)))
+        }
+        assertEquals(0.0 to 22.5, with("""{"follow":true,"darkLux":0,"brightLux":22.5}""").roomLight)
+        assertNull(with("""{"follow":false,"darkLux":0,"brightLux":22}""").roomLight)
+        assertNull(with("""{"follow":true,"darkLux":null,"brightLux":22}""").roomLight)
+        val issues = runCatching { with("""{"follow":true,"darkLux":-1,"brightLux":null}""") }.exceptionOrNull() as InvalidConfig
+        assertEquals(listOf("/display/light/darkLux"), issues.issues.map { it.path })
     }
 
     @Test

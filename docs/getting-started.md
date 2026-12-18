@@ -97,7 +97,7 @@ under **More**.
 
 **Settings** is where everything that is saved lives: the start page (a Homey dashboard, Home
 Assistant, any web page), zoom, rotation, when the screen turns off, brightness and a night
-schedule, whether the brightness follows the sun, which camera watches for people, the time zone, and the Linux or Android options. Each
+schedule, whether the brightness follows the sun and the light in the room, which camera watches for people, the time zone, and the Linux or Android options. Each
 setting saves as you change it, and reaches the tablet within seconds, or when it comes back online.
 
 <img src="images/panel-settings.png" alt="A panel's Settings tab: a list of sections on the left, and settings as rows with the control on the right" width="720">

@@ -10,6 +10,9 @@ All notable changes are listed here. The format follows
   its brightness after dark as the sun sets, and back as it rises. You choose where the panel
   is on a map, which is part of the controller and loads nothing from elsewhere. `PK_LOCATION` sets
   it for new panels.
+- A panel that follows the sun can adjust to the light in the room as well, if it has a light
+  sensor: turn on *Adjust to the light in the room*, and teach it the room once with the lights on
+  and once with them off.
 - The brightness schedule fades too, over 15 minutes, instead of changing at once. A brightness
   set by hand stays until the next fade.
 - A panel's Overview shows the light in the room, on tablets with a light sensor that works. *More

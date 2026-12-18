@@ -12,9 +12,14 @@ class LightSensor(context: Context) : SensorEventListener {
     var lux: Double? = null
         private set
 
+    private val manager = context.getSystemService(SensorManager::class.java)
+    private val sensor = manager.getDefaultSensor(Sensor.TYPE_LIGHT)
+
+    /** Whether the tablet has one; the first reading may come later. */
+    val exists get() = sensor != null
+
     init {
-        val manager = context.getSystemService(SensorManager::class.java)
-        manager.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { manager.registerListener(this, it, SAMPLING_US) }
+        sensor?.let { manager.registerListener(this, it, SAMPLING_US) }
     }
 
     override fun onSensorChanged(event: SensorEvent) {

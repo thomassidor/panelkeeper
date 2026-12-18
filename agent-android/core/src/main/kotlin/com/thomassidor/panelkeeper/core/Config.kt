@@ -39,6 +39,8 @@ data class DeviceConfig(
     val darkBrightness: Int? = null,
     /** Latitude and longitude in degrees. */
     val location: Pair<Double, Double>? = null,
+    /** The sensor's lux in this room with the lights off and on (`display.light`); null = ignore it. */
+    val roomLight: Pair<Double, Double>? = null,
     val telemetryIntervalS: Int
 )
 
@@ -128,6 +130,16 @@ fun parseConfig(root: JsonObject): DeviceConfig {
             fun degrees(key: String, max: Double) =
                 read("/location/$key", 0.0, "a number from -$max to $max") { el -> num(el)?.doubleOrNull?.takeIf { it in -max..max } }
             degrees("latitude", 90.0) to degrees("longitude", 180.0)
+        },
+        // Optional too (Decision 22).
+        roomLight = if ((root["display"] as? JsonObject)?.get("light") == null) {
+            null
+        } else {
+            fun lux(key: String) = read("/display/light/$key", -1.0, "a number from 0, or null") { el ->
+                if (el is JsonNull) -1.0 else num(el)?.doubleOrNull?.takeIf { it >= 0 }
+            }
+            val levels = lux("darkLux") to lux("brightLux")
+            levels.takeIf { bool("/display/light/follow") && it.first >= 0 && it.second >= 0 }
         },
         telemetryIntervalS = int("/telemetryIntervalS", 10..Int.MAX_VALUE)
     )

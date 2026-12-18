@@ -1698,6 +1698,15 @@ pre.log .error {
 }
 
 /* A panel's location: typed, or chosen on a map. */
+.teach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.teach strong {
+  flex: 0 0 100%;
+}
 .place {
   display: grid;
   gap: 0.5rem;

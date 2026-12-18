@@ -64,6 +64,8 @@ const agents = Array.from({ length: count }, (_, i) => {
           ]
         : undefined,
     touchIntervalS: 20,
+    // A light that is on for five minutes, and off for five; the third tablet has no sensor.
+    light: i === 2 ? undefined : () => (Math.floor(Date.now() / 300_000) % 2 ? 2 : 24),
     // A dashboard on the screen instead of the test pattern, for the first four names.
     screenPicture: demoPicture(name),
   });

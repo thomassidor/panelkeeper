@@ -5,6 +5,8 @@ import {
   brightnessPlan,
   inWindow,
   localMinutes,
+  roomBrightness,
+  roomShift,
   scheduledBrightness,
   sunElevation,
 } from '@panelkeeper/protocol';
@@ -122,6 +124,19 @@ describe('schedule', () => {
     expect(scheduledBrightness({ ...config, display: off }, evening)).toBe(70);
   });
 
+  it('leaves the room out of it unless it is on, taught and measured', () => {
+    const light = { follow: true, darkLux: 2, brightLux: 47 };
+    const shift = (display: object, lux: number | null = 47) =>
+      roomShift({ ...config, display: { ...config.display, light, ...display } }, lux);
+    expect(shift({})).toBeCloseTo(20);
+    expect(shift({}, null)).toBeNull();
+    expect(shift({ light: undefined })).toBeNull();
+    expect(shift({ light: { ...light, follow: false } })).toBeNull();
+    expect(shift({ light: { ...light, darkLux: null } })).toBeNull();
+    expect(shift({ light: { ...light, darkLux: 47 } })).toBeNull();
+    expect(shift({ sun: { follow: false, darkBrightness: 30 } })).toBeNull();
+  });
+
   // The Android agent and the admin page work this out in their own code, and are held to the same
   // examples.
   it('agrees with brightness-examples.json', () => {
@@ -129,6 +144,7 @@ describe('schedule', () => {
     const examples = JSON.parse(readFileSync(file, 'utf8')) as {
       config: Pick<typeof config, 'timezone' | 'location'> & { display: object };
       plans: [iso: string, value: number, trend: number][];
+      room?: [iso: string, lux: number, value: number][];
     }[];
     for (const example of examples) {
       const full = {
@@ -137,6 +153,10 @@ describe('schedule', () => {
       };
       for (const [iso, value, trend] of example.plans)
         expect(brightnessPlan(full, new Date(iso)), iso).toMatchObject({ value, trend });
+      for (const [iso, lux, value] of example.room ?? []) {
+        const plan = brightnessPlan(full, new Date(iso));
+        expect(roomBrightness(full, plan, roomShift(full, lux)), `${iso}, ${lux} lux`).toBe(value);
+      }
     }
   });
 });

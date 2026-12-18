@@ -124,6 +124,44 @@
               "type": "integer"
             }
           }
+        },
+        "light": {
+          "type": "object",
+          "required": [
+            "follow",
+            "darkLux",
+            "brightLux"
+          ],
+          "properties": {
+            "follow": {
+              "description": "Adjust the brightness to the light in the room",
+              "type": "boolean"
+            },
+            "darkLux": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "description": "The sensor's reading with the lights off",
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "brightLux": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "description": "The sensor's reading with the lights on",
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         }
       }
     },

@@ -152,7 +152,10 @@ export class LinuxDriver implements AgentDriver {
       'system.exec',
       'input',
     ];
-    if (this.display.backlight) caps.unshift('display.brightness', 'display.sun');
+    if (this.display.backlight) {
+      caps.unshift('display.brightness', 'display.sun');
+      if (this.lightSensor?.name) caps.push('display.light');
+    }
     if (this.cameras.length) {
       caps.push('camera');
       if (await this.canEncode()) caps.push('camera.h264');

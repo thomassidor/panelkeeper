@@ -221,6 +221,7 @@ describe('Linux agent', () => {
         'display.power',
         'kiosk',
         'screen.capture',
+        'display.light',
         'system.exec',
       ]),
     );

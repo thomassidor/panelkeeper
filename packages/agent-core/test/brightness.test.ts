@@ -74,3 +74,60 @@ describe('following the brightness plan', () => {
     );
   });
 });
+
+describe('adjusting to the light in the room', () => {
+  const lit: DeviceConfig = {
+    ...config,
+    display: { ...config.display, light: { follow: true, darkLux: 2, brightLux: 47 } },
+  };
+  const tick = (f: BrightnessFollower, lux: number | null, time = '20:00') => {
+    f.light(lux);
+    return f.tick(lit, at(time));
+  };
+  /** A panel that has been in a room this bright for a while. */
+  const settled = (lux: number) => {
+    const f = new BrightnessFollower();
+    f.light(lux);
+    const value = f.configured(lit, null, at('20:00'));
+    tick(f, lux);
+    tick(f, lux);
+    return { f, value };
+  };
+
+  it('brightens in small steps when the lamp goes on, and dims when it goes off', () => {
+    const { f, value } = settled(2);
+    expect(value).toBe(30);
+    const up = Array.from({ length: 8 }, () => tick(f, 47));
+    expect(up.filter((v) => v !== null).at(-1)).toBe(50);
+    expect(up.every((v, i) => v === null || v - (up[i - 1] ?? 30) <= 4)).toBe(true);
+    const down = Array.from({ length: 8 }, () => tick(f, 2));
+    expect(down.filter((v) => v !== null).at(-1)).toBe(30);
+  });
+
+  it('is still while the light wavers a little', () => {
+    const { f, value } = settled(20);
+    expect(value).toBe(38);
+    for (const lux of [21, 19, 22, 18, 20, 22]) expect(tick(f, lux)).toBeNull();
+  });
+
+  it('leaves a brightness set by hand alone, and fixed times too', () => {
+    const { f } = settled(2);
+    f.byHand(80, lit, at('20:00'));
+    for (let i = 0; i < 5; i++) expect(tick(f, 47)).toBeNull();
+    const night = new BrightnessFollower();
+    night.light(47);
+    expect(night.configured(lit, null, at('03:00'))).toBe(5);
+  });
+
+  it('goes back to the sun alone without a reading, and does at once what is turned on', () => {
+    const { f } = settled(47);
+    for (let i = 0; i < 5; i++) tick(f, null);
+    expect(f.tick(lit, at('20:00'))).toBeNull();
+    f.light(47);
+    // On again, and an unrelated change after it.
+    expect(f.configured(lit, config, at('20:01'))).toBe(50);
+    f.light(45);
+    expect(f.configured({ ...lit, name: 'other' }, lit, at('20:01'))).toBeNull();
+    expect(f.configured(config, lit, at('20:01'))).toBe(30);
+  });
+});
