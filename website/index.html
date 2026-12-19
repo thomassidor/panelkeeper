@@ -63,6 +63,7 @@
         </a>
         <nav class="nav" aria-label="Sections">
           <a href="#features">Features</a>
+          <a href="#dimming">Brightness</a>
           <a href="#homey">Homey</a>
           <a href="#how">How it works</a>
           <a href="#hardware">Hardware</a>
@@ -172,8 +173,9 @@
               </svg>
               <h3>Brightness that follows the day</h3>
               <p>
-                Each panel fades as the sun sets and back as it rises, and goes as dark as you like
-                at night. The camera can wake the screen when someone walks up to it.
+                Each panel <a href="#dimming">follows the sun and the lamps in its room</a>, and
+                goes as dark as you like at night. The camera can wake the screen when someone walks
+                up.
               </p>
             </article>
             <article class="card feature">
@@ -210,6 +212,200 @@
                 open no network ports, and the admin page works without the internet.
               </p>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="dimming" class="band night">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="eyebrow">Brightness</p>
+            <h2>Bright at noon, and easy on the eyes at night</h2>
+            <p class="lead">
+              A screen that suits a sunny kitchen is a floodlight in a dark one. So a panel follows
+              the sun and the lamps in its room, and fades so slowly that you don't see it happen.
+            </p>
+          </div>
+          <div class="scenes">
+            <figure class="scene scene-day">
+              <div class="wall">
+                <div class="tablet">
+                  <div class="pane">
+                    <img
+                      src="images/dimming-day.jpg"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                      alt="The kitchen panel on a sunlit wall at 12:30, at full daytime brightness"
+                    />
+                  </div>
+                </div>
+              </div>
+              <figcaption>
+                <span class="scene-top"><b>Daylight</b><span>12:30</span><strong>80%</strong></span>
+                As bright as you set it for the day.
+              </figcaption>
+            </figure>
+            <figure class="scene scene-evening">
+              <div class="wall">
+                <div class="tablet">
+                  <div class="pane">
+                    <img
+                      src="images/dimming-evening.jpg"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                      alt="The same panel at 19:40 on a wall in warm lamplight, somewhat dimmer"
+                    />
+                  </div>
+                </div>
+              </div>
+              <figcaption>
+                <span class="scene-top"
+                  ><b>After dark, lamps on</b><span>19:40</span><strong>50%</strong></span
+                >
+                The sun is down, but the room is lit, so it stays a bit brighter.
+              </figcaption>
+            </figure>
+            <figure class="scene scene-late">
+              <div class="wall">
+                <div class="tablet">
+                  <div class="pane">
+                    <img
+                      src="images/dimming-late.jpg"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                      alt="The same panel at 21:45 on a dark wall, dimmed further"
+                    />
+                  </div>
+                </div>
+              </div>
+              <figcaption>
+                <span class="scene-top"
+                  ><b>After dark, lamps off</b><span>21:45</span><strong>30%</strong></span
+                >
+                Someone turned the lamps off, and the panel goes down with them.
+              </figcaption>
+            </figure>
+            <figure class="scene scene-night">
+              <div class="wall">
+                <div class="tablet">
+                  <div class="pane">
+                    <img
+                      src="images/dimming-night.jpg"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                      alt="The same panel at 02:10 in a dark room, barely lit"
+                    />
+                  </div>
+                </div>
+              </div>
+              <figcaption>
+                <span class="scene-top"><b>Night</b><span>02:10</span><strong>5%</strong></span>
+                Just enough to read the time on the way to a glass of water.
+              </figcaption>
+            </figure>
+          </div>
+
+          <figure class="day">
+            <h3>One day in December</h3>
+            <div class="day-plot">
+              <svg
+                viewBox="0 0 1440 100"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Brightness through a day: 5% at night, 30% from 6 in the morning, rising with the sun to 80% by 10, falling from half past 3 to 30% by half past 5, and back to 5% at 23. The light in the room moves it up to 20 points either way, between 30% and 80%."
+              >
+                <path
+                  class="day-area"
+                  d="M0 100 L0 95 L355 95 L360 93 L365 85 L370 77 L375 70 L485 70 L490 69 L495 67 L500 64 L505 62 L510 59 L515 56 L520 54 L525 51 L530 49 L535 46 L540 44 L545 42 L550 39 L555 37 L560 35 L565 32 L570 30 L575 28 L580 26 L585 24 L590 22 L595 21 L600 20 L925 20 L930 21 L935 22 L940 24 L945 26 L950 28 L955 30 L960 32 L965 35 L970 37 L975 39 L980 42 L985 44 L990 46 L995 49 L1000 51 L1005 54 L1010 56 L1015 59 L1020 62 L1025 64 L1030 67 L1035 69 L1040 70 L1375 70 L1380 72 L1385 80 L1390 88 L1395 95 L1440 95 L1440 100Z"
+                />
+                <path
+                  class="day-room"
+                  d="M0 95 L355 95 L360 73 L365 65 L370 57 L375 50 L485 50 L490 49 L495 47 L500 44 L505 42 L510 39 L515 36 L520 34 L525 31 L530 29 L535 26 L540 24 L545 22 L550 20 L975 20 L980 22 L985 24 L990 26 L995 29 L1000 31 L1005 34 L1010 36 L1015 39 L1020 42 L1025 44 L1030 47 L1035 49 L1040 50 L1375 50 L1380 72 L1385 80 L1390 88 L1395 95 L1440 95 L1440 95 L1395 95 L1390 88 L1385 80 L1380 72 L1375 70 L1000 70 L995 69 L990 66 L985 64 L980 62 L975 59 L970 57 L965 55 L960 52 L955 50 L950 48 L945 46 L940 44 L935 42 L930 41 L925 40 L600 40 L595 41 L590 42 L585 44 L580 46 L575 48 L570 50 L565 52 L560 55 L555 57 L550 59 L545 62 L540 64 L535 66 L530 69 L525 70 L375 70 L370 77 L365 85 L360 93 L355 95 L0 95Z"
+                />
+                <path
+                  class="day-line"
+                  d="M0 95 L355 95 L360 93 L365 85 L370 77 L375 70 L485 70 L490 69 L495 67 L500 64 L505 62 L510 59 L515 56 L520 54 L525 51 L530 49 L535 46 L540 44 L545 42 L550 39 L555 37 L560 35 L565 32 L570 30 L575 28 L580 26 L585 24 L590 22 L595 21 L600 20 L925 20 L930 21 L935 22 L940 24 L945 26 L950 28 L955 30 L960 32 L965 35 L970 37 L975 39 L980 42 L985 44 L990 46 L995 49 L1000 51 L1005 54 L1010 56 L1015 59 L1020 62 L1025 64 L1030 67 L1035 69 L1040 70 L1375 70 L1380 72 L1385 80 L1390 88 L1395 95 L1440 95"
+                />
+              </svg>
+              <span class="day-label at-night">5%</span>
+              <span class="day-label at-noon">80%</span>
+              <span class="day-label at-evening">30%</span>
+            </div>
+            <div class="day-axis" aria-hidden="true">
+              <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+            </div>
+            <figcaption>
+              <span class="key key-sun">What the sun and the schedule ask for</span>
+              <span class="key key-room">How far the light in the room can move it</span>
+            </figcaption>
+          </figure>
+
+          <div class="split dim-row">
+            <div class="split-text">
+              <h3>It follows the sun where you live</h3>
+              <p>
+                Pick two brightnesses, one for daylight and one for after dark, and tap the map
+                once. The panel fades between them through dusk and dawn, all year round.
+              </p>
+              <ul class="ticks">
+                <li>The tablet works out the sun itself, also when the controller is away</li>
+                <li>The map is part of the controller, so no map service learns where you live</li>
+                <li>Set hours of your own on top, such as 5% from 23 to 6</li>
+              </ul>
+            </div>
+            <figure>
+              <img
+                class="dim-shot"
+                src="images/dimming-map.png"
+                width="1320"
+                height="1180"
+                loading="lazy"
+                alt="Choosing where the Kitchen panel is: a map of the Netherlands and its neighbours with a pin near Amsterdam, and the buttons Use my location, Cancel and Save"
+              />
+            </figure>
+          </div>
+
+          <div class="split dim-row dim-flip">
+            <div class="split-text">
+              <h3>And the lamps in the room</h3>
+              <p>
+                Many tablets have a light sensor. Teach the panel its room once, with the lights on
+                and with them off, and it goes up to 20% brighter or darker to match, between the
+                two brightnesses you picked.
+              </p>
+              <ul class="ticks">
+                <li>Each panel learns its own wall, because no two sensors read the same</li>
+                <li>Someone walking past doesn't make it flicker</li>
+                <li>Turn it up by hand, and it stays there until the next fade</li>
+                <li>Homey sees the light in the room too, for your Flows</li>
+              </ul>
+              <p class="note">
+                Without a light sensor, a panel follows the sun and your hours alone.
+              </p>
+            </div>
+            <figure class="dim-stack">
+              <img
+                class="dim-shot"
+                src="images/dimming-room.png"
+                width="1432"
+                height="450"
+                loading="lazy"
+                alt="The setting Adjust to the light in the room, turned on, and Teach it this room: 24 lux with the lights on and 2 lux with them off"
+              />
+              <img
+                class="dim-shot"
+                src="images/dimming-overview.png"
+                width="1432"
+                height="714"
+                loading="lazy"
+                alt="The panel's Screen card at 19:40: on at 50%, 20% brighter for the light in the room, fading to 5% from 23:00, with a bar of the brightness through the day"
+              />
+              <figcaption>Teaching it the room, and what the panel says it is doing.</figcaption>
+            </figure>
           </div>
         </div>
       </section>
