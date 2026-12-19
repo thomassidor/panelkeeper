@@ -1004,6 +1004,15 @@
             "da": "Lys i rummet"
           }
         },
+        "button.reload": {
+          "title": {
+            "en": "Reload the page",
+            "nl": "Laad de pagina opnieuw",
+            "de": "Die Seite neu laden",
+            "da": "Genindlæs siden"
+          },
+          "uiQuickAction": false
+        },
         "alarm_generic": {
           "title": {
             "en": "Needs attention",

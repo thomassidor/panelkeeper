@@ -141,6 +141,15 @@ describe('a paired tablet', () => {
     await until(() => d.values.get('onoff') === false);
   });
 
+  it('reloads its page with the button', async () => {
+    const d = await paired(await started());
+    const command = vi.spyOn(d, 'command');
+    const before = triggered('page_loaded').length;
+    await d.use('button.reload', true);
+    expect(command).toHaveBeenCalledWith('kiosk.reload');
+    await until(() => triggered('page_loaded').length > before, 3000, 'page loaded again');
+  });
+
   it('shows its screen and camera as pictures', async () => {
     const d = await paired(await started());
     await until(() => d.pictures.size >= 2, 3000, 'pictures');
