@@ -43,12 +43,21 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 | `welcome.png`                | The welcome page a new tablet shows                   | getting-started, design                       |
 | `homey-widget.png`           | The Homey app's Panels widget, showing the screens    | website, homey-app/README                     |
 | `homey-widget-list.png`      | The same widget as a list, dark, one panel opened     | website                                       |
+| `dimming-map.png`            | Choosing where a panel is, dark                       | website                                       |
+| `dimming-room.png`           | *Adjust to the light in the room* and *Teach it this room*, dark | website                            |
+| `dimming-overview.png`       | The Overview's Screen card at 19:40, dark             | website                                       |
+
+The three `dimming-*.png` are of one panel, at a window width of 760 px and with the demo's clock at
+19:40 on 15 December: in Amsterdam, 80% by day, 30% after dark, 5% from 23:00 to 06:00, taught 24 lux
+with the lights on and 2 with them off, and reading 24. The website's chart of a day is drawn from
+`brightnessPlan` and `roomBrightness` (`packages/protocol/src/schedule.ts`) with the same settings.
 
 Not screenshots:
 
 | File                                        | What                                                                                           |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `architecture.svg`, `architecture-dark.svg` | The diagram in the README, for GitHub's light and dark themes                                  |
+| `dimming-day.jpg`, `-evening`, `-late`, `-night` | The kitchen dashboard at four times, for the website: [dashboards.html](../../tools/simulator/screens/README.md) at `#kitchen@12:30,off`, `@19:40`, `@21:45,off` and `@02:10,off` |
 | `social-preview.png`                        | 1280 × 640, for the repository's social preview (GitHub: Settings → General → Social preview) |
 | `social-preview.jpg`                        | The same at 1200 × 630, the website's link preview (`og:image`)                                |
 

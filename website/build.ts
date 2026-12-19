@@ -39,6 +39,13 @@ export const siteFiles: Record<string, string> = {
   'images/social-preview.jpg': 'docs/images/social-preview.jpg',
   'images/homey-widget.png': 'docs/images/homey-widget.png',
   'images/homey-widget-list.png': 'docs/images/homey-widget-list.png',
+  'images/dimming-day.jpg': 'docs/images/dimming-day.jpg',
+  'images/dimming-evening.jpg': 'docs/images/dimming-evening.jpg',
+  'images/dimming-late.jpg': 'docs/images/dimming-late.jpg',
+  'images/dimming-night.jpg': 'docs/images/dimming-night.jpg',
+  'images/dimming-map.png': 'docs/images/dimming-map.png',
+  'images/dimming-room.png': 'docs/images/dimming-room.png',
+  'images/dimming-overview.png': 'docs/images/dimming-overview.png',
   'images/screens/kitchen.jpg': 'tools/simulator/screens/kitchen.jpg',
   'images/screens/hallway.jpg': 'tools/simulator/screens/hallway.jpg',
   // Pictures for posts elsewhere, linked by address: docs/promo/README.md.

@@ -255,7 +255,8 @@
   </head>
   <body class="kitchen">
     <script>
-      const which = location.hash.slice(1) || 'kitchen';
+      // #kitchen, or with another time and the lamps off: #kitchen@21:45,off (the website's pictures).
+      const [which = 'kitchen', time, lamps] = location.hash.slice(1).split(/[@,]/).filter(Boolean);
       document.body.className = which;
       const icon = {
         sun: (c = '#FFC94A') =>
@@ -334,7 +335,20 @@
       <div class="sub"><span>${icon.alarm('#E0B26B')}Next alarm Wed 06:45</span><span>${icon.temp('#8FA3B8')}18.5°</span><span>${icon.bulb('#5A6472')}Curtains open</span></div>
     </div>`,
       };
-      document.body.innerHTML = pages[which];
+      let page = pages[which];
+      if (time)
+        page = page
+          .replace('12:30', '42:00')
+          .replace('Oven · porridge', 'Dishwasher')
+          .replace('03:05', '18:20')
+          .replace('>Tea<', '>Washing machine<')
+          .replaceAll('07:42', time);
+      if (lamps === 'off')
+        page = page
+          .replaceAll('class="tile on"', 'class="tile off"')
+          .replaceAll(icon.bulb('#E9592C'), icon.bulb('#B9AEA3'))
+          .replace(/<small>\d+ %/g, '<small>Off');
+      document.body.innerHTML = page;
     </script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 # The website
 
-Panelkeeper's one-page website: what it is, the admin page, the Homey app, how it fits together,
+Panelkeeper's one-page website: what it is, how the brightness follows the day, the admin page, the Homey app, how it fits together,
 the tablets it runs on, the demo and the guides. Every guide link goes to the docs on GitHub, so
 the site has nothing of its own to keep up to date but this page.
 
