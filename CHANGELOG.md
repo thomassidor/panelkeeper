@@ -17,6 +17,7 @@ All notable changes are listed here. The format follows
   set by hand stays until the next fade.
 - A panel's Overview shows the light in the room, on tablets with a light sensor that works. *More
   details* says so when a tablet has none.
+- Homey app: each panel has a *Reload the page* button, so it takes no Flow.
 - Homey app: a panel with a light sensor that works shows the light in the room, in lux, and Flows
   can use it.
 - A 12- or 24-hour clock for the admin page, under *Settings*, *General*. *Automatic* writes times

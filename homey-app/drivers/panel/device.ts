@@ -299,6 +299,7 @@ export default class PanelDevice extends Homey.Device {
     for (const c of capabilitiesFor(panel)) if (!this.hasCapability(c)) await this.addCapability(c);
     this.listen('onoff', (on: boolean) => this.setScreen(on));
     this.listen('dim', (dim: number) => this.setBrightness(dim * 100));
+    this.listen('button.reload', () => this.command('kiosk.reload'));
     if (panel.capabilities.includes('screen.capture'))
       await this.showCamera('screen', this.homey.__('camera.screen'), 'screen');
     for (const { id, label } of panel.cameras) {
