@@ -45,6 +45,8 @@ Pair view `list_devices` → `GET /api/v1/devices` → one Homey device per tabl
 | `measure_luminance`, titled "Light in the room" | `state.screen.lightLux`, in lux. Added once the panel reports a reading; a rough number, to compare a panel only with itself (`02-protocol.md` Decision 20) |
 | `alarm_generic`, titled "Needs attention" | On while the page fails to load (`state.kiosk.loaded` false with a `lastError`), and after an `agent.updateFailed` event until an `agent.updating` event or another `agentVersion` (Decision 17). Added to every panel with `kiosk` |
 | `button.reload`, titled "Reload the page" | → `kiosk.reload`. Added to every panel with `kiosk`. Not the quick action, so a tap on the device's tile still turns the screen on or off |
+| `button.own_page`, titled "Show its own page" | → `kiosk.loadUrl` with `config.kiosk.url`; ends *Show a page for N minutes*. Added with `button.reload` |
+| `button.clear_cache`, `button.maintenance`, `button.reboot` | → `kiosk.clearCache` and a hard reload; `kiosk.maintenance` for 10 minutes (only panels that report it: Android); `device.reboot`. Maintenance actions, so they are in the device's settings and not a stray tap away |
 | `alarm_motion` | The `person` event: on when someone comes, off once nobody has been seen for 10 seconds (Decision 12). Added to every panel with a camera; it only changes while person detection is on |
 
 `setUnavailable(<message>)` with the messages in §1; `setAvailable()` once the panel is online and the controller reachable.

@@ -64,11 +64,15 @@ describe('capabilities', () => {
       'alarm_battery',
       'panel_charging',
       'button.reload',
+      'button.own_page',
+      'button.clear_cache',
     ]);
     expect(capabilitiesFor(info({ capabilities: ['kiosk'], state: null }))).toEqual([
       'panel_url',
       'alarm_generic',
       'button.reload',
+      'button.own_page',
+      'button.clear_cache',
     ]);
     const warm = info();
     warm.state!.battery!.temperatureC = 31;

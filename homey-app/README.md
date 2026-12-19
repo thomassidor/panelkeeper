@@ -37,7 +37,9 @@ cd homey-app && homey app install
 Each tablet is a device with:
 
 - the screen on/off and its brightness (`onoff`, `dim`);
-- a button that reloads its page;
+- buttons that reload its page and bring back its own page;
+- maintenance actions in the device's settings: clear the cache, restart the panel, and let people
+  leave the kiosk for 10 minutes (Android);
 - battery level, low battery and charging;
 - the light in the room in lux, on tablets with a light sensor that works;
 - the screen as a picture, and each camera as live video where the controller has live video on

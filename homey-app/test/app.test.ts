@@ -150,6 +150,38 @@ describe('a paired tablet', () => {
     await until(() => triggered('page_loaded').length > before, 3000, 'page loaded again');
   });
 
+  it('goes back to its own page with the button, also from a page shown for a while', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await env.api(`/api/v1/devices/${a.deviceId}/config`, {
+      method: 'PATCH',
+      json: { kiosk: { url: 'http://127.0.0.1/own' } },
+    });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/own', 3000, 'own page');
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 5 });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/doorbell', 3000, 'shown');
+    await d.use('button.own_page', true);
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/own', 3000, 'own page again');
+    expect(d.getStoreValue('showUntil')).toBeNull();
+  });
+
+  it('has maintenance actions, and only Android lets people leave the kiosk', async () => {
+    const d = await paired(await started(1, 'android'));
+    const command = vi.spyOn(d, 'command').mockResolvedValue();
+    await d.use('button.clear_cache', true);
+    await d.use('button.maintenance', true);
+    await d.use('button.reboot', true);
+    expect(command.mock.calls).toEqual([
+      ['kiosk.clearCache'],
+      ['kiosk.reload', { hard: true }],
+      ['kiosk.maintenance', { minutes: 10 }],
+      ['device.reboot'],
+    ]);
+    const linux = await paired(await started(2));
+    expect(linux.hasCapability('button.maintenance')).toBe(false);
+    expect(linux.hasCapability('button.reboot')).toBe(true);
+  });
+
   it('shows its screen and camera as pictures', async () => {
     const d = await paired(await started());
     await until(() => d.pictures.size >= 2, 3000, 'pictures');

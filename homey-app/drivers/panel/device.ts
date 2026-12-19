@@ -16,6 +16,8 @@ type Source = 'screen' | 'camera';
 
 /** How many pictures from Flow actions stay; older ones are let go. */
 const KEEP_PICTURES = 10;
+/** How long the maintenance action lets people leave the kiosk, as on the admin page. */
+const MAINTENANCE_MINUTES = 10;
 
 /** A panel as the Panels widget shows it. */
 export interface PanelSummary {
@@ -300,6 +302,15 @@ export default class PanelDevice extends Homey.Device {
     this.listen('onoff', (on: boolean) => this.setScreen(on));
     this.listen('dim', (dim: number) => this.setBrightness(dim * 100));
     this.listen('button.reload', () => this.command('kiosk.reload'));
+    this.listen('button.own_page', async () => {
+      await this.stopShowing();
+      await this.showOwnPage();
+    });
+    this.listen('button.clear_cache', () => this.clearCache());
+    this.listen('button.maintenance', () =>
+      this.command('kiosk.maintenance', { minutes: MAINTENANCE_MINUTES }),
+    );
+    this.listen('button.reboot', () => this.command('device.reboot'));
     if (panel.capabilities.includes('screen.capture'))
       await this.showCamera('screen', this.homey.__('camera.screen'), 'screen');
     for (const { id, label } of panel.cameras) {
