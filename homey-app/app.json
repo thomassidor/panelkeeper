@@ -1013,6 +1013,60 @@
           },
           "uiQuickAction": false
         },
+        "button.own_page": {
+          "title": {
+            "en": "Show its own page",
+            "nl": "Toon de eigen pagina",
+            "de": "Die eigene Seite anzeigen",
+            "da": "Vis dens egen side"
+          },
+          "uiQuickAction": false
+        },
+        "button.clear_cache": {
+          "maintenanceAction": true,
+          "title": {
+            "en": "Clear the cache and reload the page",
+            "nl": "Wis de cache en laad de pagina opnieuw",
+            "de": "Den Cache leeren und die Seite neu laden",
+            "da": "Ryd cachen og genindlæs siden"
+          },
+          "desc": {
+            "en": "For when a page shows something old after it changed.",
+            "nl": "Voor als een pagina na een wijziging nog iets ouds toont.",
+            "de": "Für den Fall, dass eine Seite nach einer Änderung noch einen veralteten Stand anzeigt.",
+            "da": "Til når en side stadig viser noget gammelt, efter den er ændret."
+          }
+        },
+        "button.maintenance": {
+          "maintenanceAction": true,
+          "title": {
+            "en": "Let people leave the kiosk for 10 minutes",
+            "nl": "Laat mensen de kiosk 10 minuten verlaten",
+            "de": "Verlassen des Kiosks für 10 Minuten erlauben",
+            "da": "Lad folk forlade kiosken i 10 minutter"
+          },
+          "desc": {
+            "en": "So someone can use Android's settings on the tablet. Then the kiosk comes back by itself.",
+            "nl": "Zodat iemand de instellingen van Android op de tablet kan gebruiken. Daarna komt de kiosk vanzelf terug.",
+            "de": "Damit jemand die Android-Einstellungen am Tablet benutzen kann. Danach kommt der Kiosk von selbst zurück.",
+            "da": "Så nogen kan bruge Androids indstillinger på tabletten. Derefter vender kiosken selv tilbage."
+          }
+        },
+        "button.reboot": {
+          "maintenanceAction": true,
+          "title": {
+            "en": "Restart the panel",
+            "nl": "Herstart het paneel",
+            "de": "Das Panel neu starten",
+            "da": "Genstart panelet"
+          },
+          "desc": {
+            "en": "It is back in about a minute.",
+            "nl": "Het is na ongeveer een minuut terug.",
+            "de": "Es ist nach etwa einer Minute wieder da.",
+            "da": "Det er tilbage efter cirka et minut."
+          }
+        },
         "alarm_generic": {
           "title": {
             "en": "Needs attention",

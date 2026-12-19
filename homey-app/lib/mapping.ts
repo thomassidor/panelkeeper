@@ -16,7 +16,9 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
     ...(panel.state?.screen?.lightLux != null ? ['measure_luminance'] : []),
     // A motion sensor once it can see people: on the panel, or on the controller for it.
     ...(panel.cameras.length ? ['alarm_motion'] : []),
-    ...(can('kiosk') ? ['button.reload'] : []),
+    ...(can('kiosk') ? ['button.reload', 'button.own_page', 'button.clear_cache'] : []),
+    ...(can('kiosk.maintenance') ? ['button.maintenance'] : []),
+    ...(can('device.reboot') ? ['button.reboot'] : []),
   ];
 }
 
