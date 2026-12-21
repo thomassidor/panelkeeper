@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { formatPublicKey } from '@panelkeeper/protocol';
 import { demoPicture, FakeAgent } from '@panelkeeper/simulator';
 import { buildController } from '../src/app.ts';
-import { hashSecret } from '../src/crypto.ts';
+import { hashPassword } from 'keeperkit/auth';
 import { settingsFromEnv } from '../src/settings.ts';
 import { signingKeyFile } from './local-config.ts';
 
@@ -36,7 +36,7 @@ const settings = settingsFromEnv({
   PK_RTSP_PORT: process.env.PK_RTSP_PORT ?? '8554',
   PK_DATA_DIR: ':memory:',
   PK_LOG_LEVEL: process.env.PK_LOG_LEVEL ?? 'warn',
-  PK_ADMIN_PASSWORD_HASH: await hashSecret(password),
+  PK_ADMIN_PASSWORD_HASH: await hashPassword(password),
   PK_ARTIFACT_PUBLIC_KEY: updateKey(),
 });
 const controller = buildController(settings);

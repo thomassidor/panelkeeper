@@ -6,6 +6,16 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- The admin login, its sessions, and API and enrollment tokens use keeperkit, the sign-in library
+  of the project's other apps. API tokens, setup codes and logged-in panels keep working.
+  - `hash-password` makes a scrypt hash. An argon2 `PK_ADMIN_PASSWORD_HASH` still works for now, with
+    a warning at start: make a new one, because a later release stops reading it.
+  - After a wrong password that address waits before it may try again (1 s, doubling up to 30 s),
+    and the login page says how long; a few logins are checked at once instead of one.
+  - Panels' secrets are kept as their SHA-256, which is as safe for 32 random bytes and makes
+    connecting cheap. Each panel's is changed over at its next connect.
+  - API token ids and setup code ids in the API are now numbers (as strings).
+
 - Brightness can follow the sun: turn on *Follow the sun* in a panel's settings, and it fades to
   its brightness after dark as the sun sets, and back as it rises. You choose where the panel
   is on a map, which is part of the controller and loads nothing from elsewhere. `PK_LOCATION` sets

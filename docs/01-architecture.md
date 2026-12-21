@@ -89,8 +89,8 @@ A command that changes something config also covers is a temporary override, unl
 ## Security model
 
 - **Enrollment tokens** (shown as *setup codes*) are made in the admin UI and embedded in the USB stick or QR code. They expire after 24 h and are single-use by default (up to 720 h and 100 uses).
-- At enrollment the agent exchanges the token for a **device ID + device secret** (32 random bytes). The secret is stored on the device (Linux: `/etc/panelkeeper/device.json`, mode 600; Android: encrypted with an Android Keystore key) and as an argon2id hash in the controller.
-- **API tokens** for the Homey app and scripts; the admin UI logs in with a password (argon2id) and a session cookie.
+- At enrollment the agent exchanges the token for a **device ID + device secret** (32 random bytes). The secret is stored on the device (Linux: `/etc/panelkeeper/device.json`, mode 600; Android: encrypted with an Android Keystore key) and as its SHA-256 in the controller.
+- **API tokens** for the Homey app and scripts; the admin UI logs in with a password (scrypt) and a session cookie.
 - **Signed updates:** each installation makes its own Ed25519 key (`pnpm signing-key`), kept only on the machine that builds releases (`secrets/signing.key`). The controller checks every upload against `PK_ARTIFACT_PUBLIC_KEY`. Linux tablets check again with the public key the installer put in `/opt/panelkeeper/update-key.pem`, and refuse unsigned or mismatched updates. Android tablets rely on Android's own check that an update has the same signing certificate as the installed app.
 - `system.exec` (Linux only) is off unless a device's config allows it.
 - Commands go to an audit log (who, what, when, result). Left out: snapshots and stream start/stop the controller sends for viewers, and remote-touch moves and lifts. Typed text is logged only as its length.

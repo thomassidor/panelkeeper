@@ -10,7 +10,7 @@ export function registerAgentRoutes(app: FastifyInstance, c: Controller): void {
   app.post('/agent/enroll', async (req, reply) => {
     const parsed = validateEnrollRequest(req.body);
     if (!parsed.ok) throw new HttpError(400, 'invalid_request', formatIssues(parsed.errors));
-    const { deviceId, deviceSecret } = await c.devices.enroll(parsed.value);
+    const { deviceId, deviceSecret } = c.devices.enroll(parsed.value);
     return reply.code(201).send({
       deviceId,
       deviceSecret,

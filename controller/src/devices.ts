@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import {
   DEFAULT_CONFIG,
   EnrollErrorCode,
@@ -9,7 +8,7 @@ import {
   type EnrollRequest,
   type Platform,
 } from '@panelkeeper/protocol';
-import { hashSecret, newToken, tokenHash } from './crypto.ts';
+import { newDeviceSecret, secretDigest } from './crypto.ts';
 import { HttpError } from './errors.ts';
 import { isPlainObject, mergePatch } from './merge-patch.ts';
 import type { Settings } from './settings.ts';
@@ -46,7 +45,7 @@ export function patchConfig(current: DeviceConfig, patch: unknown): DeviceConfig
 }
 
 export interface NewEnrollmentToken {
-  /** The token's SHA-256 hash: identifies it in the API without revealing it. */
+  /** Identifies the token in the API without revealing it. */
   id: string;
   token: string;
   expiresAt: string;
@@ -74,79 +73,86 @@ export class DeviceService {
     if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100) {
       throw new HttpError(400, 'invalid_request', 'maxUses must be 1–100');
     }
-    const token = newToken('pk_enr_');
-    const id = tokenHash(token);
-    const expiresAt = new Date(Date.now() + ttl * 3_600_000).toISOString();
-    this.store.insertEnrollmentToken({
-      tokenHash: id,
-      expiresAt,
+    const { token, info } = this.store.tokens.create({
+      kind: 'enroll',
+      name: opts.label,
+      scope: opts.platform,
+      hours: ttl,
       maxUses,
-      label: opts.label,
-      platform: opts.platform,
     });
-    return { id, token, expiresAt };
+    return { id: String(info.id), token, expiresAt: info.expiresAt! };
   }
 
   /** Exchanges an enrollment token for device credentials (docs/02-protocol.md §1.1). */
-  async enroll(req: EnrollRequest): Promise<{ deviceId: string; deviceSecret: string }> {
-    const hash = tokenHash(req.enrollmentToken);
-    const token = this.store.getEnrollmentToken(hash);
-    if (!token) throw new HttpError(401, EnrollErrorCode.InvalidToken, 'Unknown enrollment token');
-    if (token.platform !== req.platform) {
-      throw new HttpError(
-        401,
-        EnrollErrorCode.InvalidToken,
-        `This token is for ${token.platform} devices`,
-      );
-    }
-    if (Date.parse(token.expiresAt) < Date.now() || token.useCount >= token.maxUses) {
-      throw usedUp();
-    }
+  enroll(req: EnrollRequest): { deviceId: string; deviceSecret: string } {
     const deviceId = `dev_${ulid()}`;
-    const deviceSecret = randomBytes(32).toString('base64');
-    const secretHash = await hashSecret(deviceSecret);
-    const name = req.name ?? token.label ?? deviceId;
-    const config = withDefaults<DeviceConfig>(
-      {
-        name,
-        timezone: this.settings.defaultTimezone,
-        location: this.settings.defaultLocation,
-        kiosk: { url: `${this.settings.publicUrl}/welcome` },
-      },
-      DEFAULT_CONFIG,
-    );
-    this.store.transaction(() => {
-      // Re-check inside the transaction so two devices can't both use the last use.
-      const fresh = this.store.getEnrollmentToken(hash)!;
-      if (fresh.useCount >= fresh.maxUses) {
-        throw usedUp();
-      }
+    const deviceSecret = newDeviceSecret();
+    const label = this.store.transaction(() => {
+      // One use of the token, in the same transaction as the device, so a refused device uses none.
+      const token = this.store.tokens.consume(req.enrollmentToken, {
+        kind: 'enroll',
+        scope: req.platform,
+      });
+      if (!token) throw this.refusal(req);
+      const name = req.name ?? token.name ?? deviceId;
       this.store.insertDevice({
         id: deviceId,
         name,
         platform: req.platform,
         model: req.hardware.model,
         serial: req.hardware.serial,
-        secretHash,
+        secretHash: secretDigest(deviceSecret),
         agentVersion: req.agentVersion,
       });
-      this.store.putConfig(deviceId, 1, config);
-      this.store.useEnrollmentToken(hash, deviceId);
+      this.store.putConfig(
+        deviceId,
+        1,
+        withDefaults<DeviceConfig>(
+          {
+            name,
+            timezone: this.settings.defaultTimezone,
+            location: this.settings.defaultLocation,
+            kiosk: { url: `${this.settings.publicUrl}/welcome` },
+          },
+          DEFAULT_CONFIG,
+        ),
+      );
+      this.store.setEnrolledDevice(token.id, deviceId);
+      return token.name;
     });
     this.store.audit({
       actor: 'enrollment',
       deviceId,
       action: 'device.enroll',
-      params: { label: token.label, platform: req.platform, hardware: req.hardware },
+      params: { label, platform: req.platform, hardware: req.hardware },
     });
     return { deviceId, deviceSecret };
   }
 
+  /** Why an enrollment token was refused: unknown (or deleted), for another platform, or used up. */
+  private refusal(req: EnrollRequest): HttpError {
+    const known =
+      typeof req.enrollmentToken === 'string'
+        ? this.store.enrollmentTokenByHash(this.store.tokens.hashOf(req.enrollmentToken))
+        : null;
+    if (!known || known.revoked)
+      return new HttpError(401, EnrollErrorCode.InvalidToken, 'Unknown enrollment token');
+    if (known.platform !== req.platform) {
+      return new HttpError(
+        401,
+        EnrollErrorCode.InvalidToken,
+        `This token is for ${known.platform} devices`,
+      );
+    }
+    return usedUp();
+  }
+
   createApiToken(name: string): { id: string; token: string } {
-    if (!name.trim()) throw new HttpError(400, 'invalid_request', 'name is required');
-    const id = `tok_${ulid()}`;
-    const token = newToken('pk_api_');
-    this.store.insertApiToken(id, name.trim(), tokenHash(token));
-    return { id, token };
+    const n = name.trim();
+    if (!n) throw new HttpError(400, 'invalid_request', 'name is required');
+    if (n.length > 80)
+      throw new HttpError(400, 'invalid_request', 'name must be at most 80 characters');
+    const { token, info } = this.store.tokens.create({ kind: 'api', name: n }, 'admin');
+    return { id: String(info.id), token };
   }
 }

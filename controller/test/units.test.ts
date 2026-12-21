@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, type DeviceConfig } from '@panelkeeper/protocol';
-import { hashSecret, tokenHash, verifySecret } from '../src/crypto.ts';
+import { digestMatches, secretDigest, verifyArgon2 } from '../src/crypto.ts';
 import { isOlderVersion } from '../src/deployments.ts';
 import { DeviceService, patchConfig, withDefaults } from '../src/devices.ts';
 import { EventBus } from '../src/events.ts';
 import { mergePatch } from '../src/merge-patch.ts';
 import { settingsFromEnv } from '../src/settings.ts';
-import { Store } from '../src/store.ts';
+import { MIGRATIONS, Store } from '../src/store.ts';
+import { argon2Hash } from './helpers.ts';
 
 const KEY = `ed25519:${generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64')}`;
 
@@ -64,16 +65,32 @@ describe('config merge', () => {
 });
 
 describe('secrets', () => {
-  it('hashes with argon2id and verifies', async () => {
-    const phc = await hashSecret('s3cret');
-    expect(phc).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
-    expect(await verifySecret('s3cret', phc)).toBe(true);
-    expect(await verifySecret('nope', phc)).toBe(false);
-    expect(await verifySecret('s3cret', 'garbage')).toBe(false);
+  it('keeps a device secret as its SHA-256', () => {
+    const digest = secretDigest('s3cret');
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(digestMatches('s3cret', digest)).toBe(true);
+    expect(digestMatches('nope', digest)).toBe(false);
+    expect(digestMatches('s3cret', 'garbage')).toBe(false);
+  });
+
+  it('still verifies argon2id hashes earlier releases stored', async () => {
+    const phc = await argon2Hash('s3cret');
+    expect(await verifyArgon2('s3cret', phc)).toBe(true);
+    expect(await verifyArgon2('nope', phc)).toBe(false);
+    expect(await verifyArgon2('s3cret', 'garbage')).toBe(false);
   });
 });
 
 describe('enrollment token lifecycle', () => {
+  /** What `f` throws. */
+  const refused = (f: () => unknown): unknown => {
+    try {
+      f();
+    } catch (err) {
+      return err;
+    }
+    throw new Error('it was not refused');
+  };
   const settings = settingsFromEnv({
     PK_PUBLIC_URL: 'https://pk.test',
     PK_ARTIFACT_PUBLIC_KEY: KEY,
@@ -85,28 +102,70 @@ describe('enrollment token lifecycle', () => {
     agentVersion: '0',
   });
 
-  it('honours maxUses and expiry, and stores only the hash', async () => {
+  it('honours maxUses and expiry, and stores only the hash', () => {
     const store = new Store(':memory:');
     const svc = new DeviceService(store, settings);
     const { token } = svc.createEnrollmentToken({ label: 'Hall', platform: 'linux', maxUses: 2 });
-    expect(store.getEnrollmentToken(tokenHash(token))?.maxUses).toBe(2);
-    expect(JSON.stringify(store.db.prepare('SELECT * FROM enrollment_tokens').all())).not.toContain(
-      token,
-    );
+    expect(store.listEnrollmentTokens()[0]).toMatchObject({ label: 'Hall', maxUses: 2 });
+    expect(JSON.stringify(store.db.prepare('SELECT * FROM tokens').all())).not.toContain(token);
 
-    const first = await svc.enroll(req(token));
+    expect(refused(() => svc.enroll({ ...req(token), platform: 'android' }))).toMatchObject({
+      status: 401,
+      message: 'This token is for linux devices',
+    });
+    expect(refused(() => svc.enroll(req('pk_enr_unknown')))).toMatchObject({ status: 401 });
+    const first = svc.enroll(req(token));
     expect(store.getDevice(first.deviceId)?.name).toBe('Hall');
+    expect(store.getDevice(first.deviceId)?.secretHash).toBe(secretDigest(first.deviceSecret));
+    expect(store.listEnrollmentTokens()[0]).toMatchObject({
+      useCount: 1,
+      usedByDeviceId: first.deviceId,
+    });
     expect(store.getConfig(first.deviceId)?.config.kiosk.url).toBe('https://pk.test/welcome');
-    await svc.enroll(req(token));
-    await expect(svc.enroll(req(token))).rejects.toMatchObject({ status: 410 });
+    svc.enroll(req(token));
+    expect(refused(() => svc.enroll(req(token)))).toMatchObject({ status: 410 });
 
     const { token: old } = svc.createEnrollmentToken({ label: 'Old', platform: 'linux' });
     store.db
-      .prepare('UPDATE enrollment_tokens SET expires_at = ? WHERE token_hash = ?')
-      .run(new Date(Date.now() - 1000).toISOString(), tokenHash(old));
-    await expect(svc.enroll(req(old))).rejects.toMatchObject({ status: 410 });
+      .prepare('UPDATE tokens SET expires_at = ? WHERE token_hash = ?')
+      .run(new Date(Date.now() - 1000).toISOString(), store.tokens.hashOf(old));
+    expect(refused(() => svc.enroll(req(old)))).toMatchObject({ status: 410 });
     store.close();
   });
+
+  it('moves the tokens of an earlier release to keeperkit, still working', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pk-'));
+    try {
+      const file = join(dir, 'panelkeeper.db');
+      const db = new DatabaseSync(file);
+      for (const sql of MIGRATIONS.slice(0, 3)) db.exec(sql);
+      db.exec('PRAGMA user_version = 3');
+      const at = new Date().toISOString();
+      const later = new Date(Date.now() + 3_600_000).toISOString();
+      db.prepare(
+        'INSERT INTO api_tokens (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)',
+      ).run('tok_1', 'homey', secretDigest('pk_api_old'), at);
+      db.prepare(
+        `INSERT INTO enrollment_tokens (token_hash, created_at, expires_at, max_uses, use_count, label, platform)
+         VALUES (?, ?, ?, 2, 1, 'Hall', 'linux')`,
+      ).run(secretDigest('pk_enr_old'), at, later);
+      db.close();
+
+      const store = new Store(dir);
+      expect(store.tokens.find('pk_api_old', { kind: 'api' })).toMatchObject({ name: 'homey' });
+      expect(store.listApiTokens()).toMatchObject([{ name: 'homey', revokedAt: null }]);
+      expect(store.listEnrollmentTokens()).toMatchObject([
+        { label: 'Hall', platform: 'linux', maxUses: 2, useCount: 1, active: true },
+      ]);
+      const svc = new DeviceService(store, settings);
+      const device = svc.enroll(req('pk_enr_old'));
+      expect(store.getDevice(device.deviceId)?.name).toBe('Hall');
+      expect(refused(() => svc.enroll(req('pk_enr_old')))).toMatchObject({ status: 410 });
+      store.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000); // a database on disk: slow where fsync is
 
   it('validates ttl and maxUses', () => {
     const svc = new DeviceService(new Store(':memory:'), settings);
@@ -239,7 +298,7 @@ describe('database backups', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pk-'));
     try {
       const store = new Store(join(dir, 'data'));
-      store.insertApiToken('tok_1', 'homey', 'h');
+      store.tokens.create({ kind: 'api', name: 'homey' });
       for (let day = 1; day <= 9; day++) {
         store.backup(join(dir, 'b'), 7, new Date(Date.UTC(2026, 0, day)));
       }
@@ -249,7 +308,7 @@ describe('database backups', () => {
       expect(files[0]).toBe('panelkeeper-2026-01-03.db');
 
       const snapshot = new DatabaseSync(join(dir, 'b', 'panelkeeper-2026-01-09.db'));
-      expect(snapshot.prepare('SELECT name FROM api_tokens').all()).toEqual([{ name: 'homey' }]);
+      expect(snapshot.prepare('SELECT name FROM tokens').all()).toEqual([{ name: 'homey' }]);
       snapshot.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

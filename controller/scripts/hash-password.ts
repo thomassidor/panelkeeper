@@ -1,8 +1,8 @@
 // pnpm --filter @panelkeeper/controller hash-password
-// Asks for the admin password (not shown) and prints an argon2id hash for PK_ADMIN_PASSWORD_HASH
-// (and the docker-compose-escaped form). The password is never an argument, so it stays out of
+// Asks for the admin password (not shown) and prints its hash for PK_ADMIN_PASSWORD_HASH
+// (keeperkit's scrypt hash, the same as `keeperkit password` prints). The password is never an argument, so it stays out of
 // shell history and process lists. Without a terminal it reads one line from stdin.
-import { hashSecret } from '../src/crypto.ts';
+import { hashPassword } from 'keeperkit/auth';
 import { askHidden as ask } from './local-config.ts';
 
 if (process.argv.length > 2) {
@@ -18,10 +18,8 @@ if (process.stdin.isTTY && (await ask('Once more: ')) !== password) {
   console.error('The two passwords differ.');
   process.exit(2);
 }
-const hash = await hashSecret(password);
-// Single quotes stop Docker Compose from expanding the $ signs in an env_file.
-console.log(`\nFor deploy/controller.env:\nPK_ADMIN_PASSWORD_HASH='${hash}'`);
+const hash = await hashPassword(password);
+// The hash has no $ signs, so it goes into an env_file or docker-compose.yml as it is.
 console.log(
-  '\nOr directly under environment: in docker-compose.yml, where every $ must be doubled:',
+  `\nFor deploy/controller.env, or under environment: in docker-compose.yml:\nPK_ADMIN_PASSWORD_HASH=${hash}`,
 );
-console.log(`PK_ADMIN_PASSWORD_HASH: '${hash.replaceAll('$', '$$$$')}'`);

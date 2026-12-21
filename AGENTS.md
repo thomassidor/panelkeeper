@@ -84,7 +84,10 @@ too ([docs/design.md](docs/design.md) §4).
 
 - TypeScript (strict) on Node.js 24 LTS for the controller, Linux agent, simulator and protocol.
   The Homey app runs on whatever Node version Homey firmware provides. pnpm workspaces.
-- Prefer Node built-ins (`node:sqlite`, `crypto.argon2`, Node's Ed25519) over packages.
+- Prefer Node built-ins (`node:sqlite`, Node's Ed25519) over packages.
+- Sign-in (the admin login, sessions, API and enrollment tokens) uses
+  [keeperkit](https://github.com/thomassidor/keeperkit), shared with the project's other apps
+  (`docs/03-controller.md` Decision 39). Improve it there rather than working around it here.
 - Kotlin + Gradle (Kotlin DSL) for the Android agent. No Jetpack Compose; plain Views are fine for a
   WebView kiosk.
 - Testing: Vitest for TypeScript, JUnit for Kotlin. The simulator in `tools/simulator` is the main

@@ -123,10 +123,7 @@ async function tryOut(image: string): Promise<void> {
     ...['-e', 'PK_PUBLIC_URL=http://127.0.0.1:8470', '-e', 'PK_ALLOW_INSECURE_HTTP=true'],
     ...['-e', `PK_ARTIFACT_PUBLIC_KEY=${throwawayKey()}`],
     // A hash that no password matches.
-    ...[
-      '-e',
-      `PK_ADMIN_PASSWORD_HASH=$argon2id$v=19$m=19456,t=2,p=1$${'A'.repeat(22)}$${'A'.repeat(43)}`,
-    ],
+    ...['-e', `PK_ADMIN_PASSWORD_HASH=scrypt:32768:8:1:${'A'.repeat(22)}:${'A'.repeat(43)}`],
     image,
   ]);
   let output = '';

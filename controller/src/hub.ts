@@ -1,7 +1,7 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
+import { createCheckQueue } from 'keeperkit/auth';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
   CloseCode,
@@ -24,17 +24,11 @@ import {
   type MediaFrame,
   type ResultMessage,
 } from '@panelkeeper/protocol';
-import { verifySecret } from './crypto.ts';
+import { digestMatches, isArgon2, secretDigest, verifyArgon2 } from './crypto.ts';
 import { HttpError } from './errors.ts';
 import type { EventBus } from './events.ts';
 import type { Settings } from './settings.ts';
 import type { DeviceRow, Store } from './store.ts';
-
-/** How long a device secret that passed argon2 is accepted by its SHA-256 alone. */
-const KNOWN_SECRET_TTL_MS = 60 * 60_000;
-/** Argon2 checks of device secrets that may run at once, and wait for a turn, before more are refused. */
-const SECRET_CHECKS_RUNNING = 4;
-const SECRET_CHECKS_WAITING = 32;
 
 export interface Logger {
   info(obj: object | string, msg?: string): void;
@@ -71,13 +65,8 @@ export class AgentHub extends EventEmitter {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
   private readonly connections = new Map<string, Connection>();
   private readonly pending = new Map<string, Pending>();
-  /** SHA-256 of secrets that passed argon2, by device; device secrets are long and random. */
-  private readonly knownSecrets = new Map<
-    string,
-    { phc: string; digest: Buffer; expires: number }
-  >();
-  private secretChecks = 0;
-  private readonly secretCheckQueue: (() => void)[] = [];
+  /** Argon2 checks of device secrets stored by earlier releases take turns (Decision 30). */
+  private readonly argon2Checks = createCheckQueue();
   private readonly store: Store;
   private readonly bus: EventBus;
   private readonly settings: Settings;
@@ -139,46 +128,30 @@ export class AgentHub extends EventEmitter {
 
   /**
    * The device a `Bearer <deviceId>:<secret>` header belongs to. Throws a 503 `busy` HttpError
-   * when too many secrets are waiting to be checked, so the device tries again soon.
+   * when too many argon2 checks are waiting, so the device tries again soon.
    */
   async authenticate(authorization: string | undefined): Promise<DeviceRow | null> {
     const m = /^Bearer ([^:\s]+):(\S+)$/.exec(authorization ?? '');
     if (!m) return null;
     const device = this.store.getDevice(m[1]!);
     if (!device || device.revokedAt) return null;
-    // Argon2 is slow on purpose, so a known secret skips it and unknown ones take turns: anyone
-    // who knows a device id could otherwise keep the controller busy hashing.
-    const digest = createHash('sha256').update(m[2]!).digest();
-    const known = this.knownSecrets.get(device.id);
-    if (known && known.phc === device.secretHash && known.expires > Date.now()) {
-      if (timingSafeEqual(known.digest, digest)) return device;
-    }
-    if (!(await this.checkSecret(m[2]!, device.secretHash))) return null;
-    this.knownSecrets.set(device.id, {
-      phc: device.secretHash,
-      digest,
-      expires: Date.now() + KNOWN_SECRET_TTL_MS,
-    });
-    return device;
-  }
-
-  /** `verifySecret`, a few at a time; throws `busy` at once when too many are waiting. */
-  private async checkSecret(secret: string, phc: string): Promise<boolean> {
-    if (this.secretChecks >= SECRET_CHECKS_RUNNING) {
-      if (this.secretCheckQueue.length >= SECRET_CHECKS_WAITING)
-        throw new HttpError(503, 'busy', 'too many devices are signing in; try again soon');
-      await new Promise<void>((r) => this.secretCheckQueue.push(r));
-    } else {
-      this.secretChecks++;
-    }
-    try {
-      return await verifySecret(secret, phc);
-    } finally {
-      const next = this.secretCheckQueue.shift();
-      if (next)
-        next(); // hands its turn on
-      else this.secretChecks--;
-    }
+    const secret = m[2]!;
+    if (!isArgon2(device.secretHash))
+      return digestMatches(secret, device.secretHash) ? device : null;
+    // A secret an earlier release stored with argon2: checked once more, then kept by its SHA-256
+    // (Decision 30). The checks take turns, so anyone who knows a device id can't keep the
+    // controller busy hashing.
+    const ok = await this.argon2Checks
+      .run(() => verifyArgon2(secret, device.secretHash))
+      .catch((err: unknown) => {
+        if ((err as { code?: unknown }).code === 'busy')
+          throw new HttpError(503, 'busy', 'too many devices are signing in; try again soon');
+        throw err;
+      });
+    if (!ok) return null;
+    const secretHash = secretDigest(secret);
+    this.store.setDeviceSecretHash(device.id, secretHash);
+    return { ...device, secretHash };
   }
 
   private accept(ws: WebSocket, deviceId: string): void {

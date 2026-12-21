@@ -3,17 +3,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import net from 'node:net';
 import WebSocket from 'ws';
 import { CloseCode, PROTOCOL_VERSION } from '@panelkeeper/protocol';
-import { hashSecret } from '../src/crypto.ts';
+import type { FastifyRequest } from 'fastify';
+import { hashPassword } from 'keeperkit/auth';
 import { Auth } from '../src/http/auth.ts';
 import type { Settings } from '../src/settings.ts';
 import type { Store } from '../src/store.ts';
-import { ADMIN_PASSWORD, startEnv, type TestEnv } from './helpers.ts';
+import { ADMIN_PASSWORD, argon2Hash, startEnv, type TestEnv } from './helpers.ts';
 
 let env: TestEnv;
+/** The login limits' clock (keeperkit's limiter), moved on by the tests. */
+let clock = Date.now();
 let creds: { deviceId: string; deviceSecret: string; wsUrl: string };
 
 beforeAll(async () => {
-  env = await startEnv();
+  env = await startEnv({}, { now: () => clock });
   const token = await env.enrollToken('linux');
   const res = await fetch(`${env.url}/agent/enroll`, {
     method: 'POST',
@@ -215,7 +218,7 @@ describe('enrollment', () => {
         json: { label: 'Leaked', platform: 'linux', maxUses: 3 },
       })
     ).json()) as { id: string; token: string };
-    expect(created.id).toMatch(/^[0-9a-f]{64}$/);
+    expect(created.id).toMatch(/^\d+$/);
     expect(created.id).not.toContain(created.token.slice(7));
     expect((await list()).find((t) => t.label === 'Leaked')?.id).toBe(created.id);
 
@@ -260,7 +263,7 @@ describe('enrollment', () => {
     );
     expect(Buffer.from(android.androidQr.png, 'base64').subarray(1, 4).toString()).toBe('PNG');
     expect(android.androidQr.warnings.join(' ')).toMatch(/No Android app/);
-    const dump = JSON.stringify(env.c.store.db.prepare('SELECT * FROM enrollment_tokens').all());
+    const dump = JSON.stringify(env.c.store.db.prepare('SELECT * FROM tokens').all());
     const audit = JSON.stringify(env.c.store.listAudit());
     expect(dump + audit).not.toContain('hunter2');
   });
@@ -397,6 +400,7 @@ describe('API auth', () => {
       body: 'password=wrong',
     });
     expect(bad.headers.get('set-cookie')).toBeNull();
+    clock += 1000; // the wait after a wrong password
 
     const login = await fetch(`${env.url}/login`, {
       method: 'POST',
@@ -441,49 +445,63 @@ describe('API auth', () => {
 });
 
 describe('admin login', () => {
-  const auth = async (loginDelayMs: number) =>
-    new Auth({} as Store, { adminPasswordHash: await hashSecret('the right one') } as Settings, {
-      loginDelayMs,
-    });
+  const auth = async (hash?: string) =>
+    new Auth(
+      {} as Store,
+      {
+        adminPasswordHash: hash ?? (await hashPassword('the right one')),
+        publicUrl: 'http://pk.test',
+        trustProxy: false,
+      } as Settings,
+      { now: () => clock },
+    );
+  const from = (ip: string) =>
+    ({ raw: { headers: {}, socket: { remoteAddress: ip } } }) as unknown as FastifyRequest;
 
-  it('checks one password at a time, waiting longer after each wrong one', async () => {
-    const a = await auth(50);
-    const started = Date.now();
-    const wrong = await Promise.all([
-      a.login('guess 1', 'a'),
-      a.login('guess 2', 'b'),
-      a.login('guess 3', 'c'),
-    ]);
-    expect(wrong).toEqual([{ failed: 'wrong' }, { failed: 'wrong' }, { failed: 'wrong' }]);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(50 + 100 + 200);
-
-    expect(await a.login('the right one')).toHaveProperty('session');
-    const after = Date.now();
-    expect(await a.login('guess 4')).toEqual({ failed: 'wrong' });
-    expect(Date.now() - after).toBeLessThan(350); // back to the first delay
+  it('makes an address wait longer after each wrong password, and forgets it after the right one', async () => {
+    const a = await auth();
+    expect(await a.login(from('10.0.0.1'), 'guess 1')).toEqual({ failed: 'wrong' });
+    expect(await a.login(from('10.0.0.1'), 'guess 2')).toEqual({ failed: 'wait', seconds: 1 });
+    expect(await a.login(from('10.0.0.2'), 'the right one')).toHaveProperty('cookie');
+    clock += 1000;
+    expect(await a.login(from('10.0.0.1'), 'guess 2')).toEqual({ failed: 'wrong' });
+    expect(await a.login(from('10.0.0.1'), 'guess 3')).toEqual({ failed: 'wait', seconds: 2 });
+    clock += 2000;
+    expect(await a.login(from('10.0.0.1'), 'the right one')).toHaveProperty('cookie');
+    expect(await a.login(from('10.0.0.1'), 'guess 4')).toEqual({ failed: 'wrong' });
+    expect(await a.login(from('10.0.0.1'), 'guess 5')).toEqual({ failed: 'wait', seconds: 1 });
   });
 
-  it('refuses logins beyond the queue outright', async () => {
-    const a = await auth(1);
+  it('refuses logins beyond the cap outright', async () => {
+    const a = await auth();
     const results = await Promise.all(
-      Array.from({ length: 10 }, (_, i) => a.login('guess', `10.0.0.${i}`)),
+      Array.from({ length: 20 }, (_, i) => a.login(from(`10.0.1.${i}`), 'guess')),
     );
     expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(2);
-    expect(await a.login('the right one')).toHaveProperty('session');
+    expect(await a.login(from('10.0.2.1'), 'the right one')).toHaveProperty('cookie');
   });
 
-  it("doesn't let one address fill the queue and lock the admin out", async () => {
-    const a = await auth(1);
-    const attacker = Array.from({ length: 10 }, () => a.login('guess', '10.6.6.6'));
-    const admin = a.login('the right one', '10.0.0.1');
+  it("doesn't let one address fill the cap and lock the admin out", async () => {
+    const a = await auth();
+    const attacker = Array.from({ length: 10 }, () => a.login(from('10.6.6.6'), 'guess'));
+    const admin = a.login(from('10.0.0.1'), 'the right one');
     const results = await Promise.all(attacker);
     expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(8);
-    expect(await admin).toHaveProperty('session');
+    expect(await admin).toHaveProperty('cookie');
   });
 
-  it('tells the browser when logins are busy', async () => {
-    const res = await fetch(`${env.url}/login?failed=busy`);
-    expect(await res.text()).toContain('Too many login attempts');
+  it('still reads an argon2 hash an earlier release made', async () => {
+    const a = await auth(await argon2Hash('the right one'));
+    expect(a.legacyHash).toBe(true);
+    expect(await a.login(from('10.0.3.1'), 'the right one')).toHaveProperty('cookie');
+    expect(await a.login(from('10.0.3.2'), 'wrong')).toEqual({ failed: 'wrong' });
+  });
+
+  it('tells the browser when logins are busy, or how long to wait', async () => {
+    const busy = await fetch(`${env.url}/login?failed=busy`);
+    expect(await busy.text()).toContain('Too many login attempts');
+    const wait = await fetch(`${env.url}/login?failed=wait&s=4`);
+    expect(await wait.text()).toContain('Try again in 4 seconds');
   });
 });
 
