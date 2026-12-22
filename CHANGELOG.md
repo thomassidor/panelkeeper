@@ -18,6 +18,22 @@ All notable changes are listed here. The format follows
   - Errors say what went wrong in words, such as *The panel is offline.*, instead of a code and a
     message about a *device*.
   - A time picked in Settings is saved also if the page is closed or reloaded within the second.
+- Linux tablets:
+  - A camera, battery or touchscreen that turns up after the agent started is found: within a minute,
+    without a restart. The same goes for a touch reader that stopped.
+  - The tablet's own status page shows the panel's name after it was renamed, instead of the one it was
+    set up with.
+  - A brightness that couldn't be set is tried again after 30 seconds, not only when it changes.
+- Homey:
+  - A panel says so when the controller refuses the API token, instead of *Can’t reach the Panelkeeper
+    controller*.
+  - A panel that is removed while it is offline shows as removed at once.
+  - Events that came between connecting and losing the connection again are no longer missed.
+- With every Android app deleted, an app signed with another key is refused as long as there is an
+  Android panel: it couldn't be installed there.
+- Live pictures come through nginx without `proxy_buffering off`, as the events do.
+- A `HEAD` request to an event or picture stream no longer starts one that never ends.
+- Installer: a quoted value in `.env` followed by a comment that ends in a quote too is read right.
 - Android tablets:
   - *Show the status bar* shows it: the time, battery and connection, above the page. It can't be
     pulled down, so it is no way out of the kiosk.
