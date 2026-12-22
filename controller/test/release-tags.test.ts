@@ -1,6 +1,6 @@
 // Which tags release.yml gives a new controller image, without publishing anything.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repo } from '../scripts/local-config.ts';
@@ -76,4 +76,22 @@ describe.skipIf(process.platform === 'win32')('the tags of a release', () => {
     expect(workflow).not.toContain(':latest"');
     expect(workflow).toMatch(/gh release create .*"--latest=\$LATEST"/);
   });
+});
+
+// Asked of git, as a disk that keeps no modes shows every file as executable.
+it('has every script that a workflow runs by its path executable in git', () => {
+  const dir = join(repo, '.github/workflows');
+  const scripts = readdirSync(dir).flatMap((file) =>
+    [
+      ...readFileSync(join(dir, file), 'utf8').matchAll(/^\s*(?:(?:- )?run: )?([\w./-]+\.sh)\b/gm),
+    ].map((match) => match[1]!),
+  );
+  expect(scripts).toContain('.github/scripts/release-tags.sh');
+  const { stdout } = spawnSync('git', ['ls-files', '-s', '--', ...scripts], {
+    cwd: repo,
+    encoding: 'utf8',
+  });
+  const files = stdout.trim().split('\n');
+  expect(files).toHaveLength(new Set(scripts).size);
+  expect(files.filter((line) => !line.startsWith('100755'))).toEqual([]);
 });
