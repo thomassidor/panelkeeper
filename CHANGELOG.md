@@ -6,13 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-22
+
 - Fixed: `deploy:controller` could publish the old image as `latest`, when it used the Docker of the
   controller's own machine and that machine pulled its images during the deploy.
 - A patch for an older version no longer moves the image's `:latest` back to it: `:latest` and
   GitHub's *Latest* mark go only to the highest version, and `:0.4` only to the highest 0.4.x.
-- Homey: *Dim at night* stays off when turned off, also for a panel with several windows in its
-  brightness schedule: it turned itself on again with the next one. It now turns the whole schedule
-  off, and on again as it was.
 - Admin page:
   - The cards on the Panels page keep the keyboard focus, and a click on them, when a panel reports.
   - Errors say what went wrong in words, such as *The panel is offline.*, instead of a code and a
@@ -25,6 +24,9 @@ All notable changes are listed here. The format follows
     set up with.
   - A brightness that couldn't be set is tried again after 30 seconds, not only when it changes.
 - Homey:
+  - *Dim at night* stays off when turned off, also for a panel with several windows in its brightness
+    schedule: it turned itself on again with the next one. It now turns the whole schedule off, and on
+    again as it was.
   - A panel says so when the controller refuses the API token, instead of *Can’t reach the Panelkeeper
     controller*.
   - A panel that is removed while it is offline shows as removed at once.
@@ -301,6 +303,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.4.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.4
 [0.4.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.3
 [0.4.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.2
 [0.4.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.1

@@ -1,4 +1,10 @@
 {
+  "0.4.4": {
+    "en": "Fixes. Dim at night stays off when you turn it off, also with several times in the brightness schedule. Panels say so when the controller refuses the API token, instead of that it can't be reached. A panel you remove while it is offline shows as removed at once.",
+    "nl": "Verbeteringen. 's Nachts dimmen blijft uit als je het uitzet, ook met meerdere tijden in het helderheidsschema. Panelen melden het als de controller de API-token weigert, in plaats van dat die niet te bereiken is. Een paneel dat je verwijdert terwijl het offline is, staat meteen als verwijderd.",
+    "de": "Korrekturen. Nachts dimmen bleibt aus, wenn du es ausschaltest, auch mit mehreren Zeiten im Helligkeitsplan. Panels melden, wenn der Controller das API-Token ablehnt, statt dass er nicht erreichbar ist. Ein Panel, das du entfernst, während es offline ist, wird sofort als entfernt angezeigt.",
+    "da": "Rettelser. Dæmp om natten forbliver slået fra, når du slår det fra, også med flere tidsrum i lysstyrkeplanen. Paneler siger til, når controlleren afviser API-tokenet, i stedet for at den ikke kan nås. Et panel, du fjerner, mens det er offline, vises som fjernet med det samme."
+  },
   "0.4.2": {
     "en": "Fixes. After losing the controller for a while, the app no longer starts Flows for what is already over, or for panels that only need a moment to come back. The motion alarm no longer stays on after an app update or a Homey restart. Show a page for a while goes back more reliably, and two Flows that wake the screen at once no longer turn it off too early. The widget keeps showing why a change failed.",
     "nl": "Verbeteringen. Als de controller een tijdje onbereikbaar was, start de app geen Flows meer voor wat al voorbij is, of voor panelen die alleen even nodig hebben om terug te komen. Het bewegingsalarm blijft niet meer aan na een app-update of een herstart van Homey. Toon een pagina voor een tijdje gaat betrouwbaarder terug, en twee Flows die tegelijk het scherm aanzetten, zetten het niet meer te vroeg uit. De widget blijft tonen waarom een wijziging mislukte.",
