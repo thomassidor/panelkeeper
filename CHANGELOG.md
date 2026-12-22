@@ -6,8 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 - The admin login, its sessions, and API and enrollment tokens use keeperkit, the sign-in library
-  of the project's other apps. API tokens, setup codes and logged-in panels keep working.
+  of the project's other apps. API tokens, setup codes and enrolled panels keep working.
   - `hash-password` makes a scrypt hash. An argon2 `PK_ADMIN_PASSWORD_HASH` still works for now, with
     a warning at start: make a new one, because a later release stops reading it.
   - After a wrong password that address waits before it may try again (1 s, doubling up to 30 s),
@@ -191,5 +193,6 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.4.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.0
 [0.3.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.3.0
 [0.2.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.2.0

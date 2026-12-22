@@ -3,8 +3,8 @@
 #   docker compose up -d
 services:
   panelkeeper:
-    # 0.3 follows the 0.3.x releases. A new minor version may need changes (CHANGELOG.md).
-    image: ghcr.io/thomassidor/panelkeeper:0.3
+    # 0.4 follows the 0.4.x releases. A new minor version may need changes (CHANGELOG.md).
+    image: ghcr.io/thomassidor/panelkeeper:0.4
     # Or build it from a checkout of the repo:
     # build: { context: .., dockerfile: Dockerfile }
     container_name: panelkeeper
