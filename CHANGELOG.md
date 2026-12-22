@@ -6,6 +6,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Fixed: `deploy:controller` could publish the old image as `latest`, when it used the Docker of the
+  controller's own machine and that machine pulled its images during the deploy.
+
 ## [0.4.3] - 2026-12-22
 
 - keeperkit 0.10.0, the sign-in library:
