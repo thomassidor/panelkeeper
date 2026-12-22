@@ -9,7 +9,8 @@ const script = join(repo, '.github/scripts/release-tags.sh');
 
 function run(version: string, published: string[]) {
   const input = published.map((tag) => `${tag}\n`).join('');
-  return spawnSync('bash', [script, version], { input, encoding: 'utf8' });
+  // Run as the workflow does, so it has to be executable.
+  return spawnSync(script, [version], { input, encoding: 'utf8' });
 }
 
 function tags(version: string, published: string[]): string[] {
