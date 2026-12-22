@@ -163,6 +163,44 @@ await test('camera stream, and the camera closes after it', async () => {
   await stream('camera', '?cameraId=front');
   await until('camera closed', () => !cameraOpen(), 25_000);
 });
+/** Whether a JPEG is wider than it is high, from its start-of-frame segment. */
+const isWide = (file: string) => {
+  const data = readFileSync(join(out, file));
+  let at = 2;
+  while (![0xc0, 0xc1, 0xc2].includes(data[at + 1]!)) at += 2 + data.readUInt16BE(at + 2);
+  return data.readUInt16BE(at + 7) > data.readUInt16BE(at + 5);
+};
+await test('an open camera turns with the screen', async () => {
+  // Not with android.rotation: a config turns the camera anyway.
+  const turn = (rotation: number) => shell(`settings put system user_rotation ${rotation}`);
+  shell('settings put system accelerometer_rotation 0');
+  turn(0);
+  const abort = new AbortController();
+  const watching = await api(
+    `/api/v1/devices/${id}/camera.mjpeg?cameraId=front`,
+    'GET',
+    undefined,
+    abort.signal,
+  );
+  // Read all the time, so the camera stays open until the end.
+  const reading = watching.body!.pipeTo(new WritableStream()).catch(() => undefined);
+  const wide = async () => {
+    await picture('camera', 'turned.jpg', '?cameraId=front');
+    return isWide('turned.jpg');
+  };
+  try {
+    const before = await wide();
+    turn(1);
+    await until('turned', async () => (await wide()) !== before);
+    turn(0);
+    await until('turned back', async () => (await wide()) === before);
+  } finally {
+    abort.abort();
+    await reading;
+    turn(0);
+    shell('settings put system accelerometer_rotation 1');
+  }
+});
 // Needs ffmpeg, and a controller with live video (which pnpm demo has).
 const liveVideo = async (cameraId: string, file: string) => {
   const since = new Date().toISOString();

@@ -209,6 +209,28 @@ class ProtocolTest {
         assertEquals(Orientation.REVERSE_PORTRAIT, orientationFor(180, naturalLandscape = false))
         assertEquals(Orientation.REVERSE_LANDSCAPE, orientationFor(270, naturalLandscape = false))
     }
+
+    /** How far CameraX turns the picture clockwise, for a sensor built in at [sensor] degrees. */
+    private fun turned(front: Boolean, sensor: Int, screen: Int, extra: Int): Int {
+        val target = cameraTargetRotation(front, screen, extra)
+        assertTrue(target in setOf(0, 90, 180, 270))
+        return Math.floorMod(if (front) sensor + target else sensor - target, 360)
+    }
+
+    @Test
+    fun `a camera's picture turns with the screen, and its own rotation stays on top of that`() {
+        for (extra in listOf(0, 90, 180, 270)) {
+            // The rear camera's picture turns back as far as the screen turned, the front one's along.
+            assertEquals(
+                listOf(90, 0, 270, 180).map { (it + extra) % 360 },
+                listOf(0, 90, 180, 270).map { turned(front = false, sensor = 90, screen = it, extra = extra) }
+            )
+            assertEquals(
+                listOf(270, 0, 90, 180).map { (it + extra) % 360 },
+                listOf(0, 90, 180, 270).map { turned(front = true, sensor = 270, screen = it, extra = extra) }
+            )
+        }
+    }
 }
 
 val SAMPLE_CONFIG = Json.parseToJsonElement(
