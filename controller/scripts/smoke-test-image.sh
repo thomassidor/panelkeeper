@@ -13,7 +13,7 @@ key=$(openssl genpkey -algorithm ed25519 | openssl pkey -pubout -outform DER | b
 docker run -d --name "$name" -p 127.0.0.1::8470 ${platform:+--platform "$platform"} \
   -e PK_PUBLIC_URL=http://127.0.0.1:8470 -e PK_ALLOW_INSECURE_HTTP=true \
   -e "PK_ARTIFACT_PUBLIC_KEY=ed25519:$key" \
-  -e 'PK_ADMIN_PASSWORD_HASH=scrypt:32768:8:1:AAAAAAAAAAAAAAAAAAAAAA:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
+  -e 'PK_ADMIN_PASSWORD_HASH=scrypt:32768:8:3:AAAAAAAAAAAAAAAAAAAAAA:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
   "$image" >/dev/null
 trap 'docker logs "$name"; docker rm -f "$name" >/dev/null' EXIT
 url=http://$(docker port "$name" 8470/tcp | head -1)
@@ -25,7 +25,7 @@ test "$(curl -s -o /dev/null -w '%{http_code}' "$url/login")" = 200
 docker exec "$name" ls -l /data/panelkeeper.db
 # The command the guides give for making the admin password's hash.
 echo 'a long password' | docker exec -i "$name" \
-  node --conditions=panelkeeper-source scripts/hash-password.ts | grep 'scrypt:'
+  node --conditions=panelkeeper-source scripts/hash-password.ts | grep 'scrypt:32768:8:3:'
 docker exec "$name" ffmpeg -hide_banner -encoders | grep libx264
 for check in check-video.ts check-detect.ts; do
   docker cp "$here/$check" "$name:/app/controller/scripts/"

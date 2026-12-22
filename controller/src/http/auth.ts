@@ -2,20 +2,22 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   checkPassword,
   createCheckQueue,
-  createLimiter,
+  createSignInLimit,
   createStoredSessions,
   type CheckQueue,
-  type Limiter,
+  type SignInLimit,
   type StoredSessions,
 } from 'keeperkit/auth';
-import { checkRequest, limitKey } from 'keeperkit/http';
-import { isArgon2, verifyArgon2 } from '../crypto.ts';
+import { checkRequest } from 'keeperkit/http';
+import { isArgon2, secretDigest, verifyArgon2 } from '../crypto.ts';
 import { HttpError } from '../errors.ts';
 import type { Settings } from '../settings.ts';
 import type { Store } from '../store.ts';
 
 export const SESSION_COOKIE = 'pk_session';
 const SESSION_DAYS = 30;
+/** Marks a browser that has logged in before, so strangers' wrong passwords don't hold it up. */
+const KNOWN_COOKIE = 'pk_known';
 
 /** Who is calling: the admin (browser session) or an API token. Recorded in the audit log. */
 export type Actor =
@@ -27,11 +29,11 @@ export function actorName(a: Actor): string {
 }
 
 /**
- * A new session's Set-Cookie value; or a wrong password, too many logins being checked at once
- * (`busy`), or a client that must wait `seconds` after wrong ones.
+ * The Set-Cookie values of a login (the session, and the known browser); or a wrong password, too
+ * many logins being checked at once (`busy`), or a client that must wait `seconds` after wrong ones.
  */
 export type LoginResult =
-  { cookie: string } | { failed: 'wrong' | 'busy' } | { failed: 'wait'; seconds: number };
+  { cookies: string[] } | { failed: 'wrong' | 'busy' } | { failed: 'wait'; seconds: number };
 
 /**
  * The admin's login and sessions, on keeperkit (Decisions 6 and 25). Sessions live in memory: a
@@ -42,7 +44,8 @@ export class Auth {
   private readonly store: Store;
   private readonly settings: Settings;
   private readonly sessions: StoredSessions;
-  private readonly limiter: Limiter;
+  /** The limit on guessing, by client address and for the admin account (Decision 25). */
+  private readonly signIns: SignInLimit;
   /** Password checks at once, waiting, and per client address (keeperkit's cap). */
   private readonly checks: CheckQueue;
 
@@ -53,15 +56,25 @@ export class Auth {
   ) {
     this.store = store;
     this.settings = settings;
+    const secure = settings.publicUrl.startsWith('https:');
     this.sessions = createStoredSessions({
       cookieName: SESSION_COOKIE,
       days: SESSION_DAYS,
       sameSite: 'Strict',
-      secure: settings.publicUrl.startsWith('https:'),
+      secure,
       onEnd: (s) => opts.onEnd?.(s.id),
       ...(opts.now ? { now: opts.now } : {}),
     });
-    this.limiter = createLimiter({ maxDelayMs: 30_000, ...(opts.now ? { now: opts.now } : {}) });
+    this.signIns = createSignInLimit({
+      // From the salted hash: nothing more to store, and a new password forgets the known browsers.
+      secret: secretDigest(`known browsers:${settings.adminPasswordHash}`),
+      trustProxy: settings.trustProxy,
+      cookieName: KNOWN_COOKIE,
+      sameSite: 'Strict',
+      secure,
+      maxDelayMs: 30_000,
+      ...(opts.now ? { now: opts.now } : {}),
+    });
     this.checks = createCheckQueue();
   }
 
@@ -76,37 +89,28 @@ export class Auth {
 
   /**
    * Checks the admin password. After each wrong one the client address must wait longer (1 s,
-   * doubling up to 30 s; after 10 in 15 minutes, until they are over). A few checks run at once and
-   * a few more wait, at most 2 from one address, so one address can't keep the admin out.
+   * doubling up to 30 s; after 10 in 15 minutes, until they are over), and 20 wrong ones from
+   * anywhere leave strangers one try every 30 s. A few checks run at once and a few more wait, at
+   * most 2 from one address, so one address can't keep the admin out.
    */
   async login(req: FastifyRequest, password: string): Promise<LoginResult> {
-    const key = this.clientKey(req);
-    const wait = this.limiter.wait(key);
-    if (wait) return { failed: 'wait', seconds: Math.ceil(wait / 1000) };
-    let ok: boolean;
     try {
-      ok = await this.checks.run(() => this.checkPassword(password), key);
+      const { who, wait, cookies } = await this.signIns.run(req.raw, 'admin', (key) =>
+        this.checks.run(() => this.checkPassword(password), key),
+      );
+      if (wait) return { failed: 'wait', seconds: Math.ceil(wait / 1000) };
+      if (!who) return { failed: 'wrong' };
+      return { cookies: [this.sessions.issue(req.raw, { subject: 'admin' }), ...cookies] };
     } catch (err) {
       if ((err as { code?: unknown }).code === 'busy') return { failed: 'busy' };
       throw err;
     }
-    if (!ok) {
-      this.limiter.fail(key);
-      return { failed: 'wrong' };
-    }
-    this.limiter.ok(key);
-    return { cookie: this.sessions.issue(req.raw, { subject: 'admin' }) };
   }
 
   private checkPassword(password: string): Promise<boolean> {
     const hash = this.settings.adminPasswordHash;
     if (!hash) return Promise.resolve(false);
     return isArgon2(hash) ? verifyArgon2(password, hash) : checkPassword(password, hash);
-  }
-
-  /** The key the login limits count by: the client address, an IPv6 one by its /64 (Decision 34). */
-  clientKey(req: FastifyRequest): string {
-    return limitKey(req.raw, { trustProxy: this.settings.trustProxy });
   }
 
   /** Ends this browser's session (and closes the streams it opened); the Set-Cookie that clears it. */

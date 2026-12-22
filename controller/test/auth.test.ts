@@ -11,7 +11,7 @@ import type { Store } from '../src/store.ts';
 import { ADMIN_PASSWORD, argon2Hash, startEnv, type TestEnv } from './helpers.ts';
 
 let env: TestEnv;
-/** The login limits' clock (keeperkit's limiter), moved on by the tests. */
+/** The login limits' clock (keeperkit's sign-in limit), moved on by the tests. */
 let clock = Date.now();
 let creds: { deviceId: string; deviceSecret: string; wsUrl: string };
 
@@ -145,6 +145,7 @@ describe('agent websocket', () => {
       }),
     });
     const other = (await enrolled.json()) as typeof creds;
+    const admin = await env.admin(); // before connecting: a login takes as long as the hello may
     const ws = new WebSocket(other.wsUrl, {
       headers: { authorization: `Bearer ${other.deviceId}:${other.deviceSecret}` },
     });
@@ -152,7 +153,7 @@ describe('agent websocket', () => {
     await new Promise((r) => ws.on('open', r));
     const removed = await env.api(`/api/v1/devices/${other.deviceId}`, {
       method: 'DELETE',
-      ...(await env.admin()),
+      ...admin,
     });
     expect(removed.status).toBe(204);
     ws.send(hello({ deviceId: other.deviceId }));
@@ -284,6 +285,37 @@ describe('behind a proxy', () => {
       });
       const failed = proxied.c.store.listAudit().find((e) => e.action === 'login.failed');
       expect(failed?.params).toEqual({ ip: '198.51.100.7' });
+    } finally {
+      await proxied.close();
+    }
+  });
+});
+
+describe('login limit behind a proxy', () => {
+  it("counts each visitor's wrong passwords, not the proxy's", async () => {
+    const proxied = await startEnv({ trustProxy: 1 });
+    const login = (forwardedFor: string, password: string) =>
+      fetch(`${proxied.url}/login`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'x-forwarded-for': forwardedFor,
+        },
+        body: new URLSearchParams({ password }).toString(),
+      });
+    try {
+      const wrong = await login('198.51.100.7', 'wrong');
+      expect(wrong.headers.get('location')).toBe('/login?failed=1');
+      expect(wrong.headers.getSetCookie()).toEqual([]);
+      // An address the visitor writes in front of their own changes nothing.
+      const again = await login('203.0.113.66, 198.51.100.7', ADMIN_PASSWORD);
+      expect(again.headers.get('location')).toMatch(/failed=wait/);
+
+      const other = await login('198.51.100.8', ADMIN_PASSWORD);
+      expect(other.headers.get('location')).toBe('/');
+      const names = other.headers.getSetCookie().map((c) => c.split('=')[0]);
+      expect(names).toEqual(['pk_session', 'pk_known']);
     } finally {
       await proxied.close();
     }
@@ -455,30 +487,78 @@ describe('admin login', () => {
       } as Settings,
       { now: () => clock },
     );
-  const from = (ip: string) =>
-    ({ raw: { headers: {}, socket: { remoteAddress: ip } } }) as unknown as FastifyRequest;
+  const from = (ip: string, cookie?: string) =>
+    ({
+      raw: { headers: cookie ? { cookie } : {}, socket: { remoteAddress: ip } },
+    }) as unknown as FastifyRequest;
+  /** A hash that is quick to check, for tests with many tries. */
+  const quickHash = () => hashPassword('the right one', { N: 1024, r: 8, p: 1 });
+  /** Logs in, and gives the cookie that makes the browser known. */
+  const knownCookie = async (a: Auth, ip: string) => {
+    const result = await a.login(from(ip), 'the right one');
+    if (!('cookies' in result)) throw new Error(`login: ${result.failed}`);
+    expect(result.cookies).toHaveLength(2);
+    expect(result.cookies[1]).toMatch(/^pk_known=.*; HttpOnly; SameSite=Strict; Max-Age=31536000$/);
+    return result.cookies[1]!.split(';')[0]!;
+  };
 
   it('makes an address wait longer after each wrong password, and forgets it after the right one', async () => {
     const a = await auth();
     expect(await a.login(from('10.0.0.1'), 'guess 1')).toEqual({ failed: 'wrong' });
     expect(await a.login(from('10.0.0.1'), 'guess 2')).toEqual({ failed: 'wait', seconds: 1 });
-    expect(await a.login(from('10.0.0.2'), 'the right one')).toHaveProperty('cookie');
+    expect(await a.login(from('10.0.0.2'), 'the right one')).toHaveProperty('cookies');
     clock += 1000;
     expect(await a.login(from('10.0.0.1'), 'guess 2')).toEqual({ failed: 'wrong' });
     expect(await a.login(from('10.0.0.1'), 'guess 3')).toEqual({ failed: 'wait', seconds: 2 });
     clock += 2000;
-    expect(await a.login(from('10.0.0.1'), 'the right one')).toHaveProperty('cookie');
+    expect(await a.login(from('10.0.0.1'), 'the right one')).toHaveProperty('cookies');
     expect(await a.login(from('10.0.0.1'), 'guess 4')).toEqual({ failed: 'wrong' });
     expect(await a.login(from('10.0.0.1'), 'guess 5')).toEqual({ failed: 'wait', seconds: 1 });
   });
 
+  it('slows guesses from many addresses, but not a browser or address that logged in before', async () => {
+    const a = await auth(await quickHash());
+    const known = await knownCookie(a, '10.0.4.1');
+    for (let i = 0; i < 20; i++)
+      expect(await a.login(from(`10.0.5.${i}`), 'guess')).toEqual({ failed: 'wrong' });
+
+    expect(await a.login(from('10.0.6.1'), 'guess')).toEqual({ failed: 'wait', seconds: 30 });
+    expect(await a.login(from('10.0.6.2'), 'the right one')).toEqual({
+      failed: 'wait',
+      seconds: 30,
+    });
+    expect(await a.login(from('10.0.6.3', known), 'the right one')).toHaveProperty('cookies');
+    expect(await a.login(from('10.0.4.1'), 'the right one')).toHaveProperty('cookies');
+    const forged = known.replace(/.$/, (c) => (c === 'A' ? 'Q' : 'A'));
+    expect(await a.login(from('10.0.6.4', forged), 'the right one')).toHaveProperty(
+      'failed',
+      'wait',
+    );
+
+    clock += 30_000; // slowed, never locked
+    expect(await a.login(from('10.0.6.2'), 'the right one')).toHaveProperty('cookies');
+  });
+
+  it('knows a browser after a restart, until the password changes', async () => {
+    const hash = await quickHash();
+    const known = await knownCookie(await auth(hash), '10.0.4.1');
+    for (const [adminHash, outcome] of [
+      [hash, 'cookies'],
+      [await quickHash(), 'failed'],
+    ] as const) {
+      const a = await auth(adminHash);
+      for (let i = 0; i < 20; i++) await a.login(from(`10.0.5.${i}`), 'guess');
+      expect(await a.login(from('10.0.6.1', known), 'the right one')).toHaveProperty(outcome);
+    }
+  });
+
   it('refuses logins beyond the cap outright', async () => {
-    const a = await auth();
+    const a = await auth(await quickHash());
     const results = await Promise.all(
       Array.from({ length: 20 }, (_, i) => a.login(from(`10.0.1.${i}`), 'guess')),
     );
     expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(2);
-    expect(await a.login(from('10.0.2.1'), 'the right one')).toHaveProperty('cookie');
+    expect(await a.login(from('10.0.2.1'), 'the right one')).toHaveProperty('cookies');
   });
 
   it("doesn't let one address fill the cap and lock the admin out", async () => {
@@ -487,13 +567,21 @@ describe('admin login', () => {
     const admin = a.login(from('10.0.0.1'), 'the right one');
     const results = await Promise.all(attacker);
     expect(results.filter((r) => 'failed' in r && r.failed === 'busy')).toHaveLength(8);
-    expect(await admin).toHaveProperty('cookie');
+    expect(await admin).toHaveProperty('cookies');
+  });
+
+  it('still reads a scrypt hash an earlier release made, and makes stronger ones', async () => {
+    const a = await auth(await hashPassword('the right one', { N: 32768, r: 8, p: 1 }));
+    expect(a.legacyHash).toBe(false);
+    expect(await a.login(from('10.0.3.1'), 'the right one')).toHaveProperty('cookies');
+    expect(await a.login(from('10.0.3.2'), 'wrong')).toEqual({ failed: 'wrong' });
+    expect(await hashPassword('the right one')).toMatch(/^scrypt:32768:8:3:/);
   });
 
   it('still reads an argon2 hash an earlier release made', async () => {
     const a = await auth(await argon2Hash('the right one'));
     expect(a.legacyHash).toBe(true);
-    expect(await a.login(from('10.0.3.1'), 'the right one')).toHaveProperty('cookie');
+    expect(await a.login(from('10.0.3.1'), 'the right one')).toHaveProperty('cookies');
     expect(await a.login(from('10.0.3.2'), 'wrong')).toEqual({ failed: 'wrong' });
   });
 

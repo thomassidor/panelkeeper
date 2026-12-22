@@ -31,8 +31,9 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 | **Device** (its own secret, from enrollment) | Report its own state and events, and take its own config, commands and updates |
 
 - The admin password is stored as a scrypt hash (`PK_ADMIN_PASSWORD_HASH`). Only a few logins
-  are checked at once, and every wrong password makes that address wait longer (Decision 25).
-  Sessions are kept in
+  are checked at once, and every wrong password makes that address wait longer. Guesses from many
+  addresses together are slowed to one every 30 seconds, without holding up a browser that has
+  logged in before (Decision 25). Sessions are kept in
   memory, with `HttpOnly`, `SameSite=Strict` cookies; changes from another origin are refused.
 - API tokens and device secrets are stored as hashes. Treat an API token like the admin password
   minus remote commands: whoever has it can see your cameras and use your tablets' screens.
