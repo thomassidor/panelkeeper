@@ -13,6 +13,11 @@ All notable changes are listed here. The format follows
 - Homey: *Dim at night* stays off when turned off, also for a panel with several windows in its
   brightness schedule: it turned itself on again with the next one. It now turns the whole schedule
   off, and on again as it was.
+- Admin page:
+  - The cards on the Panels page keep the keyboard focus, and a click on them, when a panel reports.
+  - Errors say what went wrong in words, such as *The panel is offline.*, instead of a code and a
+    message about a *device*.
+  - A time picked in Settings is saved also if the page is closed or reloaded within the second.
 - Android tablets:
   - *Show the status bar* shows it: the time, battery and connection, above the page. It can't be
     pulled down, so it is no way out of the kiosk.

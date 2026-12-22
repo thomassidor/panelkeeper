@@ -17,6 +17,24 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/** Sets an element's text only if it differs, so what is drawn, and a click on it, stays. */
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/**
+ * Makes `nodes` the children of `parent`, in this order. Those already in place aren't touched: an
+ * element that is taken out, if only for a moment, loses the keyboard focus.
+ */
+function arrange(parent, nodes) {
+  const wanted = new Set(nodes);
+  for (const child of [...parent.children]) if (!wanted.has(child)) child.remove();
+  nodes.forEach((node, i) => {
+    const there = parent.children[i];
+    if (there !== node) parent.insertBefore(node, there ?? null);
+  });
+}
+
 /** How far to move a menu that spans left..right sideways so it stays `margin` inside the window. */
 function menuShift(left, right, viewport, margin) {
   if (left < margin) return margin - left;
@@ -24,15 +42,45 @@ function menuShift(left, right, viewport, margin) {
   return 0;
 }
 
+// What went wrong, in words for people (docs/design.md §7): the API and the panels answer with a
+// code and a message that says "device".
+const ERROR_TEXT = {
+  device_offline: 'The panel is offline.',
+  timeout: 'The panel didn’t answer in time.',
+  not_supported: 'This panel can’t do that.',
+  internal: 'Something went wrong on the controller. Its log says what.',
+};
+function errorText({ code, message } = {}) {
+  if (message === 'kiosk_not_foreground')
+    return 'Something else is in front on the tablet, such as its settings.';
+  if (ERROR_TEXT[code]) return ERROR_TEXT[code];
+  // Not in the middle of an address or a path, such as /dev/video0 or https://device.example.
+  const text = String(message ?? '')
+    .replace(
+      /(?<![\w/.-])(d)evice(s?)(?![\w/-]|\.\w)/gi,
+      (_, d, s) => `${d === 'D' ? 'P' : 'p'}anel${s}`,
+    )
+    .trim();
+  if (!text) return 'Something went wrong.';
+  if (code === 'failed') return `That didn’t work: ${text}`;
+  return `${text[0].toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`;
+}
+// End of the error texts.
+
 async function api(path, { method = 'GET', body, file } = {}) {
+  const json = body === undefined ? undefined : JSON.stringify(body);
   const res = await fetch(`/api/v1${path}`, {
     method,
+    // A setting saved as the page closes still arrives. Browsers allow 64 KiB of such requests.
+    keepalive: method === 'PATCH' && json !== undefined && json.length < 16_000,
     headers: file
       ? { 'content-type': 'application/octet-stream' }
       : body === undefined
         ? {}
         : { 'content-type': 'application/json' },
-    body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
+    body: file ?? json,
+  }).catch((err) => {
+    throw new Error('Can’t reach the controller.', { cause: err });
   });
   if (res.status === 401) {
     location.href = '/login';
@@ -42,7 +90,7 @@ async function api(path, { method = 'GET', body, file } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
     throw new Error(
-      data.error ? `${data.error.code}: ${data.error.message}` : `HTTP ${res.status}`,
+      data.error ? errorText(data.error) : `The controller didn’t answer (HTTP ${res.status}).`,
     );
   return data;
 }
@@ -64,10 +112,20 @@ function copyButton(text, attrs = {}) {
   return h('button', { ...attrs, onclick: action(copy, 'Copied') }, 'Copy');
 }
 
+/** Time fields with a choice they haven't sent yet: each a function that sends it now. */
+const unsent = new Set();
+// Closing or reloading the page would lose it; a phone may close a page it no longer shows.
+const sendUnsent = () => {
+  for (const send of [...unsent]) send();
+};
+window.addEventListener('pagehide', sendUnsent);
+document.addEventListener('visibilitychange', () => document.hidden && sendUnsent());
+
 /**
  * A time of day, `value` as HH:MM, in an hour and a minute list: browsers write their own time
  * field in the clock of the device, whatever is set here. It sends `change` a moment after the
- * last choice, as a change may redraw the page and the second list would close.
+ * last choice, as a change may redraw the page and the second list would close, or at once if the
+ * page is being left.
  */
 function timeInput(value, label) {
   const two = (n) => String(n).padStart(2, '0');
@@ -84,22 +142,23 @@ function timeInput(value, label) {
   const box = h('span', { class: 'time-input', role: 'group', 'aria-label': label }, hour, minute);
   Object.defineProperty(box, 'value', { get: () => `${hour.value}:${minute.value}` });
   let timer = null;
-  let pending = false;
+  const send = () => {
+    clearTimeout(timer);
+    unsent.delete(send);
+    box.dispatchEvent(new Event('change'));
+  };
   const soon = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      pending = false;
-      box.dispatchEvent(new Event('change'));
-    }, 1000);
+    timer = setTimeout(send, 1000);
   };
   for (const select of [hour, minute]) {
     select.addEventListener('change', (ev) => {
       ev.stopPropagation();
-      pending = true;
+      unsent.add(send);
       soon();
     });
     select.addEventListener('focus', () => clearTimeout(timer));
-    select.addEventListener('blur', () => pending && soon());
+    select.addEventListener('blur', () => unsent.has(send) && soon());
   }
   return box;
 }
@@ -331,6 +390,57 @@ function setupChecklist(devices, info, tokens, drawn) {
   return box;
 }
 
+/** A panel's card on the Panels page. `update` changes only what differs from what it shows. */
+function deviceCard(id) {
+  let online = false;
+  const img = h('img', { class: 'thumb', alt: '' });
+  const seen = h('span', { class: 'seen' });
+  const dot = h('span', { class: 'dot' });
+  const name = h('strong');
+  const platform = h('span', { class: 'chip' });
+  let batt = h('span');
+  const brightness = h('span', { title: 'Brightness' });
+  const url = h('div', { class: 'url' });
+  const model = h('span');
+  const version = h('span', { class: 'mono' });
+  const refreshThumb = () => {
+    if (online)
+      img.src = `/api/v1/devices/${encodeURIComponent(id)}/screen.jpg?maxWidth=480&t=${Date.now()}`;
+  };
+  const el = h(
+    'a',
+    { class: 'card device-card', href: `/devices/${encodeURIComponent(id)}` },
+    h('div', { class: 'thumb-box' }, img, seen),
+    h('div', { class: 'head' }, dot, name, platform),
+    h('div', { class: 'meta' }, batt, brightness),
+    url,
+    h('div', { class: 'foot' }, model, version),
+  );
+  const update = (d) => {
+    const s = d.state ?? {};
+    online = d.online;
+    img.dataset.online = String(online);
+    if (!img.src) refreshThumb();
+    seen.hidden = online;
+    setText(seen, online ? '' : `Offline · seen ${ago(d.lastSeenAt)}`);
+    dot.className = `dot ${online ? 'on' : ''}`;
+    dot.title = online ? 'Online' : 'Offline';
+    setText(name, d.name);
+    setText(platform, platformName(d.platform));
+    const meter = battery(s.battery);
+    if (meter.outerHTML !== batt.outerHTML) {
+      batt.replaceWith(meter);
+      batt = meter;
+    }
+    setText(brightness, `☀ ${pct(s.screen?.brightness)}${s.screen?.on === false ? ' (off)' : ''}`);
+    url.title = s.kiosk?.url ?? '';
+    setText(url, s.kiosk?.url ?? '');
+    setText(model, d.model ?? '');
+    setText(version, d.agentVersion ?? '');
+  };
+  return { el, update, refreshThumb };
+}
+
 async function devicesPage({ main, onLeave }) {
   document.title = 'Panels · Panelkeeper';
   const grid = h('div', { class: 'grid' });
@@ -346,7 +456,7 @@ async function devicesPage({ main, onLeave }) {
     setup,
     grid,
   );
-  const thumbs = new Map();
+  const cards = new Map();
   // What the checklist needs besides the panels; it changes on other pages, so once is enough.
   const [info, { tokens }] = await Promise.all([api('/info'), api('/api-tokens')]);
 
@@ -358,6 +468,7 @@ async function devicesPage({ main, onLeave }) {
     summary.textContent = devices.length
       ? `${devices.length} ${devices.length === 1 ? 'panel' : 'panels'} · ${online} online`
       : '';
+    for (const id of cards.keys()) if (!devices.some((d) => d.id === id)) cards.delete(id);
     if (devices.length === 0) {
       grid.replaceChildren(
         h(
@@ -370,66 +481,20 @@ async function devicesPage({ main, onLeave }) {
       );
       return;
     }
-    grid.replaceChildren(
-      ...devices.map((d) => {
-        let img = thumbs.get(d.id);
-        if (!img) {
-          img = h('img', { class: 'thumb', alt: '' });
-          thumbs.set(d.id, img);
-        }
-        img.dataset.online = String(d.online);
-        if (d.online && !img.src) refreshThumb(d.id, img);
-        const s = d.state ?? {};
-        return h(
-          'a',
-          { class: 'card device-card', href: `/devices/${encodeURIComponent(d.id)}` },
-          h(
-            'div',
-            { class: 'thumb-box' },
-            img,
-            d.online ? null : h('span', { class: 'seen' }, `Offline · seen ${ago(d.lastSeenAt)}`),
-          ),
-          h(
-            'div',
-            { class: 'head' },
-            h('span', {
-              class: `dot ${d.online ? 'on' : ''}`,
-              title: d.online ? 'Online' : 'Offline',
-            }),
-            h('strong', {}, d.name),
-            h('span', { class: 'chip' }, platformName(d.platform)),
-          ),
-          h(
-            'div',
-            { class: 'meta' },
-            battery(s.battery),
-            h(
-              'span',
-              { title: 'Brightness' },
-              `☀ ${pct(s.screen?.brightness)}${s.screen?.on === false ? ' (off)' : ''}`,
-            ),
-          ),
-          h('div', { class: 'url', title: s.kiosk?.url ?? '' }, s.kiosk?.url ?? ''),
-          h(
-            'div',
-            { class: 'foot' },
-            h('span', {}, d.model ?? ''),
-            h('span', { class: 'mono' }, d.agentVersion ?? ''),
-          ),
-        );
-      }),
+    // Panels report every few seconds: their cards stay, and with them the keyboard focus.
+    for (const d of devices) {
+      if (!cards.has(d.id)) cards.set(d.id, deviceCard(d.id));
+      cards.get(d.id).update(d);
+    }
+    arrange(
+      grid,
+      devices.map((d) => cards.get(d.id).el),
     );
   };
 
-  function refreshThumb(id, img) {
-    if (img.dataset.online !== 'true') return;
-    img.src = `/api/v1/devices/${encodeURIComponent(id)}/screen.jpg?maxWidth=480&t=${Date.now()}`;
-  }
-
   await render();
   const timer = setInterval(() => {
-    if (document.visibilityState === 'visible')
-      for (const [id, img] of thumbs) refreshThumb(id, img);
+    if (document.visibilityState === 'visible') for (const c of cards.values()) c.refreshThumb();
   }, 10_000);
   onLeave(() => clearInterval(timer));
   const refresh = debounce(() => render().catch(() => {}), 300);
@@ -865,7 +930,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
   const cmd = (name, params = {}, { audit = true } = {}) =>
     api(`/devices/${enc}/commands`, { method: 'POST', body: { name, params } }).then((r) => {
       if (audit) reloadAudit();
-      if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+      if (!r.ok) throw new Error(errorText(r.error));
       return r.data;
     });
   const has = (cap) => d.capabilities.includes(cap);

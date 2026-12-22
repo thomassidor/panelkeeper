@@ -90,6 +90,7 @@ What the tablet shows when it has no dashboard: while it connects, when the page
 - Say what happened, then what to do: "Can't load the dashboard. Trying again in 30 s." The technical cause goes in the event log.
 - *Panel* in all text people see; *device* stays in the API, the protocol and the code. Likewise *setup code* (an enrollment token), *Add a panel* (enroll) and *Remove* (revoke a device).
 - A label says what it sets, with its unit ("Retry a failed page after (seconds)"); a hint says what it does for you, or is left out. Durations people pick from a list (Never, 30 s, 1 min …) are a select, not a number of seconds.
+- An error shows no code. The admin page puts the API's in words (`errorText` in `app.js`): its own sentence for the common ones, else the message with *panel* for *device*.
 - Say whether a change is saved: settings save as they change ("Saved", or "Saved. The panel gets it when it's back online."); a quick action says it isn't saved.
 - Sentence case; units the way people say them ("Brightness · 70%"); no exclamation marks.
 - A confirm names the panel and what happens next: "Reboot Kitchen? It will be back in about a minute."
