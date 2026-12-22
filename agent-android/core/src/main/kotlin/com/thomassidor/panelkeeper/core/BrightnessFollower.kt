@@ -26,6 +26,12 @@ class BrightnessFollower {
         readings = if (lux == null) emptyList() else (readings + lux).takeLast(READINGS)
     }
 
+    /** The brightness couldn't be set, so what the screen has isn't known: the next tick sets it. */
+    @Synchronized
+    fun failed() {
+        set = null
+    }
+
     /** [value] was set by hand. */
     @Synchronized
     fun byHand(value: Int, config: DeviceConfig?, now: Instant = Instant.now()) {

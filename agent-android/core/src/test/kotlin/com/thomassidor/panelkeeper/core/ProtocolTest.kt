@@ -108,6 +108,17 @@ class ProtocolTest {
     }
 
     @Test
+    fun `sets a brightness again that couldn't be set`() {
+        val config = parseConfig(SAMPLE_CONFIG).copy(darkBrightness = 30, location = 52.5 to 13.4)
+        val noon = OffsetDateTime.parse("2026-12-21T12:00:00+01:00").toInstant()
+        val follower = BrightnessFollower()
+        assertEquals(70, follower.configured(config, null, noon))
+        follower.failed()
+        assertEquals(70, follower.tick(config, noon))
+        assertNull(follower.tick(config, noon))
+    }
+
+    @Test
     fun `follows the light in the room in small steps`() {
         val config = parseConfig(SAMPLE_CONFIG).copy(darkBrightness = 30, location = 52.5 to 13.4, roomLight = 2.0 to 47.0)
         val evening = OffsetDateTime.parse("2026-12-21T20:00:00+01:00").toInstant()

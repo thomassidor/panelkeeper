@@ -30,6 +30,9 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
     private val error = StatusView(activity)
     private var web = create()
     private var url: String? = null
+
+    /** What the page itself is loading now: [url], or where that redirected or a link led. */
+    private var pageUrl: String? = null
     private var config: DeviceConfig? = null
     private var failed = false
     private val retry = Runnable { url?.let(::start) }
@@ -77,6 +80,7 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
     private fun start(url: String) {
         web.removeCallbacks(retry)
         failed = false
+        pageUrl = url
         web.loadUrl(url)
     }
 
@@ -124,8 +128,11 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
     }
 
     private inner class Client : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            request.url.scheme?.lowercase() !in setOf("http", "https", "about")
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (request.url.scheme?.lowercase() !in setOf("http", "https", "about")) return true
+            if (request.isForMainFrame) pageUrl = request.url.toString()
+            return false
+        }
 
         override fun onPageStarted(view: WebView, started: String?, favicon: Bitmap?) = report("loaded" to false)
 
@@ -146,7 +153,8 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, e: SslError) {
             handler.cancel()
-            if (e.url == view.url || e.url == url) onFailed("the page's certificate isn't trusted")
+            // Not for a picture or script. After a redirect, `view.url` is still where it came from.
+            if (e.url == view.url || e.url == url || e.url == pageUrl) onFailed("the page's certificate isn't trusted")
         }
 
         /** The page crashed, or Android needed its memory. Unhandled, it takes the whole app down. */
