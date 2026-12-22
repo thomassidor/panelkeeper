@@ -1,6 +1,15 @@
 // The Linux agent end to end: AgentCore + LinuxDriver against the stub controller, a fake
 // Chrome (DevTools protocol) and a fake /sys with a backlight.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -605,13 +614,14 @@ describe('Linux agent with a camera', () => {
         controllerUrl,
         name: 'kitchen',
         enrollmentToken: token,
+        timing: { telemetryIntervalMs: 200 },
         log: (line) => lines.push(line),
       },
     );
     const hello = stub.waitFor((m) => m.type === 'hello');
     await a.start();
     const id = (await hello).deviceId;
-    return { a, id, lines, caps: stub.devices.get(id)!.hello!.capabilities };
+    return { a, id, lines, dir, caps: stub.devices.get(id)!.hello!.capabilities };
   };
   const params = { streamId: 'cam1', fps: 15, codec: 'h264' };
 
@@ -637,6 +647,53 @@ describe('Linux agent with a camera', () => {
       expect((await stub.command(id, 'camera.stream.stop', { streamId: 'cam1' })).ok).toBe(true);
       await until(() => lines.some((l) => l.includes('closed')), 'the camera closing');
       expect(lines.filter((l) => l.includes('opened'))).toHaveLength(1);
+    } finally {
+      await a.stop();
+    }
+  }, 30_000);
+
+  it('finds a camera, a battery and a touchscreen that turn up after it started', async () => {
+    const { a, id, lines, dir } = await start(null, 'pk_enr_late');
+    const later = (path: string, text: string) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), `${text}\n`);
+    };
+    const said = (what: string) => lines.filter((l) => l.includes(what)).length;
+    try {
+      const hellos = () => stub.devices.get(id)!.hello!.cameras.map((c) => c.id);
+      expect(hellos()).toEqual(['video0']);
+      expect(a.state.battery.level).toBeNull();
+      await until(() => a.config, 'the config');
+
+      later('sys/class/video4linux/video2/name', 'Webcam');
+      later('sys/class/power_supply/BAT0/charge_control_end_threshold', '100');
+      later('sys/class/power_supply/BAT0/capacity', '64');
+      later('sys/class/power_supply/BAT0/type', 'Battery');
+      const fifo = join(dir, 'dev/input/event5');
+      mkdirSync(dirname(fifo), { recursive: true });
+      execFileSync('mkfifo', [fifo]);
+      const held = openSync(fifo, 'r+'); // so that opening it to read doesn't wait
+      later(
+        'proc/bus/input/devices',
+        'N: Name="Touch"\nH: Handlers=event5\nB: ABS=660800000000003',
+      );
+      try {
+        await until(() => hellos().length === 2, 'a hello with both cameras', 10_000);
+        expect(hellos()).toEqual(['video0', 'video2']);
+        expect(a.state.battery.level).toBe(64);
+        const limit = join(dir, 'sys/class/power_supply/BAT0/charge_control_end_threshold');
+        const wanted = String(a.config!.linux.chargeLimit);
+        await until(() => readFileSync(limit, 'utf8').trim() === wanted, 'the charge limit');
+        await until(() => said('touchscreen: Touch') === 1, 'the touch reader');
+        expect(said('new camera')).toBe(1);
+
+        // Its reader dies, and is started again.
+        execFileSync('pkill', ['-x', 'cat', '-P', String(process.pid)]);
+        await until(() => said('touch reader stopped') === 1, 'the reader ending');
+        await until(() => said('touchscreen: Touch') === 2, 'another reader');
+      } finally {
+        closeSync(held);
+      }
     } finally {
       await a.stop();
     }

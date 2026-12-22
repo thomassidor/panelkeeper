@@ -275,6 +275,17 @@ describe('touch', () => {
         // More restarts than Node has file threads (4): each used to leave one stuck, after which
         // DNS lookups and file reads hung, and the process couldn't exit.
         for (let i = 0; i < 6; i++) (await start()).stop();
+        // One that stops by itself says so, once, and not when it is told to stop.
+        const ends: string[] = [];
+        const lost = new TouchReader(
+          fifo,
+          () => undefined,
+          (why) => ends.push(why),
+        );
+        await lost.start();
+        (lost as unknown as { cat: { kill(): void } }).cat.kill();
+        await expect.poll(() => ends).toEqual(['cat exited (SIGTERM)']);
+
         const reader = await start();
         const read = readFile(join(import.meta.dirname, 'hardware.test.ts'));
         const late = new Promise((r) => setTimeout(r, 2000, 'blocked'));

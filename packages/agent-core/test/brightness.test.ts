@@ -51,6 +51,14 @@ describe('following the brightness plan', () => {
     expect(dusk.step).toBeLessThanOrEqual(4);
   });
 
+  it('sets it again if it could not be set', () => {
+    const f = new BrightnessFollower();
+    expect(f.configured(config, null, at('12:00'))).toBe(70);
+    f.failed();
+    expect(f.tick(config, at('12:01'))).toBe(70);
+    expect(f.tick(config, at('12:02'))).toBeNull();
+  });
+
   it('set in the middle of a fade, it outlasts the rest of it', () => {
     const f = new BrightnessFollower();
     f.configured(config, null, at('15:50'));

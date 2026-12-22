@@ -82,7 +82,11 @@ export class LinuxDriver implements AgentDriver {
   private readonly shared = new Map<string, SharedCamera>();
   private encoder: Encoder | null = null;
   private encoderStatus = '';
-  private touchReaders: TouchReader[] = [];
+  /** By device path. */
+  private readonly touchReaders = new Map<string, TouchReader>();
+  /** Why a touchscreen can't be read, by device path, so that it is logged only once. */
+  private readonly touchTrouble = new Map<string, string>();
+  private stopped = false;
   private ctx!: AgentContext;
   private os = 'Linux';
   private screenSize: { width: number; height: number } | null = null;
@@ -94,13 +98,11 @@ export class LinuxDriver implements AgentDriver {
 
   async start(ctx: AgentContext): Promise<void> {
     this.ctx = ctx;
-    const { sys, proc, dev } = this.opts.paths;
+    this.stopped = false;
+    const { sys, proc } = this.opts.paths;
     this.display = new Display(await findBacklight(sys));
     this.batteryDir = await findBattery(sys);
-    this.cameras = await findCameras(sys, dev);
-    const inputs = this.opts.video?.inputs ?? cameraInputs;
-    for (const c of this.cameras)
-      this.shared.set(c.id, new SharedCamera(c.id, inputs(c.device), (line) => ctx.log(line)));
+    await this.lookForCameras();
     this.detection = new TabletDetection(
       ctx,
       (id) => this.shared.get(id) ?? null,
@@ -114,20 +116,7 @@ export class LinuxDriver implements AgentDriver {
         `cameras ${this.cameras.map((c) => c.label).join(', ') || 'none'}, ` +
         `light sensor ${this.lightSensor.name ?? 'none'}`,
     );
-    for (const ts of await findTouchscreens(proc, dev)) {
-      const reader = new TouchReader(
-        ts.path,
-        () => ctx.touch(),
-        (line) => ctx.log(line),
-      );
-      try {
-        await reader.start();
-        this.touchReaders.push(reader);
-        ctx.log(`touchscreen: ${ts.name} (${ts.event})`);
-      } catch (err) {
-        ctx.log(`touchscreen ${ts.name}: ${String(err)}`);
-      }
-    }
+    await this.readTouchscreens();
     this.kiosk = new Kiosk(ctx, {
       endpoint: this.opts.cdpEndpoint,
       initialUrl: this.opts.initialUrl,
@@ -136,13 +125,75 @@ export class LinuxDriver implements AgentDriver {
   }
 
   stop(): void {
+    this.stopped = true;
     this.detection?.stop();
     this.kiosk?.stop();
-    for (const r of this.touchReaders) r.stop();
-    this.touchReaders = [];
+    for (const r of this.touchReaders.values()) r.stop();
+    this.touchReaders.clear();
+  }
+
+  // Hardware can turn up after the agent started: its driver loads late, or it is on USB. So each
+  // status report, once a minute, looks again (Decision 38).
+
+  /** Takes the cameras there are now as the ones to report. */
+  private async lookForCameras(): Promise<void> {
+    const { sys, dev } = this.opts.paths;
+    this.cameras = await findCameras(sys, dev);
+    const inputs = this.opts.video?.inputs ?? cameraInputs;
+    for (const { id, device } of this.cameras) {
+      if (this.shared.has(id)) continue; // someone may be watching it
+      this.shared.set(id, new SharedCamera(id, inputs(device), (line) => this.ctx.log(line)));
+    }
+  }
+
+  /** Reports a camera that wasn't there at the last connect. One that went away can wait. */
+  private async reportNewCameras(): Promise<void> {
+    const now = await findCameras(this.opts.paths.sys, this.opts.paths.dev);
+    const added = now.filter((c) => !this.cameras.some((known) => known.id === c.id));
+    if (added.length) this.ctx.reconnect(`new camera: ${added.map((c) => c.label).join(', ')}`);
+  }
+
+  private async lookForBattery(): Promise<void> {
+    if (this.batteryDir && (await readAttr(this.batteryDir, 'type')) !== null) return;
+    const before = this.batteryDir;
+    this.batteryDir = await findBattery(this.opts.paths.sys);
+    if (!this.batteryDir || this.batteryDir === before) return;
+    this.ctx.log('found the battery');
+    this.chargeLimit = null; // set again on this one
+    if (this.ctx.config) await this.limitCharge(this.ctx.config);
+  }
+
+  /** Reads every touchscreen that isn't being read: a new one, or one whose reader stopped. */
+  private async readTouchscreens(): Promise<void> {
+    const { proc, dev } = this.opts.paths;
+    for (const { name, event, path } of await findTouchscreens(proc, dev)) {
+      if (this.stopped || this.touchReaders.has(path)) continue;
+      const reader = new TouchReader(
+        path,
+        () => this.ctx.touch(),
+        (why) => {
+          this.ctx.log(`touch reader stopped: ${why}`);
+          this.touchReaders.delete(path);
+        },
+      );
+      this.touchReaders.set(path, reader);
+      try {
+        await reader.start();
+        this.touchTrouble.delete(path);
+        this.ctx.log(`touchscreen: ${name} (${event})`);
+        if (this.stopped) reader.stop();
+      } catch (err) {
+        this.touchReaders.delete(path);
+        const trouble = String(err);
+        if (this.touchTrouble.get(path) !== trouble)
+          this.ctx.log(`touchscreen ${name}: ${trouble}`);
+        this.touchTrouble.set(path, trouble);
+      }
+    }
   }
 
   async identity(): Promise<AgentIdentity> {
+    if (this.ctx) await this.lookForCameras(); // the first time is before `start`
     const caps: Capability[] = [
       'display.power',
       'kiosk',
@@ -198,6 +249,12 @@ export class LinuxDriver implements AgentDriver {
 
   async telemetry() {
     const { sys, proc, state } = this.opts.paths;
+    for (const look of [
+      () => this.lookForBattery(),
+      () => this.readTouchscreens(),
+      () => this.reportNewCameras(),
+    ])
+      await look().catch((err: unknown) => this.ctx.log(`looking for hardware: ${String(err)}`));
     const battery = await readBattery(this.batteryDir);
     if (!battery.health && this.batteryDir) {
       const wear = await batteryWear(this.batteryDir);
@@ -234,14 +291,7 @@ export class LinuxDriver implements AgentDriver {
         userAgentSuffix: cfg.kiosk.userAgentSuffix,
       }),
     );
-    if (this.chargeLimit !== cfg.linux.chargeLimit) {
-      await step('charge limit', async () => {
-        if (await applyChargeLimit(this.batteryDir, cfg.linux.chargeLimit)) {
-          this.ctx.log(`battery charge limit set to ${cfg.linux.chargeLimit}%`);
-        }
-        this.chargeLimit = cfg.linux.chargeLimit;
-      });
-    }
+    await step('charge limit', () => this.limitCharge(cfg));
     await step('rotation and zoom', async () => {
       const kioskChanged = await writeKioskEnv(this.opts.paths.state, {
         rotation: cfg.linux.rotation,
@@ -255,6 +305,13 @@ export class LinuxDriver implements AgentDriver {
     });
     await step('person detection', async () => this.detection?.apply(cfg));
     if (failed.length) throw new Error(failed.join('; '));
+  }
+
+  private async limitCharge({ linux: { chargeLimit } }: DeviceConfig): Promise<void> {
+    if (this.chargeLimit === chargeLimit) return;
+    if (await applyChargeLimit(this.batteryDir, chargeLimit))
+      this.ctx.log(`battery charge limit set to ${chargeLimit}%`);
+    this.chargeLimit = chargeLimit;
   }
 
   setBrightness(value: number): Promise<void> {

@@ -52,6 +52,11 @@ export interface AgentContext {
   touch(): void;
   /** Turns the screen on or off as a command would, and reports it. `why` is for the log. */
   setPower(on: boolean, why: string): Promise<void>;
+  /**
+   * Connects again, if connected: `hello` goes out only then, so that is how the controller hears of
+   * hardware that turned up since. `why` is for the log.
+   */
+  reconnect(why: string): void;
   log(line: string): void;
 }
 

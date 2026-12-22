@@ -125,6 +125,8 @@ export class AgentCore extends EventEmitter {
   private attempt = 0;
   private lastSent: DeviceState | null = null;
   private readonly brightness = new BrightnessFollower();
+  /** Why the brightness couldn't be set, while that lasts: it is tried, but logged only once. */
+  private brightnessTrouble: string | null = null;
   private lastInteraction = Date.now();
   private lastTouchEventAt = 0;
   private queue: Promise<void> = Promise.resolve();
@@ -158,6 +160,11 @@ export class AgentCore extends EventEmitter {
       event: (name, data = {}) => this.send({ type: 'event', event: name, data }),
       touch: () => this.touch(),
       setPower: (on, why) => this.setPower(on, why),
+      reconnect: (why) => {
+        if (!this.connected) return;
+        this.log(`${why}; connecting again to tell the controller`);
+        this.ws!.close(1000, 'reconnecting');
+      },
       log: (line) => this.log(line),
     };
   }
@@ -572,7 +579,13 @@ export class AgentCore extends EventEmitter {
   }
 
   private async setBrightness(value: number): Promise<void> {
-    await this.driver.setBrightness(value);
+    try {
+      await this.driver.setBrightness(value);
+    } catch (err) {
+      this.brightness.failed();
+      throw err;
+    }
+    this.brightnessTrouble = null;
     this.update((s) => (s.screen.brightness = value));
   }
 
@@ -809,9 +822,11 @@ export class AgentCore extends EventEmitter {
     if (!cfg) return;
     const brightness = this.brightness.tick(cfg);
     if (brightness !== null) {
-      await this.setBrightness(brightness).catch((err: unknown) =>
-        this.log(`scheduled brightness failed: ${errorMessage(err)}`),
-      );
+      await this.setBrightness(brightness).catch((err: unknown) => {
+        const trouble = errorMessage(err);
+        if (trouble !== this.brightnessTrouble) this.log(`scheduled brightness failed: ${trouble}`);
+        this.brightnessTrouble = trouble;
+      });
     }
     const timeout = cfg.display.screenTimeoutS;
     if (timeout > 0 && this.state.screen.on && Date.now() - this.lastInteraction > timeout * 1000) {
