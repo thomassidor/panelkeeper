@@ -9,8 +9,12 @@ export function h264Encoder(
   // prettier-ignore
   const p = spawn('ffmpeg', [
     '-loglevel', 'error', '-fflags', 'nobuffer', '-probesize', '32', '-analyzeduration', '0',
-    '-use_wallclock_as_timestamps', '1', '-f', 'mjpeg', '-i', 'pipe:0',
-    '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p', '-fps_mode', 'passthrough',
+    '-f', 'mjpeg', '-i', 'pipe:0',
+    // Time pictures by their arrival, for the keyframes. Not with use_wallclock_as_timestamps: from
+    // a pipe, older versions (6.1, 7.0) then give all the same time.
+    '-vf', 'setpts=(RTCTIME-RTCSTART)/(TB*1000000),' +
+      'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p',
+    '-fps_mode', 'passthrough',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-x264-params', 'aud=1',
     '-force_key_frames', 'expr:gte(t,n_forced*2)', '-f', 'h264', '-flush_packets', '1', 'pipe:1',
   ]);
