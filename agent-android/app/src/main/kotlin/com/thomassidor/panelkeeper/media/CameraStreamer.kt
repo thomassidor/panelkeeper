@@ -129,7 +129,8 @@ class CameraStreamer(private val context: Context) {
         openCamera = null
         analysis = null
         val provider = ProcessCameraProvider.getInstance(context).get()
-        Panel.onMain {
+        // Posted, not waited for: onMain gives up on a busy main thread, and the camera would stay on.
+        Panel.main.post {
             provider.unbindAll()
             owner.registry.currentState = Lifecycle.State.CREATED
         }

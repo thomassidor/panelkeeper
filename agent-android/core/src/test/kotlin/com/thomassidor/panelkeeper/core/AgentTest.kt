@@ -401,6 +401,16 @@ class AgentTest {
     }
 
     @Test
+    fun `stays refused until the controller lets it in, also while that is away`() {
+        val socket = connected()
+        socket.close(4003, "revoked")
+        until { Status.NOT_REGISTERED in statuses }
+        server.close()
+        Thread.sleep(700) // a few retries' worth
+        assertEquals(Status.NOT_REGISTERED, statuses.last())
+    }
+
+    @Test
     fun `a replaced connection stays away`() {
         val socket = connected()
         acceptSocket()

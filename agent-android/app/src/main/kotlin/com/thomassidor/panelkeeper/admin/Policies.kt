@@ -82,7 +82,11 @@ class Policies(private val context: Context, private val store: Store) {
         a.failed += applyBase()
         // Maintenance shows it until it ends, and then applies the config's choice (docs/05 Decision 22).
         if (!Panel.kiosk.inMaintenance) a.attempt("status bar") { dpm.setStatusBarDisabled(admin, !config.statusBar) }
-        a.attempt("time zone") { dpm.setTimeZone(admin, config.timezone.id) }
+        a.attempt("time zone") {
+            // While Android finds the time zone itself, it ignores the one it is given.
+            dpm.setAutoTimeZoneEnabled(admin, false)
+            check(dpm.setTimeZone(admin, config.timezone.id)) { "Android refused ${config.timezone.id}" }
+        }
         a.attempt("OS update window") {
             dpm.setSystemUpdatePolicy(
                 admin,

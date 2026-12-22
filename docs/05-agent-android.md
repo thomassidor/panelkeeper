@@ -77,7 +77,7 @@ The step-by-step guide for both ways is [agent-android/README.md](../agent-andro
 | Hide extra apps | `setApplicationHidden` for `config.android.hiddenPackages` (reversible; Decision 23) |
 | OS update window | `setSystemUpdatePolicy(createWindowedInstallPolicy(…))` from `updates.osWindow` |
 | Block tampering | `addUserRestriction` DISALLOW_ADD_USER and DISALLOW_MOUNT_PHYSICAL_MEDIA always; DISALLOW_FACTORY_RESET, DISALLOW_SAFE_BOOT and DISALLOW_DEBUGGING_FEATURES in release builds only (Decision 5) |
-| Time zone | `setTimeZone` from config `timezone` |
+| Time zone | `setTimeZone` from config `timezone`, with `setAutoTimeZoneEnabled(false)` first: Android ignores the one it is given while it finds the time zone itself |
 | Brightness | `setSystemSetting(SCREEN_BRIGHTNESS_MODE, manual)` + `setSystemSetting(SCREEN_BRIGHTNESS, …)` |
 | Screen timeout | `setSystemSetting(SCREEN_OFF_TIMEOUT, Int.MAX_VALUE)`: Android never turns the screen off by itself. The agent counts `display.screenTimeoutS` from the last touch and turns the screen off |
 
