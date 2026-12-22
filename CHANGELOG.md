@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-22
+
 - keeperkit 0.10.0, the sign-in library:
   - Guessing the admin password from many addresses is slowed too: after 20 wrong passwords, one try
     every 30 seconds. A browser or address that has logged in before isn't held up by it, and the
@@ -259,6 +261,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.4.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.3
 [0.4.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.2
 [0.4.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.1
 [0.4.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.0
