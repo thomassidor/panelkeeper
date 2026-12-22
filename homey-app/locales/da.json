@@ -3,6 +3,7 @@
     "setup": "Konfigurer Panelkeeper i appens indstillinger",
     "connecting": "Forbinder…",
     "unreachable": "Kan ikke nå Panelkeeper-controlleren",
+    "refused": "Controlleren afviser API-tokenet: indtast et nyt i appens indstillinger",
     "removed": "Dette panel er fjernet fra Panelkeeper",
     "offline": "Panelet er offline"
   },

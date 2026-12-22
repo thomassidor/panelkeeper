@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 export type ControllerEvent =
   | { type: 'device.online'; deviceId: string; data: { agentVersion: string } }
   | { type: 'device.offline'; deviceId: string; data: Record<string, never> }
+  | { type: 'device.removed'; deviceId: string; data: Record<string, never> }
   | { type: 'device.state'; deviceId: string; data: { patch: unknown } }
   | { type: 'device.event'; deviceId: string; data: { event: string; data: unknown } }
   | {
@@ -56,6 +57,11 @@ export class EventBus {
     if (this.buffer.length > this.capacity) this.buffer.shift();
     for (const l of this.listeners) l(stored);
     return stored;
+  }
+
+  /** Where the stream is now: a client that has seen nothing yet resumes from here. */
+  get lastId(): string {
+    return `${this.epoch}-${this.seq}`;
   }
 
   subscribe(listener: Listener): () => void {

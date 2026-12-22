@@ -41,6 +41,11 @@ export class BrightnessFollower {
     this.readings = lux === null ? [] : [...this.readings, lux].slice(-READINGS);
   }
 
+  /** The brightness could not be set, so what the screen has isn't known: the next tick sets it. */
+  failed(): void {
+    this.set = null;
+  }
+
   /** `value` was set by hand. */
   byHand(value: number, config: DeviceConfig | null, now = new Date()): void {
     this.set = value;

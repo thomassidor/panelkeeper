@@ -19,6 +19,11 @@ describe('SseParser', () => {
     { id: null, event: 'resync', data: '{}' },
   ];
 
+  it('gives an id without an event, which says where to resume from', () => {
+    const events = new SseParser().push(Buffer.from(': connected\nid: abc-7\n\n: ping\n\n'));
+    expect(events).toEqual([{ id: 'abc-7', event: '', data: '' }]);
+  });
+
   it('reads events and skips comments', () => {
     expect(new SseParser().push(Buffer.from(text))).toEqual(expected);
   });

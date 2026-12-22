@@ -48,7 +48,7 @@ export class RecentEvents {
 }
 
 function notable(e: ControllerEvent): boolean {
-  if (e.type === 'device.state') return false;
+  if (e.type === 'device.state' || e.type === 'device.removed') return false;
   if (e.type !== 'device.event') return true;
   const data = (e.data.data ?? {}) as { present?: unknown; level?: unknown };
   switch (e.data.event) {

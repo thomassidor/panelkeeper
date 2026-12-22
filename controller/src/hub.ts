@@ -19,6 +19,7 @@ import {
   ulid,
   validateCommandParams,
   type AgentMessage,
+  type DeviceConfig,
   type DeviceState,
   type HelloMessage,
   type MediaFrame,
@@ -362,7 +363,13 @@ export class AgentHub extends EventEmitter {
     const row = this.store.getConfig(deviceId);
     if (!row) return false;
     this.emit('config', deviceId);
-    return this.send(deviceId, { type: 'config', configVersion: row.version, config: row.config });
+    const config = this.named(deviceId, row.config);
+    return this.send(deviceId, { type: 'config', configVersion: row.version, config });
+  }
+
+  /** The config with the device's name now: the stored one has the name from its enrollment. */
+  named(deviceId: string, config: DeviceConfig): DeviceConfig {
+    return { ...config, name: this.store.getDevice(deviceId)?.name ?? config.name };
   }
 
   sendKeepalive(deviceId: string, streamId: string): boolean {

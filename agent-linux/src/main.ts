@@ -39,6 +39,8 @@ const name = device?.name ?? bootstrap!.name;
 Object.assign(status, { name, controllerUrl, status: 'Connecting to the controller…' });
 
 const saved = await persist.config();
+// The panel may have been renamed since it was set up; the config has its name now.
+if (saved?.config.name) status.name = saved.config.name;
 const updates: UpdateClient = new UpdateClient({
   paths,
   controllerUrl,
@@ -67,6 +69,7 @@ agent.on('enrolled', (creds: Credentials) => {
     .catch((err: unknown) => log(`saving credentials failed: ${String(err)}`));
 });
 agent.on('config', (cfg: DeviceConfig, version: number) => {
+  if (cfg.name) status.name = cfg.name;
   void persist
     .saveConfig(version, cfg)
     .catch((err: unknown) => log(`saving config failed: ${String(err)}`));

@@ -269,6 +269,7 @@ function connectEvents() {
   for (const type of [
     'device.online',
     'device.offline',
+    'device.removed',
     'device.state',
     'device.event',
     'device.config.applied',
@@ -3085,7 +3086,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
       restartMedia();
       return refresh();
     }
-    if (data.deviceId !== id) return;
+    if (data.deviceId !== id || type === 'device.removed') return;
     // A new connection has none of the old one's streams, also if it was never seen offline.
     if (type === 'device.online') restartMedia();
     pushEvent(type, data);

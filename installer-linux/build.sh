@@ -38,7 +38,9 @@ for tool in python3 openssl; do command -v $tool >/dev/null || die "needs $tool"
 [ -f "$env_file" ] || die "no $env_file; copy .env.example and fill it in"
 
 # Parse KEY=VALUE lines without running them as shell, so `$` or backticks in a password stay
-# literal. Quoted values are taken verbatim; unquoted ones end at " #".
+# literal. Quoted values are taken verbatim, up to the first closing quote with a " #" comment after
+# it, else the last one in the line; unquoted ones end at " #".
+shopt -s extglob
 declare -A cfg
 while IFS= read -r line || [ -n "$line" ]; do
   line=${line%$'\r'}
@@ -46,6 +48,12 @@ while IFS= read -r line || [ -n "$line" ]; do
   [[ $line =~ ^[[:space:]]*([A-Z0-9_]+)=(.*)$ ]] || die "can't parse a line in $(basename "$env_file") (not KEY=VALUE)"
   key=${BASH_REMATCH[1]}
   val=${BASH_REMATCH[2]}
+  if [[ $val =~ ^([\"\'])(.*) ]]; then
+    # The comment goes first: it may end in a quote of its own.
+    q=${BASH_REMATCH[1]} rest=${BASH_REMATCH[2]}
+    before=${rest%%"$q"+([[:space:]])#*}
+    [ "$before" = "$rest" ] || val=$q$before$q
+  fi
   if [[ $val =~ ^\"(.*)\"[[:space:]]*(#.*)?$ ]] || [[ $val =~ ^\'(.*)\'[[:space:]]*(#.*)?$ ]]; then
     val=${BASH_REMATCH[1]}
   else

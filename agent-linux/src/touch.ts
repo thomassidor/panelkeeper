@@ -62,12 +62,13 @@ export class TouchReader {
   private stopped = false;
   private readonly path: string;
   private readonly onTouch: () => void;
-  private readonly log: (line: string) => void;
+  /** The reading stopped by itself: the screen went away, or `cat` was killed. */
+  private readonly onEnd: (why: string) => void;
 
-  constructor(path: string, onTouch: () => void, log: (line: string) => void) {
+  constructor(path: string, onTouch: () => void, onEnd: (why: string) => void) {
     this.path = path;
     this.onTouch = onTouch;
-    this.log = log;
+    this.onEnd = onEnd;
   }
 
   async start(): Promise<void> {
@@ -95,6 +96,8 @@ export class TouchReader {
   }
 
   private ended(why: string): void {
-    if (!this.stopped) this.log(`touch reader stopped: ${why}`);
+    if (this.stopped) return;
+    this.stopped = true;
+    this.onEnd(why);
   }
 }

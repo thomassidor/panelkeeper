@@ -56,8 +56,9 @@ Each tablet is a device with:
 
 <img src="../docs/images/homey-widget.png" alt="The Panels widget on a Homey dashboard, showing each panel's screen, battery and whether its screen is on" width="420">
 
-If Homey can't reach the controller, the panels show *Can’t reach the Panelkeeper controller*; a
-panel that is off shows *The panel is offline*.
+If Homey can't reach the controller, the panels show *Can’t reach the Panelkeeper controller*; if
+the controller refuses the API token, for example because you revoked it, they say that. A panel that
+is off shows *The panel is offline*.
 
 Flow cards:
 

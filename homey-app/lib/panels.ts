@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { ControllerClient, type Connection, type PanelInfo } from './controller.ts';
+import { ControllerClient, TokenRefused, type Connection, type PanelInfo } from './controller.ts';
 import type { Translate } from './i18n.ts';
 import { SseParser, type SseEvent } from './sse.ts';
 
@@ -50,6 +50,8 @@ export class Panels extends EventEmitter<PanelEvents> {
   };
   /** Whether the controller can be reached; null before the first answer. */
   connected: boolean | null = null;
+  /** Whether it can be reached but refuses the API token. */
+  private refused = false;
   /** Null until it is set up. */
   client: ControllerClient | null = null;
 
@@ -90,6 +92,7 @@ export class Panels extends EventEmitter<PanelEvents> {
   problem(id: string): string | null {
     if (!this.client) return this.t('problem.setup');
     if (this.connected === null) return this.t('problem.connecting');
+    if (this.refused) return this.t('problem.refused');
     if (!this.connected) return this.t('problem.unreachable');
     const panel = this.panels.get(id);
     if (!panel) return this.t('problem.removed');
@@ -113,6 +116,7 @@ export class Panels extends EventEmitter<PanelEvents> {
     if (this.down) clearTimeout(this.down);
     this.down = null;
     this.connected = null;
+    this.refused = false;
     this.lastEventId = null;
     this.client = connection && new ControllerClient(connection, this.t);
     if (this.client) {
@@ -155,14 +159,14 @@ export class Panels extends EventEmitter<PanelEvents> {
         for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
           heard();
           for (const e of parser.push(chunk)) {
-            steady = true;
+            if (e.event) steady = true;
             await this.onEvent(client, e, stopped);
           }
         }
         this.isDown('the connection ended');
       } catch (err) {
         if (stopped.aborted) return;
-        this.isDown(err instanceof Error ? err.message : String(err));
+        this.isDown(err instanceof Error ? err.message : String(err), err instanceof TokenRefused);
       } finally {
         clearTimeout(timer);
         // Closes the stream if it is still open, e.g. when fetching the panels failed.
@@ -179,13 +183,14 @@ export class Panels extends EventEmitter<PanelEvents> {
   private isUp(): void {
     if (this.down) clearTimeout(this.down);
     this.down = null;
+    this.refused = false;
     if (this.connected) return;
     this.connected = true;
     this.log('connected to the controller');
     this.emit('change', null);
   }
 
-  private isDown(reason: string): void {
+  private isDown(reason: string, refused = false): void {
     this.log(`not connected to the controller: ${reason}`);
     // Nobody knows now whether they are back; the next connection tells.
     for (const p of this.panels.values()) {
@@ -197,8 +202,13 @@ export class Panels extends EventEmitter<PanelEvents> {
       this.connected = false;
       this.emit('change', null);
     };
-    if (this.connected === null) give();
-    else if (this.connected && !this.down) this.down = setTimeout(give, this.timing.downMs);
+    const changed = refused !== this.refused;
+    this.refused = refused;
+    // A refused token isn't a short absence that may pass: say so at once.
+    if (this.connected === null || changed) {
+      if (this.down) clearTimeout(this.down);
+      give();
+    } else if (this.connected && !this.down) this.down = setTimeout(give, this.timing.downMs);
   }
 
   /**
@@ -250,6 +260,7 @@ export class Panels extends EventEmitter<PanelEvents> {
         await this.refresh(client, id);
         return;
       case 'device.offline':
+      case 'device.removed': // only newer controllers say so; a panel that was online goes offline too
         if (!panel) return;
         await this.refresh(client, id); // also tells a removed panel from one that is only offline
         return;

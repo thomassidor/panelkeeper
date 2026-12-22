@@ -177,4 +177,24 @@ describe('hosting the app', () => {
     expect((await upload('0.1.0', apk('cert'))).status).toBe(201);
     expect((await upload('0.2.0', apk('other cert'))).status).toBe(409);
   });
+
+  it('also once every app is deleted, as long as a tablet has one', async () => {
+    const first = (await (await upload('0.1.0', apk('cert'))).json()) as { id: string };
+    const { token } = env.c.devices.createEnrollmentToken({ label: 'x', platform: 'android' });
+    const { deviceId } = env.c.devices.enroll({
+      enrollmentToken: token,
+      platform: 'android',
+      hardware: { manufacturer: null, model: null, serial: null },
+      agentVersion: '0.1.0',
+    });
+    const remove = await env.api(`/api/v1/artifacts/${first.id}`, { method: 'DELETE' });
+    expect(remove.status).toBe(204);
+    const other = await upload('0.2.0', apk('other cert'));
+    expect(other.status).toBe(409);
+    expect(await other.json()).toMatchObject({ error: { code: 'other_certificate' } });
+
+    // Without a tablet it would matter to, a new key is fine.
+    await env.api(`/api/v1/devices/${deviceId}`, { method: 'DELETE' });
+    expect((await upload('0.2.0', apk('other cert'))).status).toBe(201);
+  });
 });

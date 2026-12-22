@@ -1,5 +1,6 @@
 export interface SseEvent {
   id: string | null;
+  /** Empty for an id alone: no event, but where to resume from. */
   event: string;
   data: string;
 }
@@ -19,10 +20,11 @@ export class SseParser {
     for (const raw of lines) {
       const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
       if (line === '') {
-        if (this.data.length)
+        const event = this.data.length ? this.event || 'message' : '';
+        if (event || this.id !== null)
           events.push({
             id: this.id,
-            event: this.event || 'message',
+            event,
             data: this.data.join('\n'),
           });
         this.id = null;

@@ -219,6 +219,7 @@ describe('media', () => {
       env.api(`/api/v1/devices/${id}/screen.mjpeg?fps=10&maxWidth=160`, { signal: ctl2.signal }),
     ]);
     expect(v1.headers.get('content-type')).toMatch(/^multipart\/x-mixed-replace/);
+    expect(v1.headers.get('x-accel-buffering')).toBe('no');
     const [f1, f2] = await Promise.all([readMjpegFrames(v1, 3), readMjpegFrames(v2, 3)]);
     expect(f1).toHaveLength(3);
     expect(f2).toHaveLength(3);
@@ -369,9 +370,52 @@ describe('events (SSE)', () => {
         headers: { 'last-event-id': 'deadbeef-5' },
       }),
     );
-    await until(() => resync.events.find((e) => e.event === 'resync'), 2000, 'resync');
+    const told = await until(() => resync.events.find((e) => e.event === 'resync'), 2000, 'resync');
+    expect(told.id).toBe(env.c.bus.lastId); // or the next connection would be told again
     resync.stop();
     ctl3.abort();
+  });
+
+  it('says where it starts, so a client that drops before the first event can resume', async () => {
+    const ctl = new AbortController();
+    const res = await env.api('/api/v1/events', { signal: ctl.signal });
+    const { lastId } = env.c.bus;
+    const first = (await res.body!.getReader().read()) as { value: Uint8Array };
+    expect(Buffer.from(first.value).toString()).toBe(`: connected\nid: ${lastId}\n\n`);
+    ctl.abort();
+    a2.touch();
+    await until(() => env.c.bus.lastId !== lastId);
+    const again = new AbortController();
+    const replay = sseReader(
+      await env.api('/api/v1/events', {
+        signal: again.signal,
+        headers: { 'last-event-id': lastId },
+      }),
+    );
+    await until(() => replay.events.length > 0, 2000, 'the missed event');
+    replay.stop();
+    again.abort();
+  });
+
+  it('answers HEAD without starting a stream', async () => {
+    const before = env.c.streams.size;
+    for (const path of ['events', `devices/${a2.deviceId}/screen.mjpeg`]) {
+      const res = await env.api(`/api/v1/${path}`, { method: 'HEAD' });
+      expect(res.status, path).toBe(404);
+    }
+    expect(env.c.streams.size).toBeLessThanOrEqual(before); // earlier ones may still be closing
+    expect(env.c.relay.activeStreams()).toEqual([]);
+  });
+
+  it('sends a renamed panel its new name, for its own screens', async () => {
+    const sent = new Promise((r) => a2.once('config', (config) => r(config)));
+    const path = `/api/v1/devices/${a2.deviceId}`;
+    const { name } = (await (await env.api(path)).json()) as { name: string };
+    await env.api(path, { method: 'PATCH', json: { name: 'Landing' } });
+    expect(await sent).toMatchObject({ name: 'Landing' });
+    const { config } = (await (await env.api(`${path}/config`)).json()) as { config: object };
+    expect(config).toMatchObject({ name: 'Landing' });
+    await env.api(path, { method: 'PATCH', json: { name } });
   });
 });
 

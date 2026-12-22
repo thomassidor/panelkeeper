@@ -18,6 +18,14 @@ def fresh_function():
     return f'die() {{ echo "DIE: $*" >&2; exit 1; }}\n{marker}\n{body}'
 
 
+class Pipes(unittest.TestCase):
+    def test_no_check_depends_on_grep_q_in_a_pipe(self):
+        # grep -q stops at the first match; what still writes to it fails, and pipefail reports that.
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("pipefail", text)
+        self.assertEqual(re.findall(r"^[^#\n]*\| *grep -\w*q.*$", text, re.M), [])
+
+
 @unittest.skipIf(os.name == "nt", "test-vm.sh runs in Linux or WSL")
 @unittest.skipUnless(shutil.which("bash") and shutil.which("realpath"), "needs bash and realpath")
 class Fresh(unittest.TestCase):
