@@ -36,13 +36,20 @@ class Policies(private val context: Context, private val store: Store) {
         }
     }
 
-    /** Everything that doesn't depend on the config. Returns what failed. */
-    fun applyBase(): List<String> {
+    /**
+     * Everything that doesn't wait for the config. Returns what failed. While the kiosk is locked,
+     * [statusBar] decides whether the status bar has its time and icons; it can't be pulled down
+     * either way, as that takes LOCK_TASK_FEATURE_NOTIFICATIONS (docs/05 Decision 28).
+     */
+    fun applyBase(statusBar: Boolean = false): List<String> {
         if (!isDeviceOwner) return listOf("not device owner")
         val a = Attempts()
         a.attempt("kiosk") {
             dpm.setLockTaskPackages(admin, arrayOf(context.packageName))
-            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+            dpm.setLockTaskFeatures(
+                admin,
+                if (statusBar) DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO else DevicePolicyManager.LOCK_TASK_FEATURE_NONE
+            )
             val home = IntentFilter(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
                 addCategory(Intent.CATEGORY_DEFAULT)
@@ -79,9 +86,9 @@ class Policies(private val context: Context, private val store: Store) {
     fun applyConfig(config: DeviceConfig) {
         check(isDeviceOwner) { "not device owner" }
         val a = Attempts()
-        a.failed += applyBase()
-        // Maintenance shows it until it ends, and then applies the config's choice (docs/05 Decision 22).
-        if (!Panel.kiosk.inMaintenance) a.attempt("status bar") { dpm.setStatusBarDisabled(admin, !config.statusBar) }
+        a.failed += applyBase(config.statusBar)
+        // Maintenance opens it until it ends (docs/05 Decision 22).
+        if (!Panel.kiosk.inMaintenance) a.attempt("status bar") { openStatusBar(false) }
         a.attempt("time zone") {
             // While Android finds the time zone itself, it ignores the one it is given.
             dpm.setAutoTimeZoneEnabled(admin, false)
@@ -142,8 +149,12 @@ class Policies(private val context: Context, private val store: Store) {
         dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS, (percent * 255 / 100).toString())
     }
 
-    fun setStatusBar(visible: Boolean) {
-        if (isDeviceOwner) dpm.setStatusBarDisabled(admin, !visible)
+    /**
+     * Whether the status bar can be pulled down while the kiosk isn't locked: only in maintenance,
+     * as its shortcuts lead to Android's Settings. Android ignores this while it is locked.
+     */
+    fun openStatusBar(open: Boolean) {
+        if (isDeviceOwner) dpm.setStatusBarDisabled(admin, !open)
     }
 
     fun lockNow() = dpm.lockNow()

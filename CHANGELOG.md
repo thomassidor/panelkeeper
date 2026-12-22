@@ -13,6 +13,11 @@ All notable changes are listed here. The format follows
 - Homey: *Dim at night* stays off when turned off, also for a panel with several windows in its
   brightness schedule: it turned itself on again with the next one. It now turns the whole schedule
   off, and on again as it was.
+- Android tablets:
+  - *Show the status bar* shows it: the time, battery and connection, above the page. It can't be
+    pulled down, so it is no way out of the kiosk.
+  - A camera that someone is watching turns its picture when the screen turns. It did so only the
+    next time it was opened, or when a setting changed.
 
 ## [0.4.3] - 2026-12-22
 

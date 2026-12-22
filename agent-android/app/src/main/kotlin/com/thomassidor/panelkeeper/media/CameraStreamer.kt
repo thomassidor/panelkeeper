@@ -22,6 +22,7 @@ import com.thomassidor.panelkeeper.core.CameraInfo
 import com.thomassidor.panelkeeper.core.CaptureOptions
 import com.thomassidor.panelkeeper.core.Codec
 import com.thomassidor.panelkeeper.core.CommandError
+import com.thomassidor.panelkeeper.core.cameraTargetRotation
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -59,6 +60,21 @@ class CameraStreamer(private val context: Context) {
     private val viewers = CopyOnWriteArrayList<Viewer>()
     private var openCamera: String? = null
     private var analysis: ImageAnalysis? = null
+    private val displays = context.getSystemService(DisplayManager::class.java)
+
+    /**
+     * Turns the open camera's pictures with the screen. Not on the main thread, where Android calls
+     * it: [open] holds the lock while it waits for that thread.
+     */
+    private val screenListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) executor.execute(::turnOpenCamera)
+        }
+
+        override fun onDisplayAdded(displayId: Int) = Unit
+
+        override fun onDisplayRemoved(displayId: Int) = Unit
+    }
 
     /**
      * Degrees each camera's picture is turned clockwise, by id, from `cameras` in the config. A
@@ -67,9 +83,15 @@ class CameraStreamer(private val context: Context) {
     var rotations: Map<String, Int> = emptyMap()
         @Synchronized set(value) {
             field = value
-            val id = openCamera ?: return
-            analysis?.targetRotation = targetRotation(id)
+            turnOpenCamera()
         }
+
+    /** Turns the open camera's pictures as they should be now, if there is one. */
+    @Synchronized
+    private fun turnOpenCamera() {
+        val id = openCamera ?: return
+        analysis?.targetRotation = targetRotation(id)
+    }
 
     fun list(): List<CameraInfo> = runCatching {
         val manager = context.getSystemService(CameraManager::class.java)
@@ -128,6 +150,7 @@ class CameraStreamer(private val context: Context) {
         if (viewers.isNotEmpty() || openCamera == null) return
         openCamera = null
         analysis = null
+        displays.unregisterDisplayListener(screenListener)
         val provider = ProcessCameraProvider.getInstance(context).get()
         // Posted, not waited for: onMain gives up on a busy main thread, and the camera would stay on.
         Panel.main.post {
@@ -140,6 +163,8 @@ class CameraStreamer(private val context: Context) {
         val provider = ProcessCameraProvider.getInstance(context).get(5, TimeUnit.SECONDS)
         val selector = if (id == "front") CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val size = ResolutionStrategy(Size(CAMERA_WIDTH, CAMERA_HEIGHT), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+        // Before the rotation is read, so no turn of the screen is missed.
+        displays.registerDisplayListener(screenListener, Panel.main)
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build())
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -156,6 +181,7 @@ class CameraStreamer(private val context: Context) {
             }
         } catch (e: Exception) {
             this.analysis = null
+            displays.unregisterDisplayListener(screenListener)
             // onMain gives up after a while. A bind that started anyway would leave the camera on
             // with nobody watching; this runs after it.
             Panel.main.post {
@@ -167,18 +193,9 @@ class CameraStreamer(private val context: Context) {
         openCamera = id
     }
 
-    /**
-     * CameraX turns pictures upright for the screen's rotation; this adds the camera's own.
-     * CameraX turns a picture by (sensor - target) for a rear camera and (sensor + target) for a
-     * front one, both clockwise, so turning it r further clockwise is target - r or target + r.
-     */
-    private fun targetRotation(id: String): Int {
-        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-        val screen = display.rotation * 90 // Surface.ROTATION_0..270 are 0..3
-        val extra = rotations[id] ?: 0
-        val degrees = if (id == "front") screen + extra else screen - extra
-        return Math.floorMod(degrees, 360) / 90
-    }
+    /** `Surface.ROTATION_0..270` are 0..3. */
+    private fun targetRotation(id: String): Int =
+        cameraTargetRotation(id == "front", displays.getDisplay(Display.DEFAULT_DISPLAY).rotation * 90, rotations[id] ?: 0) / 90
 
     private fun onImage(image: ImageProxy) {
         val now = System.currentTimeMillis()

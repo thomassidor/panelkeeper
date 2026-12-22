@@ -167,3 +167,12 @@ fun orientationFor(rotation: Int, naturalLandscape: Boolean): Orientation {
 }
 
 private val CLOCK = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+/**
+ * The target rotation, in degrees, that CameraX needs for an upright picture on a screen turned
+ * [screen] degrees, with the camera's own [extra] turn clockwise. CameraX turns a picture by
+ * (sensor - target) for a rear camera and (sensor + target) for a front one, both clockwise, so
+ * turning it r further clockwise is target - r or target + r.
+ */
+fun cameraTargetRotation(front: Boolean, screen: Int, extra: Int): Int =
+    Math.floorMod(if (front) screen + extra else screen - extra, 360)
