@@ -71,7 +71,7 @@ done
 ovmf_code=/usr/share/OVMF/OVMF_CODE_4M.fd
 ovmf_vars=/usr/share/OVMF/OVMF_VARS_4M.fd
 [ -f "$ovmf_code" ] || die "needs OVMF (sudo apt install ovmf)"
-node=$(ls "$repo"/agent-linux/dist/cache/node-v*-linux-x64/bin/node 2>/dev/null | tail -n1)
+node=$(ls "$repo"/agent-linux/dist/cache/node-v*-linux-x64/bin/node 2>/dev/null | tail -n1 || true)
 [ -x "$node" ] || die "no Linux Node runtime; run: pnpm --filter @panelkeeper/agent-linux build --fetch-node"
 tarball=$repo/agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz
 [ -f "$tarball" ] || die "no agent tarball at $tarball"

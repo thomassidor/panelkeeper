@@ -113,12 +113,22 @@ class Updater:
         self.recover(restart=True)
         version = ""
         try:
-            request = self.take_request()
+            try:
+                request = self.take_request()
+            except UpdateError:
+                self.discard_download()
+                raise
             if request is None:
+                self.discard_download()
                 return False
             version = request["version"]
             log(f"update to {version} requested")
-            self.receive(request)
+            try:
+                self.receive(request)
+            finally:
+                # Ours is checked, or refused. Not at the end: by then the agent may have
+                # downloaded the next update.
+                self.discard_download()
             release = self.unpack(version)
             self.install(release)
         except RolledBack as err:
@@ -131,7 +141,7 @@ class Updater:
             self.fail(version, f"{type(err).__name__}: {err}")
             return False
         finally:
-            self.discard_packages()
+            self.package.unlink(missing_ok=True)
         log(f"{version} works; update finished")
         return True
 
@@ -141,11 +151,11 @@ class Updater:
         if trial is not None:
             self.roll_back(trial, "the tablet restarted while trying it", restart)
             if not restart:  # at boot; `apply` may be about to install the next one
-                self.discard_packages()
+                self.package.unlink(missing_ok=True)
+                self.discard_download()
 
-    def discard_packages(self):
-        for path in (self.package, self.agent / "update.tar.gz"):
-            path.unlink(missing_ok=True)
+    def discard_download(self):
+        (self.agent / "update.tar.gz").unlink(missing_ok=True)
 
     # ------------------------------------------------------------------ the request
 

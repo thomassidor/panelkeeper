@@ -240,6 +240,22 @@ class Installing(Tablet):
         self.assertTrue(self.updater.apply())
         self.assertEqual(self.system.version(), "0.9")
 
+    def test_keeps_an_update_downloaded_while_the_last_one_settles(self):
+        self.package("2.0")
+        settle = self.system.sleep
+
+        def download_next(seconds):
+            settle(seconds)
+            if self.system.version() == "2.0" and not (self.agent / "update.tar.gz").exists():
+                self.package("3.0")
+
+        self.system.sleep = download_next
+        self.assertTrue(self.updater.apply())
+        self.system.sleep = settle
+        self.assertTrue(self.updater.apply())
+        self.assertEqual(self.system.version(), "3.0")
+        self.assertEqual([n for n in os.listdir(self.agent) if n != "running.json"], [])
+
     def test_does_nothing_without_a_request(self):
         self.assertFalse(self.updater.apply())
         self.assertEqual(self.system.calls, [])
