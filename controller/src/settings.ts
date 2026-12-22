@@ -35,6 +35,8 @@ export interface Settings {
     streamIdleStopMs: number;
     /** How long a tablet that encodes video itself may send none. */
     videoStallMs: number;
+    /** How long a camera stream may bring no picture. The first can take a tablet 20 s. */
+    cameraStallMs: number;
     snapshotCacheMs: number;
     /** How long a device has to install an update and come back. */
     updateTimeoutMs: number;
@@ -63,6 +65,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
       streamKeepaliveIntervalMs: Timing.streamKeepaliveIntervalMs,
       streamIdleStopMs: 5_000,
       videoStallMs: 8_000,
+      cameraStallMs: 30_000,
       snapshotCacheMs: 2_000,
       updateTimeoutMs: 15 * 60_000,
     },

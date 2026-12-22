@@ -52,6 +52,40 @@ describe('media relay one-shot frames', () => {
   });
 });
 
+describe('media relay streams', () => {
+  it('ends a camera stream that brings no pictures any more, but not a still screen', async () => {
+    const sent: string[] = [];
+    const hub = Object.assign(new EventEmitter(), {
+      command: (_id: string, name: string) => (sent.push(name), Promise.resolve({ ok: true })),
+      sendKeepalive: () => undefined,
+      isOnline: () => true,
+    });
+    const timing = { streamKeepaliveIntervalMs: 10, cameraStallMs: 100, streamIdleStopMs: 10 };
+    const relay = new MediaRelay(hub as unknown as AgentHub, { timing } as Settings, log);
+    const ended: string[] = [];
+    for (const source of ['camera', 'screen'] as const)
+      await relay.watch(
+        'dev1',
+        source,
+        {},
+        () => undefined,
+        () => ended.push(source),
+        'test',
+      );
+    const id = relay.activeStreams().find((s) => s.source === 'camera')!.streamId;
+    for (let i = 0; i < 10; i++) {
+      hub.emit('frame', 'dev1', { ...frame(id), kind: FrameKind.Camera });
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(ended).toEqual([]); // as long as they come
+    await new Promise((r) => setTimeout(r, 250));
+    expect(ended).toEqual(['camera']);
+    expect(sent).toContain('camera.stream.stop');
+    expect(relay.activeStreams().map((s) => s.source)).toEqual(['screen']);
+    relay.close();
+  });
+});
+
 describe('media relay snapshot cache', () => {
   it('keeps no picture past its expiry', async () => {
     const hub = fakeHub();

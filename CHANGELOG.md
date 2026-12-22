@@ -16,6 +16,15 @@ All notable changes are listed here. The format follows
   - A command that doesn't stop at its timeout is killed, instead of holding up every later command and
     setting.
   - A power cut just after setting up a panel can't leave its credentials empty.
+  - An update sent while the last one was finishing no longer fails with *the downloaded update is
+    missing*.
+- The controller image can make the admin password's hash again: `hash-password.ts` stopped at a
+  missing file.
+- A camera that stops on the tablet no longer leaves person detection on the controller waiting for
+  good: it is started again.
+- A setting sent through the API as the wrong kind of thing, such as `{"kiosk": 5}`, is refused. It
+  put that whole section back to its defaults.
+- Removing a panel cancels the update it was waiting for, so the update can be deleted.
 
 ## [0.4.1] - 2026-12-22
 

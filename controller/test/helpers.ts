@@ -49,6 +49,7 @@ export async function startEnv(
       streamKeepaliveIntervalMs: 100,
       streamIdleStopMs: 200,
       videoStallMs: 2_000,
+      cameraStallMs: 5_000,
       snapshotCacheMs: 2_000,
       updateTimeoutMs: 5_000,
     },
