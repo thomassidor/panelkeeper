@@ -6,6 +6,15 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- keeperkit 0.10.0, the sign-in library:
+  - Guessing the admin password from many addresses is slowed too: after 20 wrong passwords, one try
+    every 30 seconds. A browser or address that has logged in before isn't held up by it, and the
+    login is never locked. The browser is recognised by a new cookie, `pk_known`.
+  - `hash-password` makes a stronger hash. Your password keeps working with the hash you have, which
+    stays as strong as it was: to replace one that starts with `scrypt:32768:8:1:`, see *Changing the
+    admin password* in `deploy/README.md`. Checking a password takes about three times as long (half
+    a second on a small NAS) and no more memory.
+
 ## [0.4.2] - 2026-12-22
 
 - The controller image can make the admin password's hash again. In the images 0.3.0 to 0.4.1 the

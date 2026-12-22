@@ -11,7 +11,7 @@ export interface Settings {
   rtspPort: number | null;
   /** The addresses and ranges (CIDR) that may connect to it; empty lets anyone (Decision 37). */
   rtspAllow: string[];
-  /** argon2id PHC string for the admin password. Empty = admin UI login disabled. */
+  /** The admin password's hash, from `hash-password` (Decision 25). Empty = admin UI login disabled. */
   adminPasswordHash: string;
   /** Allow plain-HTTP public URLs (development only). */
   allowInsecureHttp: boolean;

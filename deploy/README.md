@@ -173,6 +173,22 @@ The controller restarts: tablets reconnect within seconds, and you log in again 
 in memory). The `:0.4` tag follows the 0.4.x releases; change it in the compose file for a new minor
 version.
 
+## Changing the admin password
+
+Also the way to a stronger hash for the same password: a hash that starts with `scrypt:32768:8:1:`
+is from an earlier release. It keeps working, but one made now takes three times the work to guess.
+
+1. In the folder with `docker-compose.yml`, run this and type the password twice (it isn't shown):
+
+   ```sh
+   docker compose exec panelkeeper node --conditions=panelkeeper-source scripts/hash-password.ts
+   ```
+
+2. In `controller.env`, replace the `PK_ADMIN_PASSWORD_HASH=` line with the one it prints, which
+   starts with `PK_ADMIN_PASSWORD_HASH=scrypt:32768:8:3:`. Keep the old line somewhere until step 4.
+3. `docker compose up -d`. (`docker compose restart` doesn't read `controller.env` again.)
+4. Log in. If it doesn't work, put the old line back and repeat step 3.
+
 ## Backups
 
 The controller writes a consistent copy of its database to `data/backups/panelkeeper-<date>.db` at

@@ -121,7 +121,7 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
       return reply.redirect('/login?failed=1', 303);
     }
     c.store.audit({ actor: 'admin', action: 'login', params: { ip: req.ip } });
-    return reply.header('set-cookie', result.cookie).redirect('/', 303);
+    return reply.header('set-cookie', result.cookies).redirect('/', 303);
   });
 
   // Ending the session also closes the streams it opened (the sessions' onEnd, in app.ts).
