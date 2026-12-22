@@ -3,8 +3,8 @@
 //
 // For running your own builds rather than the released image: builds the controller image from
 // this checkout, committed or not, starts it once to see that it works, pushes it to your registry
-// as <image>:<build> and <image>:latest, and waits until your controller runs it. That needs the
-// controller's host to pull new images by itself (a scheduled `docker compose pull && docker
+// as <image>:<build>, makes that <image>:latest there, and waits until your controller runs it. That
+// needs the controller's host to pull new images by itself (a scheduled `docker compose pull && docker
 // compose up -d`, or Watchtower; deploy/README.md). --rollback publishes an earlier build again;
 // --dry-run publishes nothing.
 //
@@ -152,6 +152,15 @@ async function tryOut(image: string): Promise<void> {
   }
 }
 
+/**
+ * Makes a published build `latest`, in the registry only. Never through a local `latest`: when Docker
+ * is the controller's own, its host's scheduled pull can put that back to the old image at any moment.
+ */
+function makeLatest(repository: string, build: string): void {
+  const [latest, image] = [`${repository}:latest`, `${repository}:${build}`];
+  run('docker', 'buildx', 'imagetools', 'create', '-t', latest, image);
+}
+
 async function waitForController(controller: string, build: string): Promise<void> {
   console.log(`Published. Waiting for ${controller} to run it…`);
   for (let i = 0; i < 120; i++) {
@@ -180,19 +189,19 @@ try {
 
   if (values.rollback) {
     run('docker', 'buildx', 'imagetools', 'inspect', image); // it has to exist
-    if (!dryRun) run('docker', 'buildx', 'imagetools', 'create', '-t', `${IMAGE}:latest`, image);
+    if (!dryRun) makeLatest(IMAGE, build);
   } else {
     console.log(`Building ${build} (${read('git', 'branch', '--show-current') || 'no branch'})…`);
     run(
       'docker',
       ...['buildx', 'build', '--load', '--platform', values.platform, '--provenance=false'],
-      ...['--build-arg', `PK_BUILD=${build}`, '-t', image, '-t', `${IMAGE}:latest`, '.'],
+      ...['--build-arg', `PK_BUILD=${build}`, '-t', image, '.'],
     );
     console.log('Trying it out…');
     await tryOut(image);
     if (!dryRun) {
       run('docker', 'push', image);
-      run('docker', 'push', `${IMAGE}:latest`);
+      makeLatest(IMAGE, build);
     }
   }
 
