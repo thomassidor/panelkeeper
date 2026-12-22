@@ -34,7 +34,7 @@ COPY packages/protocol/src packages/protocol/src
 COPY packages/detect/src packages/detect/src
 COPY packages/detect/model packages/detect/model
 COPY controller/src controller/src
-COPY controller/scripts/hash-password.ts controller/scripts/
+COPY controller/scripts/hash-password.ts controller/scripts/local-config.ts controller/scripts/
 RUN mkdir -p /data && chown node:node /data
 # Which build this is, for /healthz.
 ARG PK_BUILD=

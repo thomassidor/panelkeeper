@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts a controller image with a throwaway key and checks that it serves, has its database, can
-# encode video and can detect people. CI runs it on every build, the release workflow before it
+# hash a password, encode video and detect people. CI runs it on every build, the release workflow before it
 # publishes. Usage: controller/scripts/smoke-test-image.sh <image> [platform]
 set -euo pipefail
 
@@ -23,6 +23,9 @@ for _ in $(seq 1 120); do curl -fsS "$url/healthz" >/dev/null 2>&1 && break; sle
 curl -fsS "$url/healthz" | grep '"ok":true'
 test "$(curl -s -o /dev/null -w '%{http_code}' "$url/login")" = 200
 docker exec "$name" ls -l /data/panelkeeper.db
+# The command the guides give for making the admin password's hash.
+echo 'a long password' | docker exec -i "$name" \
+  node --conditions=panelkeeper-source scripts/hash-password.ts | grep 'scrypt:'
 docker exec "$name" ffmpeg -hide_banner -encoders | grep libx264
 for check in check-video.ts check-detect.ts; do
   docker cp "$here/$check" "$name:/app/controller/scripts/"
