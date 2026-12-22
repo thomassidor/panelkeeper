@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-22
+
+- The controller image can make the admin password's hash again. In the images 0.3.0 to 0.4.1 the
+  setup guide's `hash-password.ts` command stopped at a missing file.
 - Linux tablets:
   - A panel whose zoom gave its screen a size that isn't whole, such as 110 %, could never connect.
   - A page that fails to load after a reload, or when it goes somewhere by itself, gets the error page
@@ -18,8 +22,6 @@ All notable changes are listed here. The format follows
   - A power cut just after setting up a panel can't leave its credentials empty.
   - An update sent while the last one was finishing no longer fails with *the downloaded update is
     missing*.
-- The controller image can make the admin password's hash again: `hash-password.ts` stopped at a
-  missing file.
 - A camera that stops on the tablet no longer leaves person detection on the controller waiting for
   good: it is started again.
 - A setting sent through the API as the wrong kind of thing, such as `{"kiosk": 5}`, is refused. It
@@ -248,6 +250,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.4.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.2
 [0.4.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.1
 [0.4.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.0
 [0.3.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.3.0

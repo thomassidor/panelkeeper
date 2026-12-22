@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/controller",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "Panelkeeper controller: device registry, agent hub, REST/SSE API, media relay and admin UI",

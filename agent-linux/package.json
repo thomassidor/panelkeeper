@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/agent-linux",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "Panelkeeper agent for Linux kiosk tablets (Ubuntu, sway + Chrome)",
