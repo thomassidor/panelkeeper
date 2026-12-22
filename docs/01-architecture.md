@@ -47,7 +47,7 @@ For Android tablets on stock firmware.
 - Gets live state over SSE; sends commands through the REST API.
 
 ### Simulator (`tools/simulator/`)
-- Runs N fake agents that speak the real protocol, with fake state, generated screenshots and a test-pattern camera. Used for development, the demo and CI.
+- Runs N fake agents that speak the real protocol, with fake state, generated screenshots and a test-pattern camera. Used for development, the demo and CI. Drawing runs in a thread of its own, so that simulated tablets don't hold up a controller in the same process; a computer too slow for the frame rate gives fewer pictures.
 
 [hardware.md](hardware.md) lists the tested tablets and what a tablet needs.
 
