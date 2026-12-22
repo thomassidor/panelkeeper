@@ -114,6 +114,9 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     private var lastSent: JsonObject? = null
     private var config: DeviceConfig? = null
     private val brightness = BrightnessFollower()
+
+    /** Why the brightness couldn't be set, while that lasts: it is tried, but logged only once. */
+    @Volatile private var brightnessTrouble: String? = null
     private var lastLight: Double? = null
     private var lastInteraction = System.currentTimeMillis()
     private var lastTouchEvent = 0L
@@ -491,7 +494,13 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     )
 
     private fun setBrightness(value: Int) {
-        driver.setBrightness(value)
+        try {
+            driver.setBrightness(value)
+        } catch (e: Exception) {
+            brightness.failed()
+            throw e
+        }
+        brightnessTrouble = null
         update(mapOf("screen" to mapOf("brightness" to value)))
     }
 
@@ -737,7 +746,11 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         refreshLight()
         val cfg = synchronized(lock) { config } ?: return
         brightness.tick(cfg)?.let { value ->
-            runCatching { setBrightness(value) }.onFailure { log("scheduled brightness failed: ${it.message}") }
+            runCatching { setBrightness(value) }.onFailure {
+                val trouble = it.message ?: it.toString()
+                if (trouble != brightnessTrouble) log("scheduled brightness failed: $trouble")
+                brightnessTrouble = trouble
+            }
         }
         // Someone is working on the tablet, outside the kiosk, so no touches reach us. The timeout
         // counts from the end of maintenance (docs/05-agent-android.md Decision 22).

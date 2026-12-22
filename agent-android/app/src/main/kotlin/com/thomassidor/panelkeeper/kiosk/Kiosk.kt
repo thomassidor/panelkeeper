@@ -99,6 +99,11 @@ class Kiosk {
 
     /** The panel was switched on or off, by us or with the power button. */
     fun onPanelPower(on: Boolean) {
+        // The timer that ends maintenance stands still while the tablet sleeps, so it may be overdue.
+        if (on && maintenanceUntil != 0L && !inMaintenance) {
+            Panel.main.removeCallbacks(endMaintenance)
+            endMaintenance.run()
+        }
         if (on) Panel.agent?.turnScreenOn() else Panel.agent?.update(mapOf("screen" to mapOf("on" to false)))
     }
 

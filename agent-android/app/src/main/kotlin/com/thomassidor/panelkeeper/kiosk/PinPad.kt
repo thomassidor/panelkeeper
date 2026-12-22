@@ -13,12 +13,16 @@ import com.thomassidor.panelkeeper.R
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** How long the pad waits for the next key before it closes: it covers the page. */
+private const val PIN_IDLE_MS = 60_000L
+
 /** How long the right PIN leaves the kiosk for. */
 internal const val PIN_MAINTENANCE_MINUTES = 5
 
 /**
  * The maintenance PIN, full screen (docs/design.md §6): big keys instead of a small dialog with
- * the system keyboard. [onSubmit] gets the digits; [onCancel] closes it.
+ * the system keyboard. [onSubmit] gets the digits; [onCancel] closes it, also when nobody
+ * presses a key for a minute.
  */
 class PinPad(context: Context, private val onSubmit: (String) -> Unit, private val onCancel: () -> Unit) :
     LinearLayout(context) {
@@ -29,6 +33,9 @@ class PinPad(context: Context, private val onSubmit: (String) -> Unit, private v
     private val dots = label("", R.color.pk_glow, m * 0.05f)
     private val keys = GridLayout(context).apply { columnCount = 3 }
     private var busy = false
+
+    /** While a PIN is being checked, [wrong] or the right PIN is what comes next. */
+    private val giveUp = Runnable { if (!busy) onCancel() }
 
     init {
         orientation = VERTICAL
@@ -80,8 +87,24 @@ class PinPad(context: Context, private val onSubmit: (String) -> Unit, private v
         if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        waitForKey()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(giveUp)
+        super.onDetachedFromWindow()
+    }
+
+    private fun waitForKey() {
+        removeCallbacks(giveUp)
+        postDelayed(giveUp, PIN_IDLE_MS)
+    }
+
     private fun press(key: String) {
         if (busy) return
+        waitForKey()
         when (key) {
             "⌫" -> if (digits.isNotEmpty()) digits.setLength(digits.length - 1)
             "OK" -> if (digits.isNotEmpty()) {
@@ -98,6 +121,7 @@ class PinPad(context: Context, private val onSubmit: (String) -> Unit, private v
     /** The PIN was wrong: clears it and says so. */
     fun wrong(text: String) {
         busy = false
+        waitForKey()
         digits.setLength(0)
         message.text = text
         showDots()

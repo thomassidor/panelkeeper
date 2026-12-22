@@ -37,6 +37,12 @@ All notable changes are listed here. The format follows
 - Android tablets:
   - *Show the status bar* shows it: the time, battery and connection, above the page. It can't be
     pulled down, so it is no way out of the kiosk.
+  - Maintenance that ran out while the tablet slept ends when its screen comes on, instead of leaving
+    the kiosk open for the rest of the time.
+  - The PIN pad closes when nobody presses a key for a minute.
+  - A page that redirects to an address whose certificate isn't trusted shows the error page, and is
+    tried again.
+  - A brightness that couldn't be set is tried again after 30 seconds, not only when it changes.
   - A camera that someone is watching turns its picture when the screen turns. It did so only the
     next time it was opened, or when a setting changed.
 
