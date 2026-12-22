@@ -3,6 +3,7 @@
     "setup": "Stel Panelkeeper in bij de instellingen van de app",
     "connecting": "Verbinden…",
     "unreachable": "Kan de Panelkeeper-controller niet bereiken",
+    "refused": "De controller weigert de API-token: vul een nieuwe in bij de instellingen van de app",
     "removed": "Dit paneel is uit Panelkeeper verwijderd",
     "offline": "Het paneel is offline"
   },

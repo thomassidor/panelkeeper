@@ -3,6 +3,7 @@
     "setup": "Set up Panelkeeper in the app’s settings",
     "connecting": "Connecting…",
     "unreachable": "Can’t reach the Panelkeeper controller",
+    "refused": "The controller refuses the API token: enter a new one in the app’s settings",
     "removed": "This panel was removed from Panelkeeper",
     "offline": "The panel is offline"
   },

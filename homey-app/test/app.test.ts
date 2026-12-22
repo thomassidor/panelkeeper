@@ -522,6 +522,15 @@ describe('going offline', () => {
     await env.api(`/api/v1/devices/${a.deviceId}`, { method: 'DELETE' });
     await until(() => d.unavailable === 'This panel was removed from Panelkeeper', 3000, 'removed');
   });
+
+  it('also one that was offline when it was removed', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await a.stop();
+    await until(() => d.unavailable === 'The panel is offline', 3000, 'offline');
+    await env.api(`/api/v1/devices/${a.deviceId}`, { method: 'DELETE' });
+    await until(() => d.unavailable === 'This panel was removed from Panelkeeper', 3000, 'removed');
+  });
 });
 
 describe('Flow triggers', () => {

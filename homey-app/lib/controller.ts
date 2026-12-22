@@ -69,6 +69,9 @@ export function parseConnection(
   return { url: address, token: secret };
 }
 
+/** The controller answers, but doesn't take the API token: revoked, or of another controller. */
+export class TokenRefused extends Error {}
+
 /** The controller's REST API (docs/03-controller.md §3). Errors are fit to show in Homey. */
 export class ControllerClient {
   private readonly connection: Connection;
@@ -164,7 +167,7 @@ export class ControllerClient {
       throw new Error(this.t('error.unreachable', { reason }), { cause: err });
     }
     if (res.ok) return res;
-    if (res.status === 401) throw new Error(this.t('error.tokenRefused'));
+    if (res.status === 401) throw new TokenRefused(this.t('error.tokenRefused'));
     const error = (await res.json().catch(() => null)) as { error?: ApiError } | null;
     if (error?.error?.code === 'device_offline') throw new Error(this.t('error.offline'));
     throw new Error(error?.error?.message ?? this.t('error.status', { status: res.status }));

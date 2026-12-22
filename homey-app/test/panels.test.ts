@@ -84,6 +84,19 @@ describe('the event stream', () => {
     expect(fake.streams).toBeLessThanOrEqual(7);
   });
 
+  it('resumes from where it connected if it drops before the first event', async () => {
+    const asked: unknown[] = [];
+    fake = await controller((res) => {
+      asked.push(res.req.headers['last-event-id']);
+      res.end(': connected\nid: abc-7\n\n');
+    }, noPanels);
+    start();
+    await sleep(400);
+    expect(asked.slice(0, 2)).toEqual([undefined, 'abc-7']);
+    // The id is no event: the backoff goes on.
+    expect(fake.streams).toBeLessThanOrEqual(7);
+  });
+
   it('starts backing off afresh once it brought an event', async () => {
     fake = await controller((res) => res.end('event: resync\ndata: {}\n\n'), noPanels);
     start();
@@ -164,6 +177,43 @@ describe('after a gap', () => {
     await sleep(300); // past graceMs, twice over
     expect(offline).toEqual([]);
     await until(() => offline.length === 1, 3000, 'offline after all');
+  });
+});
+
+describe('a refused token', () => {
+  it('is told apart from a controller that cannot be reached, at once', async () => {
+    let refuse = false;
+    let stream: ServerResponse | null = null;
+    const server = createServer((req, res) => {
+      if (refuse) return void res.writeHead(401).end('{}');
+      if (req.url !== '/api/v1/events') return noPanels(res);
+      stream = res.writeHead(200, { 'content-type': 'text/event-stream' });
+      stream.write(': connected\n\n');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const close = () => {
+      server.closeAllConnections();
+      return new Promise<void>((r) => server.close(() => r()));
+    };
+    const { port } = server.address() as AddressInfo;
+    fake = { url: `http://127.0.0.1:${port}`, streams: 0, open: 0, close: () => Promise.resolve() };
+    start({ retryMaxMs: 50 }); // downMs stays 20 s
+    await until(() => panels.connected === true && stream !== null, 3000, 'connected');
+
+    refuse = true; // revoked: the controller ends its streams, and refuses the next one
+    stream!.end();
+    await until(() => panels.problem('p1') === 'problem.refused', 3000, 'refused');
+    expect(panels.connected).toBe(false);
+
+    refuse = false;
+    await until(() => panels.connected === true, 3000, 'connected again');
+    expect(panels.problem('p1')).toBe('problem.removed');
+
+    refuse = true;
+    stream!.end();
+    await until(() => panels.problem('p1') === 'problem.refused', 3000, 'refused again');
+    await close();
+    await until(() => panels.problem('p1') === 'problem.unreachable', 3000, 'unreachable');
   });
 });
 

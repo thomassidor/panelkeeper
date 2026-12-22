@@ -23,6 +23,7 @@ flowchart LR
 - A panel that can't be used is unavailable, with one of these messages (`lib/panels.ts`):
   - "Set up Panelkeeper in the app’s settings": no address or token saved.
   - "Connecting…": while the app first connects.
+  - "The controller refuses the API token: enter a new one in the app’s settings": it answers, but the token was revoked, or is another controller's. Shown at once, since waiting doesn't help.
   - "Can’t reach the Panelkeeper controller": the first connection failed, or a working one has been gone for 20 s (Decision 3).
   - "This panel was removed from Panelkeeper": the controller no longer lists it.
   - "The panel is offline": the controller says so. A panel that was online gets 20 s first (Decision 3).
