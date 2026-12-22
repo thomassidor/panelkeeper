@@ -12,6 +12,7 @@
     "notHttp": "Adressen skal begynde med https:// (eller http://).",
     "noToken": "Indtast API-tokenet.",
     "unreachable": "Kan ikke nå Panelkeeper-controlleren (__reason__).",
+    "notController": "Adressen svarer, men ikke som en Panelkeeper-controller.",
     "tokenRefused": "Controlleren afviste API-tokenet.",
     "offline": "Panelet er offline.",
     "status": "Controlleren svarede med fejl __status__.",

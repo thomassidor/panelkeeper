@@ -30,7 +30,7 @@ export class SseParser {
         this.data = [];
         continue;
       }
-      const m = /^([^:]*)(?:: ?(.*))?$/.exec(line);
+      const m = /^([^:]*)(?:: ?(.*))?$/s.exec(line); // `s`: JSON may hold U+2028
       const value = m?.[2] ?? '';
       if (m?.[1] === 'id') this.id = value;
       else if (m?.[1] === 'event') this.event = value;

@@ -12,6 +12,7 @@
     "notHttp": "Die Adresse muss mit https:// (oder http://) beginnen.",
     "noToken": "Gib das API-Token ein.",
     "unreachable": "Der Panelkeeper-Controller ist nicht erreichbar (__reason__).",
+    "notController": "Diese Adresse antwortet, aber nicht als Panelkeeper-Controller.",
     "tokenRefused": "Der Controller hat das API-Token abgelehnt.",
     "offline": "Das Panel ist offline.",
     "status": "Der Controller hat mit Fehler __status__ geantwortet.",

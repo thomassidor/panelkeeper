@@ -89,6 +89,8 @@ export default class PanelDevice extends Homey.Device {
       panels.off('online', onOnline).off('offline', onOffline).off('restarted', onRestarted);
     };
 
+    // Homey kept the motion alarm while the app was stopped, and a "gone" then was missed.
+    this.forgetPeople();
     this.queue(() => this.update());
     this.queue(() => this.readSettings());
     await this.work;
@@ -159,8 +161,8 @@ export default class PanelDevice extends Homey.Device {
 
   /** Shows a page; one shown "for a while" no longer goes back. */
   async showUrl(url: string, persist: boolean): Promise<void> {
-    await this.stopShowing();
     await this.command('kiosk.loadUrl', { url, persist });
+    await this.stopShowing(); // not before: if it failed, the page for a while is still there
   }
 
   /**
@@ -170,8 +172,8 @@ export default class PanelDevice extends Homey.Device {
   async showFor(url: string, minutes: number): Promise<void> {
     await this.showUrl(url, false);
     const until = Date.now() + minutes * this.minuteMs;
-    this.goBackAt(until);
     await this.setStoreValue('showUntil', until);
+    this.goBackAt(until);
   }
 
   async clearCache(): Promise<void> {
@@ -192,6 +194,7 @@ export default class PanelDevice extends Homey.Device {
     }
     this.stopWaking();
     await this.command('display.setPower', { on: true });
+    this.stopWaking(); // another Flow may have woken it meanwhile
     const seenOn = this.panels.get(this.panelId)?.state?.screen?.on === true;
     this.waking = { seconds, seenOn, timer: this.offIn(seconds) };
   }
@@ -303,8 +306,8 @@ export default class PanelDevice extends Homey.Device {
     this.listen('dim', (dim: number) => this.setBrightness(dim * 100));
     this.listen('button.reload', () => this.command('kiosk.reload'));
     this.listen('button.own_page', async () => {
-      await this.stopShowing();
       await this.showOwnPage();
+      await this.stopShowing();
     });
     this.listen('button.clear_cache', () => this.clearCache());
     this.listen('button.maintenance', () =>
@@ -450,18 +453,28 @@ export default class PanelDevice extends Homey.Device {
     if (url) await this.command('kiosk.loadUrl', { url });
   }
 
-  /** Goes back to the panel's own page at `until` (ms since 1970), or now if that has passed. */
-  private goBackAt(until: number): void {
+  /**
+   * Goes back to the panel's own page at `until` (ms since 1970, as in the store), or now if that
+   * has passed; `at` is later than that when it is tried again.
+   */
+  private goBackAt(until: number, at = until): void {
     this.clearShowTimer();
-    this.showTimer = setTimeout(
-      () => {
-        this.showTimer = null;
-        this.stopShowing()
-          .then(() => this.showOwnPage())
-          .catch((err: unknown) => this.error(err));
-      },
-      Math.max(0, until - Date.now()),
-    );
+    // `showTimer` stays set while it goes back, so `update` doesn't start it a second time.
+    this.showTimer = setTimeout(() => void this.goBack(until), Math.max(0, at - Date.now()));
+  }
+
+  private async goBack(until: number): Promise<void> {
+    const timer = this.showTimer;
+    let error: unknown = null;
+    try {
+      await this.showOwnPage();
+    } catch (err) {
+      error = err;
+      this.error(err);
+    }
+    if (this.showTimer !== timer) return; // another page was shown, or the app stopped
+    if (error) this.goBackAt(until, Date.now() + this.minuteMs);
+    else await this.stopShowing();
   }
 
   /** Forgets going back to the panel's own page. */

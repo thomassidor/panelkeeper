@@ -103,6 +103,70 @@ describe('the event stream', () => {
   });
 });
 
+describe('after a gap', () => {
+  const panel = (online: boolean, level: number) => ({
+    id: 'p1',
+    name: 'Hall',
+    platform: 'linux',
+    online,
+    capabilities: [],
+    cameras: [],
+    state: { battery: { level } },
+  });
+  const answer = (res: ServerResponse, ...devices: object[]) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ devices }));
+  };
+  const patch = (ts: number, level: number) =>
+    `id: x-${level}\nevent: device.state\ndata: ${JSON.stringify({
+      deviceId: 'p1',
+      ts: new Date(ts).toISOString(),
+      patch: { battery: { level } },
+    })}\n\n`;
+
+  it('skips state reports from before it: the panels just fetched have them', async () => {
+    const levels: unknown[] = [];
+    fake = await controller(
+      (res) => {
+        res.write(patch(Date.now() - 5000, 10));
+        res.write(patch(Date.now() + 1000, 79));
+      },
+      (res) => answer(res, panel(true, 80)),
+    );
+    start();
+    panels.on('change', () => levels.push(panels.get('p1')?.state?.battery?.level));
+    await until(() => levels.includes(79), 3000, 'the new report');
+    expect(levels).not.toContain(10);
+  });
+
+  it('gives panels time to find the controller again, and counts nothing while it is away', async () => {
+    let online = true;
+    let stream: ServerResponse | null = null;
+    fake = await controller(
+      (res) => {
+        stream = res;
+        res.write(': connected\n\n');
+      },
+      (res) => answer(res, panel(online, 50)),
+    );
+    const offline: string[] = [];
+    start({ graceMs: 100, graceAfterGapMs: 600, downMs: 20, retryMs: 200, retryMaxMs: 200 });
+    panels.on('offline', (id) => offline.push(id));
+    await until(() => panels.connected === true && stream !== null, 3000, 'connected');
+
+    // The panel goes, and the controller right after it.
+    online = false;
+    const gone = { deviceId: 'p1', ts: new Date().toISOString() };
+    stream!.write(`event: device.offline\ndata: ${JSON.stringify(gone)}\n\n`);
+    await sleep(40);
+    stream!.end();
+    await until(() => fake.streams === 2, 3000, 'connected again');
+    await sleep(300); // past graceMs, twice over
+    expect(offline).toEqual([]);
+    await until(() => offline.length === 1, 3000, 'offline after all');
+  });
+});
+
 describe('the client', () => {
   it('is there once set up; before that, using it asks to set up first', async () => {
     fake = await controller((res) => res.write(': connected\n\n'), noPanels);

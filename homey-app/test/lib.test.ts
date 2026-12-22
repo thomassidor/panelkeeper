@@ -33,6 +33,12 @@ describe('SseParser', () => {
     expect(events).toEqual([{ id: null, event: 'e', data: '1\n2' }]);
   });
 
+  it('takes the line separators JSON leaves as they are', () => {
+    const data = JSON.stringify({ title: 'a\u2028b\u2029c' });
+    const events = new SseParser().push(new TextEncoder().encode(`data: ${data}\n\n`));
+    expect(events.map((e) => e.data)).toEqual([data]);
+  });
+
   it('drops an event without data', () => {
     expect(new SseParser().push(Buffer.from('event: e\n\n'))).toEqual([]);
   });
@@ -168,13 +174,14 @@ describe('device settings', () => {
 
     const chosen = { ...settings, detection_camera: 'rear', detection_wake: true };
     expect(configPatch(chosen, ['detection_camera'], config(), venue)).toEqual({
-      detection: { cameraId: 'video2', where: 'auto', wakeScreen: true },
+      detection: { cameraId: 'video2' },
     });
     expect(configPatch(chosen, ['detection_camera'], config(), unnamed)).toMatchObject({
       detection: { cameraId: 'b' },
     });
-    expect(configPatch(settings, ['detection_wake'], config(), venue)).toMatchObject({
-      detection: { cameraId: null },
+    // The camera stays the one it is, also one that isn't the first on its side.
+    expect(configPatch(chosen, ['detection_wake', 'detection_where'], config(), venue)).toEqual({
+      detection: { where: 'auto', wakeScreen: true },
     });
     expect(() => configPatch(chosen, ['detection_camera'], config(), [venue[0]!])).toThrow(
       'error.noRearCamera',

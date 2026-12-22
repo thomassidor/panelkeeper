@@ -24,6 +24,17 @@ All notable changes are listed here. The format follows
   good: it is started again.
 - A setting sent through the API as the wrong kind of thing, such as `{"kiosk": 5}`, is refused. It
   put that whole section back to its defaults.
+- Homey app:
+  - After losing the controller for a while, it no longer starts Flows for what happened and was over
+    meanwhile, such as *the battery dropped below*, nor *the panel went offline* for panels that only
+    need a moment to find the controller again.
+  - The motion alarm no longer stays on after an app update or a Homey restart.
+  - *Show a page for N minutes* goes back also if another page couldn't be shown meanwhile, and tries
+    again if going back fails.
+  - Two Flows that wake the screen at once no longer turn it off too early.
+  - Changing one person detection setting leaves the watched camera as it is.
+  - The Panels widget keeps showing why a change failed, and the settings page doesn't save an address
+    that isn't a Panelkeeper controller's.
 - Removing a panel cancels the update it was waiting for, so the update can be deleted.
 
 ## [0.4.1] - 2026-12-22
