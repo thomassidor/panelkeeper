@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Controller } from '../app.ts';
-import { SESSION_COOKIE, readCookie } from '../http/auth.ts';
 
 const STATIC_DIR = new URL('./static/', import.meta.url);
 const TYPES: Record<string, string> = {
@@ -90,13 +89,17 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
       : `<p>Login is disabled: set <code>PK_ADMIN_PASSWORD_HASH</code> (deploy/README.md).</p>`) +
     `</form>`;
 
-  const loginErrors: Record<string, string> = {
-    '1': 'Wrong password.',
-    busy: 'Too many login attempts at once. Wait a minute and try again.',
+  const loginErrors: Record<string, (seconds: number) => string> = {
+    '1': () => 'Wrong password.',
+    busy: () => 'Too many login attempts at once. Wait a minute and try again.',
+    wait: (s) =>
+      `Too many wrong passwords. Try again in ${s < 90 ? `${s} seconds` : `${Math.ceil(s / 60)} minutes`}.`,
   };
-  app.get('/login', (req: FastifyRequest<{ Querystring: { failed?: string } }>, reply) => {
+  type LoginQuery = { Querystring: { failed?: string; s?: string } };
+  app.get('/login', (req: FastifyRequest<LoginQuery>, reply) => {
     if (c.auth.hasSession(req)) return reply.redirect('/', 303);
-    const error = loginErrors[req.query.failed ?? ''];
+    const seconds = Math.max(1, Math.min(3600, Number(req.query.s) || 1));
+    const error = loginErrors[req.query.failed ?? '']?.(seconds);
     return page(
       reply,
       'Log in · Panelkeeper',
@@ -109,22 +112,22 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
     const body = req.body as { password?: unknown } | null;
     const password = typeof body?.password === 'string' ? body.password : '';
     if (!password) return reply.redirect('/login?failed=1', 303);
-    const result = await c.auth.login(password, req.ip);
+    const result = await c.auth.login(req, password);
     if ('failed' in result) {
       if (result.failed === 'busy') return reply.redirect('/login?failed=busy', 303);
+      if (result.failed === 'wait')
+        return reply.redirect(`/login?failed=wait&s=${result.seconds}`, 303);
       c.store.audit({ actor: 'admin', action: 'login.failed', params: { ip: req.ip } });
       return reply.redirect('/login?failed=1', 303);
     }
     c.store.audit({ actor: 'admin', action: 'login', params: { ip: req.ip } });
-    return reply.header('set-cookie', c.auth.sessionCookie(result.session)).redirect('/', 303);
+    return reply.header('set-cookie', result.cookie).redirect('/', 303);
   });
 
-  app.post('/logout', (req, reply) => {
-    const session = readCookie(req, SESSION_COOKIE);
-    c.auth.logout(session);
-    if (session) c.endStreams({ session });
-    return reply.header('set-cookie', c.auth.clearCookie()).redirect('/login', 303);
-  });
+  // Ending the session also closes the streams it opened (the sessions' onEnd, in app.ts).
+  app.post('/logout', (req, reply) =>
+    reply.header('set-cookie', c.auth.logout(req)).redirect('/login', 303),
+  );
 
   // The default kiosk page for a freshly enrolled device.
   app.get('/welcome', (_req, reply) =>

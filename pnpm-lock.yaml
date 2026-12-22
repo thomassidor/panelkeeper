@@ -246,6 +246,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      keeperkit:
+        specifier: https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.8.0.tar.gz
+        version: https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.8.0.tar.gz
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -1178,6 +1181,17 @@ packages:
 
   json-stable-stringify-without-jsonify@1.0.1:
     resolution: {integrity: sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw==}
+
+  keeperkit@https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.8.0.tar.gz:
+    resolution: {integrity: sha512-k/qJ9QV50tNXTgcjfxUGWFDYY5YFU490InUOue16K/HNsrabVKptvhf+B3f+KUG1yFi8BeuPZ20LCJeSkWGnGQ==, tarball: https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.8.0.tar.gz}
+    version: 0.8.0
+    engines: {node: '>=22.13'}
+    hasBin: true
+    peerDependencies:
+      '@anthropic-ai/sdk': '>=1.23.0'
+    peerDependenciesMeta:
+      '@anthropic-ai/sdk':
+        optional: true
 
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
@@ -2456,6 +2470,8 @@ snapshots:
   json-schema-traverse@1.0.0: {}
 
   json-stable-stringify-without-jsonify@1.0.1: {}
+
+  keeperkit@https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.8.0.tar.gz: {}
 
   keyv@5.6.0:
     dependencies:

@@ -30,8 +30,9 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 | **API token** (Homey, scripts) | Read devices and their state, change their config, send commands, watch screens and cameras, send touches and keys, enroll and remove devices, make and delete setup codes, upload, deploy and delete signed updates, read the audit log. Not: manage API tokens, turn on remote commands, send `system.exec` (`docs/03-controller.md`, Decision 26), or install an older version than a tablet runs (Decision 29) |
 | **Device** (its own secret, from enrollment) | Report its own state and events, and take its own config, commands and updates |
 
-- The admin password is stored as an argon2id hash (`PK_ADMIN_PASSWORD_HASH`). Logins take
-  turns, and every wrong password slows the next login down (Decision 25). Sessions are kept in
+- The admin password is stored as a scrypt hash (`PK_ADMIN_PASSWORD_HASH`). Only a few logins
+  are checked at once, and every wrong password makes that address wait longer (Decision 25).
+  Sessions are kept in
   memory, with `HttpOnly`, `SameSite=Strict` cookies; changes from another origin are refused.
 - API tokens and device secrets are stored as hashes. Treat an API token like the admin password
   minus remote commands: whoever has it can see your cameras and use your tablets' screens.

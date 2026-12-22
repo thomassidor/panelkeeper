@@ -25,6 +25,10 @@ setInterval(backup, 24 * 3_600_000).unref();
 
 if (!settings.adminPasswordHash) {
   controller.app.log.warn('PK_ADMIN_PASSWORD_HASH is not set: the admin UI login is disabled');
+} else if (controller.auth.legacyHash) {
+  controller.app.log.warn(
+    'PK_ADMIN_PASSWORD_HASH is an argon2 hash, which a later release stops reading: make a new one with `pnpm --filter @panelkeeper/controller hash-password` (deploy/README.md)',
+  );
 }
 
 const shutdown = (signal: string) => {

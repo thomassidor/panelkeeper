@@ -437,21 +437,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
 
   app.get('/api/v1/enrollment-tokens', (req) => {
     auth(req);
-    const now = Date.now();
-    return {
-      tokens: c.store.listEnrollmentTokens().map((t) => ({
-        id: t.tokenHash,
-        label: t.label,
-        platform: t.platform,
-        createdAt: t.createdAt,
-        expiresAt: t.expiresAt,
-        maxUses: t.maxUses,
-        useCount: t.useCount,
-        usedAt: t.usedAt,
-        usedByDeviceId: t.usedByDeviceId,
-        active: Date.parse(t.expiresAt) > now && t.useCount < t.maxUses,
-      })),
-    };
+    return { tokens: c.store.listEnrollmentTokens() };
   });
 
   app.delete('/api/v1/enrollment-tokens/:id', (req: Req, reply) => {

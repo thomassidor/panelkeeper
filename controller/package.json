@@ -21,6 +21,7 @@
     "@panelkeeper/detect": "workspace:*",
     "@panelkeeper/protocol": "workspace:*",
     "fastify": "^5.12.8",
+    "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.8.0.tar.gz",
     "qrcode": "^1.5.4",
     "ws": "^8.23.2"
   },

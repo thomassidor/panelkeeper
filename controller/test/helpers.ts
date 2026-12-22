@@ -1,6 +1,7 @@
 import { FakeAgent, type FakeAgentOptions } from '@panelkeeper/simulator';
 import { buildController, type Controller } from '../src/app.ts';
-import { hashSecret } from '../src/crypto.ts';
+import { argon2, randomBytes } from 'node:crypto';
+import { hashPassword } from 'keeperkit/auth';
 import type { DetectionOptions } from '../src/detection.ts';
 import type { Settings } from '../src/settings.ts';
 
@@ -25,7 +26,7 @@ export interface TestEnv {
 /** Boots a controller on a random port with an in-memory database and fast protocol timings. */
 export async function startEnv(
   overrides: Partial<Settings> = {},
-  opts: { detection?: DetectionOptions } = {},
+  opts: { detection?: DetectionOptions; now?: () => number } = {},
 ): Promise<TestEnv> {
   const settings: Settings = {
     publicUrl: 'http://127.0.0.1',
@@ -33,7 +34,7 @@ export async function startEnv(
     host: '127.0.0.1',
     rtspPort: null,
     rtspAllow: [],
-    adminPasswordHash: await hashSecret(ADMIN_PASSWORD),
+    adminPasswordHash: await hashPassword(ADMIN_PASSWORD),
     allowInsecureHttp: true,
     trustProxy: false,
     logLevel: 'silent',
@@ -199,4 +200,17 @@ export function sseReader(res: Response) {
       void reader.cancel().catch(() => undefined);
     },
   };
+}
+
+/** An argon2id PHC string, as releases before keeperkit stored passwords and device secrets. */
+export function argon2Hash(secret: string): Promise<string> {
+  const salt = randomBytes(16);
+  const p = { memory: 19_456, passes: 2, parallelism: 1, tagLength: 32 };
+  const b64 = (b: Buffer) => b.toString('base64').replace(/=+$/, '');
+  const head = `$argon2id$v=19$m=${p.memory},t=${p.passes},p=${p.parallelism}`;
+  return new Promise((resolve, reject) =>
+    argon2('argon2id', { message: secret, nonce: salt, ...p }, (err, key) =>
+      err ? reject(err) : resolve(`${head}$${b64(salt)}$${b64(key)}`),
+    ),
+  );
 }

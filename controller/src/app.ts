@@ -45,7 +45,7 @@ export interface Controller {
 
 export function buildController(
   settings: Settings,
-  opts: { logger?: boolean; detection?: DetectionOptions } = {},
+  opts: { logger?: boolean; detection?: DetectionOptions; now?: () => number } = {},
 ): Controller {
   const trusted = settings.trustProxy;
   const app = Fastify({
@@ -66,7 +66,7 @@ export function buildController(
   );
 
   // Behind a proxy without PK_TRUST_PROXY every client has the proxy's address, so the audit log
-  // and the per-client login limit (Decision 25) can't tell them apart. Say so once.
+  // and the login limits (Decision 25) can't tell them apart. Say so once.
   if (settings.trustProxy === false) {
     let warned = false;
     app.addHook('onRequest', (req, _reply, done) => {
@@ -96,7 +96,11 @@ export function buildController(
   const devices = new DeviceService(store, settings);
   const artifacts = new Artifacts(store, settings);
   const deployments = new Deployments(store, bus, hub, settings, app.log);
-  const auth = new Auth(store, settings);
+  // Ending an admin session (logout, expiry) closes the streams it opened.
+  const auth = new Auth(store, settings, {
+    onEnd: (session) => c.endStreams({ session }),
+    ...(opts.now ? { now: opts.now } : {}),
+  });
 
   const c: Controller = {
     app,

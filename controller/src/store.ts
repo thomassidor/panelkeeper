@@ -9,10 +9,11 @@ import {
   type HelloMessage,
   type Platform,
 } from '@panelkeeper/protocol';
+import { createTokens, type Tokens } from 'keeperkit/auth';
 import { withDefaults } from './devices.ts';
 
 /** One migration per schema version. Append only; never edit a shipped migration. */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE devices (
     id TEXT PRIMARY KEY,
@@ -103,7 +104,35 @@ const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // API and enrollment tokens move to keeperkit's tokens table (createTokens); their hashes are the
+  // same SHA-256, so every token keeps working. A deleted enrollment token is a revoked one now.
+  `
+  CREATE TABLE tokens (
+    id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, scope TEXT, subject TEXT,
+    token_hash TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT, expires_at TEXT,
+    max_uses INTEGER, use_count INTEGER NOT NULL DEFAULT 0, last_used_at TEXT, revoked_at TEXT,
+    used_by_device_id TEXT
+  );
+  CREATE UNIQUE INDEX tokens_hash ON tokens(token_hash);
+  CREATE INDEX tokens_kind ON tokens(kind, subject);
+  INSERT INTO tokens (kind, name, token_hash, created_at, created_by, last_used_at, revoked_at)
+    SELECT 'api', name, token_hash, created_at, 'admin', last_used_at, revoked_at
+    FROM api_tokens ORDER BY created_at;
+  INSERT INTO tokens (kind, name, scope, token_hash, created_at, expires_at, max_uses, use_count,
+      last_used_at, used_by_device_id)
+    SELECT 'enroll', label, platform, token_hash, created_at, expires_at, max_uses, use_count,
+      used_at, used_by_device_id
+    FROM enrollment_tokens ORDER BY created_at;
+  DROP TABLE api_tokens;
+  DROP TABLE enrollment_tokens;
+  `,
 ];
+
+/** The kinds of keeperkit tokens: API tokens, and the setup codes (enrollment tokens) panels enroll with. */
+export const TOKEN_KINDS = {
+  api: { prefix: 'pk_api_' },
+  enroll: { prefix: 'pk_enr_', scopes: ['linux', 'android'] },
+};
 
 export const CLOCKS = ['auto', '12h', '24h'] as const;
 export type Clock = (typeof CLOCKS)[number];
@@ -133,15 +162,16 @@ export interface ConfigRow {
 }
 
 export interface EnrollmentTokenRow {
-  tokenHash: string;
+  id: string;
+  label: string;
+  platform: Platform;
   createdAt: string;
   expiresAt: string;
   maxUses: number;
   useCount: number;
   usedAt: string | null;
   usedByDeviceId: string | null;
-  label: string;
-  platform: Platform;
+  active: boolean;
 }
 
 export interface ApiTokenRow {
@@ -209,6 +239,8 @@ const AUDIT_PRUNE_EVERY = 1000;
 /** All persistent state, in one SQLite file (`<dataDir>/panelkeeper.db`). */
 export class Store {
   readonly db: DatabaseSync;
+  /** API and enrollment tokens (keeperkit's `createTokens`, kinds in `TOKEN_KINDS`). */
+  readonly tokens: Tokens;
   private auditsSincePrune = 0;
 
   constructor(dataDir: string) {
@@ -221,6 +253,7 @@ export class Store {
     }
     this.db.exec('PRAGMA foreign_keys = ON');
     this.migrate();
+    this.tokens = createTokens(this.db, { kinds: TOKEN_KINDS });
     this.pruneAudit();
   }
 
@@ -310,6 +343,11 @@ export class Store {
     };
   }
 
+  /** Replaces a device's stored secret hash (an argon2 one, by its SHA-256: Decision 30). */
+  setDeviceSecretHash(id: string, secretHash: string): void {
+    this.db.prepare('UPDATE devices SET secret_hash = ? WHERE id = ?').run(secretHash, id);
+  }
+
   getDevice(id: string): DeviceRow | null {
     const r = this.db.prepare('SELECT * FROM devices WHERE id = ?').get(id) as Row | undefined;
     return r ? this.toDevice(r) : null;
@@ -397,103 +435,60 @@ export class Store {
 
   // ------------------------------------------------------------------ enrollment tokens
 
-  insertEnrollmentToken(t: {
-    tokenHash: string;
-    expiresAt: string;
-    maxUses: number;
-    label: string;
-    platform: Platform;
-  }): void {
-    this.db
-      .prepare(
-        `INSERT INTO enrollment_tokens (token_hash, created_at, expires_at, max_uses, label, platform)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(t.tokenHash, now(), t.expiresAt, t.maxUses, t.label, t.platform);
-  }
-
-  getEnrollmentToken(tokenHash: string): EnrollmentTokenRow | null {
-    const r = this.db
-      .prepare('SELECT * FROM enrollment_tokens WHERE token_hash = ?')
-      .get(tokenHash) as Row | undefined;
-    return r ? this.toToken(r) : null;
-  }
-
+  /** Enrollment tokens not deleted, newest first. */
   listEnrollmentTokens(): EnrollmentTokenRow[] {
-    return (
-      this.db.prepare('SELECT * FROM enrollment_tokens ORDER BY created_at DESC').all() as Row[]
-    ).map((r) => this.toToken(r));
+    return this.tokens.list({ kind: 'enroll' }).map((t) => ({
+      id: String(t.id),
+      label: t.name,
+      platform: t.scope as Platform,
+      createdAt: t.createdAt,
+      expiresAt: t.expiresAt!,
+      maxUses: t.maxUses!,
+      useCount: t.useCount,
+      usedAt: t.lastUsedAt,
+      usedByDeviceId: (t.row.used_by_device_id as string | null) ?? null,
+      active: t.active,
+    }));
+  }
+
+  /** An enrollment token's row by the hash of its token, deleted or not: to say why one was refused. */
+  enrollmentTokenByHash(hash: string): { platform: Platform; revoked: boolean } | null {
+    const r = this.db
+      .prepare("SELECT scope, revoked_at FROM tokens WHERE kind = 'enroll' AND token_hash = ?")
+      .get(hash) as Row | undefined;
+    return r ? { platform: r.scope as Platform, revoked: r.revoked_at !== null } : null;
+  }
+
+  /** Notes the device an enrollment token last enrolled. */
+  setEnrolledDevice(tokenId: number, deviceId: string): void {
+    this.db.prepare('UPDATE tokens SET used_by_device_id = ? WHERE id = ?').run(deviceId, tokenId);
   }
 
   /** Deletes a token so it can't enroll anything; returns what it was, or null if unknown. */
-  deleteEnrollmentToken(tokenHash: string): EnrollmentTokenRow | null {
-    const token = this.getEnrollmentToken(tokenHash);
-    if (token) this.db.prepare('DELETE FROM enrollment_tokens WHERE token_hash = ?').run(tokenHash);
+  deleteEnrollmentToken(id: string): EnrollmentTokenRow | null {
+    const token = this.listEnrollmentTokens().find((t) => t.id === id) ?? null;
+    if (token) this.tokens.revoke(Number(id));
     return token;
-  }
-
-  useEnrollmentToken(tokenHash: string, deviceId: string): void {
-    this.db
-      .prepare(
-        `UPDATE enrollment_tokens SET use_count = use_count + 1, used_at = ?, used_by_device_id = ?
-         WHERE token_hash = ?`,
-      )
-      .run(now(), deviceId, tokenHash);
-  }
-
-  private toToken(r: Row): EnrollmentTokenRow {
-    return {
-      tokenHash: str(r.token_hash),
-      createdAt: str(r.created_at),
-      expiresAt: str(r.expires_at),
-      maxUses: Number(r.max_uses),
-      useCount: Number(r.use_count),
-      usedAt: (r.used_at as string | null) ?? null,
-      usedByDeviceId: (r.used_by_device_id as string | null) ?? null,
-      label: str(r.label),
-      platform: r.platform as Platform,
-    };
   }
 
   // ------------------------------------------------------------------ API tokens
 
-  insertApiToken(id: string, name: string, tokenHash: string): void {
-    this.db
-      .prepare('INSERT INTO api_tokens (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)')
-      .run(id, name, tokenHash, now());
-  }
-
-  /** Finds a live API token by hash and stamps `last_used_at`. */
-  useApiToken(tokenHash: string): ApiTokenRow | null {
-    const r = this.db
-      .prepare('SELECT * FROM api_tokens WHERE token_hash = ? AND revoked_at IS NULL')
-      .get(tokenHash) as Row | undefined;
-    if (!r) return null;
-    this.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(now(), str(r.id));
-    return this.toApiToken(r);
-  }
-
   listApiTokens(): ApiTokenRow[] {
-    return (
-      this.db.prepare('SELECT * FROM api_tokens ORDER BY created_at DESC').all() as Row[]
-    ).map((r) => this.toApiToken(r));
+    return this.tokens.list({ kind: 'api', includeRevoked: true }).map((t) => ({
+      id: String(t.id),
+      name: t.name,
+      createdAt: t.createdAt,
+      lastUsedAt: t.lastUsedAt,
+      revokedAt: t.revokedAt,
+    }));
   }
 
+  /** Stops an API token working; false if there is no such live token. */
   revokeApiToken(id: string): boolean {
-    const res = this.db
-      .prepare('UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
-      .run(now(), id);
-    return Number(res.changes) > 0;
-  }
-
-  private toApiToken(r: Row): ApiTokenRow {
-    return {
-      id: str(r.id),
-      name: str(r.name),
-      createdAt: str(r.created_at),
-      lastUsedAt: (r.last_used_at as string | null) ?? null,
-      revokedAt: (r.revoked_at as string | null) ?? null,
-    };
+    const t = /^\d+$/.test(id) ? this.tokens.get(Number(id)) : null;
+    if (!t || t.kind !== 'api' || t.revokedAt) return false;
+    this.tokens.revoke(t.id);
+    return true;
   }
 
   // ------------------------------------------------------------------ updates

@@ -1,12 +1,21 @@
-import { randomBytes } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { tokenHash, verifySecret } from '../crypto.ts';
+import {
+  checkPassword,
+  createCheckQueue,
+  createLimiter,
+  createStoredSessions,
+  type CheckQueue,
+  type Limiter,
+  type StoredSessions,
+} from 'keeperkit/auth';
+import { checkRequest, limitKey } from 'keeperkit/http';
+import { isArgon2, verifyArgon2 } from '../crypto.ts';
 import { HttpError } from '../errors.ts';
 import type { Settings } from '../settings.ts';
 import type { Store } from '../store.ts';
 
 export const SESSION_COOKIE = 'pk_session';
-const SESSION_TTL_MS = 30 * 24 * 3_600_000;
+const SESSION_DAYS = 30;
 
 /** Who is calling: the admin (browser session) or an API token. Recorded in the audit log. */
 export type Actor =
@@ -17,98 +26,101 @@ export function actorName(a: Actor): string {
   return a.kind === 'admin' ? 'admin' : `api:${a.name}`;
 }
 
-/** A new session, a wrong password, or too many logins already waiting their turn. */
-export type LoginResult = { session: string } | { failed: 'wrong' | 'busy' };
-
-/** Logins waiting for their turn, beyond which more are refused outright. */
-const LOGIN_QUEUE = 8;
-/** Of those, how many one client address may hold, so one address can't lock the admin out. */
-const LOGIN_QUEUE_PER_CLIENT = 2;
-const LOGIN_MAX_DELAY_MS = 30_000;
+/**
+ * A new session's Set-Cookie value; or a wrong password, too many logins being checked at once
+ * (`busy`), or a client that must wait `seconds` after wrong ones.
+ */
+export type LoginResult =
+  { cookie: string } | { failed: 'wrong' | 'busy' } | { failed: 'wait'; seconds: number };
 
 /**
- * Admin sessions live in memory: a controller restart logs the admin out, which is fine for a
- * single-user tool and keeps session secrets out of the database.
+ * The admin's login and sessions, on keeperkit (Decisions 6 and 25). Sessions live in memory: a
+ * controller restart logs the admin out, which is fine for a single-user tool and keeps session
+ * secrets out of the database.
  */
 export class Auth {
-  private readonly sessions = new Map<string, number>();
   private readonly store: Store;
   private readonly settings: Settings;
-  private readonly loginDelayMs: number;
-  /** Logins take turns (Decision 25), so guesses can't run in parallel. */
-  private loginTurn: Promise<unknown> = Promise.resolve();
-  private loginsWaiting = 0;
-  private readonly waitingByClient = new Map<string, number>();
-  private failures = 0;
+  private readonly sessions: StoredSessions;
+  private readonly limiter: Limiter;
+  /** Password checks at once, waiting, and per client address (keeperkit's cap). */
+  private readonly checks: CheckQueue;
 
-  constructor(store: Store, settings: Settings, opts: { loginDelayMs?: number } = {}) {
+  constructor(
+    store: Store,
+    settings: Settings,
+    opts: { onEnd?: (sessionId: string) => void; now?: () => number } = {},
+  ) {
     this.store = store;
     this.settings = settings;
-    this.loginDelayMs = opts.loginDelayMs ?? 1000;
+    this.sessions = createStoredSessions({
+      cookieName: SESSION_COOKIE,
+      days: SESSION_DAYS,
+      sameSite: 'Strict',
+      secure: settings.publicUrl.startsWith('https:'),
+      onEnd: (s) => opts.onEnd?.(s.id),
+      ...(opts.now ? { now: opts.now } : {}),
+    });
+    this.limiter = createLimiter({ maxDelayMs: 30_000, ...(opts.now ? { now: opts.now } : {}) });
+    this.checks = createCheckQueue();
   }
 
   get loginEnabled(): boolean {
     return this.settings.adminPasswordHash !== '';
   }
 
+  /** Whether `PK_ADMIN_PASSWORD_HASH` is an argon2 hash an earlier release made. */
+  get legacyHash(): boolean {
+    return isArgon2(this.settings.adminPasswordHash);
+  }
+
   /**
-   * One password check at a time. Each wrong password holds the next login back for longer
-   * (1 s, 2 s, 4 s … up to 30 s) until the right one is given. The delay doesn't depend on the
-   * client address, so it works the same behind any proxy; the address only limits how many of
-   * the waiting logins one client may hold.
+   * Checks the admin password. After each wrong one the client address must wait longer (1 s,
+   * doubling up to 30 s; after 10 in 15 minutes, until they are over). A few checks run at once and
+   * a few more wait, at most 2 from one address, so one address can't keep the admin out.
    */
-  login(password: string, client = ''): Promise<LoginResult> {
-    const mine = this.waitingByClient.get(client) ?? 0;
-    if (this.loginsWaiting >= LOGIN_QUEUE || mine >= LOGIN_QUEUE_PER_CLIENT) {
-      return Promise.resolve({ failed: 'busy' });
+  async login(req: FastifyRequest, password: string): Promise<LoginResult> {
+    const key = this.clientKey(req);
+    const wait = this.limiter.wait(key);
+    if (wait) return { failed: 'wait', seconds: Math.ceil(wait / 1000) };
+    let ok: boolean;
+    try {
+      ok = await this.checks.run(() => this.checkPassword(password), key);
+    } catch (err) {
+      if ((err as { code?: unknown }).code === 'busy') return { failed: 'busy' };
+      throw err;
     }
-    this.loginsWaiting++;
-    this.waitingByClient.set(client, mine + 1);
-    const turn = this.loginTurn.then(() => this.checkPassword(password));
-    this.loginTurn = turn.catch(() => undefined);
-    return turn.finally(() => {
-      this.loginsWaiting--;
-      const left = this.waitingByClient.get(client)! - 1;
-      if (left > 0) this.waitingByClient.set(client, left);
-      else this.waitingByClient.delete(client);
-    });
+    if (!ok) {
+      this.limiter.fail(key);
+      return { failed: 'wrong' };
+    }
+    this.limiter.ok(key);
+    return { cookie: this.sessions.issue(req.raw, { subject: 'admin' }) };
   }
 
-  private async checkPassword(password: string): Promise<LoginResult> {
-    if (this.loginEnabled && (await verifySecret(password, this.settings.adminPasswordHash))) {
-      this.failures = 0;
-      const id = randomBytes(32).toString('base64url');
-      this.sessions.set(id, Date.now() + SESSION_TTL_MS);
-      return { session: id };
-    }
-    this.failures++;
-    const delay = Math.min(this.loginDelayMs * 2 ** (this.failures - 1), LOGIN_MAX_DELAY_MS);
-    await new Promise((r) => setTimeout(r, delay));
-    return { failed: 'wrong' };
+  private checkPassword(password: string): Promise<boolean> {
+    const hash = this.settings.adminPasswordHash;
+    if (!hash) return Promise.resolve(false);
+    return isArgon2(hash) ? verifyArgon2(password, hash) : checkPassword(password, hash);
   }
 
-  logout(sessionId: string | undefined): void {
-    if (sessionId) this.sessions.delete(sessionId);
+  /** The key the login limits count by: the client address, an IPv6 one by its /64 (Decision 34). */
+  clientKey(req: FastifyRequest): string {
+    return limitKey(req.raw, { trustProxy: this.settings.trustProxy });
+  }
+
+  /** Ends this browser's session (and closes the streams it opened); the Set-Cookie that clears it. */
+  logout(req: FastifyRequest): string {
+    return this.sessions.clear(req.raw);
+  }
+
+  /** The admin session's id, or null. */
+  sessionId(req: FastifyRequest): string | null {
+    return this.sessions.read(req.raw)?.id ?? null;
   }
 
   hasSession(req: FastifyRequest): boolean {
-    const id = readCookie(req, SESSION_COOKIE);
-    if (!id) return false;
-    const expires = this.sessions.get(id);
-    if (!expires || expires < Date.now()) {
-      this.sessions.delete(id);
-      return false;
-    }
-    return true;
-  }
-
-  sessionCookie(id: string): string {
-    const secure = this.settings.publicUrl.startsWith('https:') ? '; Secure' : '';
-    return `${SESSION_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_TTL_MS / 1000}${secure}`;
-  }
-
-  clearCookie(): string {
-    return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
+    return this.sessionId(req) !== null;
   }
 
   /**
@@ -119,39 +131,31 @@ export class Auth {
     // Only a Bearer header is ours: a proxy's HTTP Basic auth must not hide the session cookie.
     const header = req.headers.authorization;
     if (header && /^Bearer\s/i.test(header)) {
-      const m = /^Bearer (pk_api_[A-Za-z0-9_-]+)$/.exec(header);
-      const token = m ? this.store.useApiToken(tokenHash(m[1]!)) : null;
+      const token = this.store.tokens.fromRequest(req.raw, { kind: 'api' });
       if (!token) throw new HttpError(401, 'unauthorized', 'invalid API token');
       if (opts.adminOnly) throw new HttpError(403, 'forbidden', 'requires an admin session');
-      return { kind: 'api', name: token.name, tokenId: token.id };
+      return { kind: 'api', name: token.name, tokenId: String(token.id) };
     }
-    if (this.hasSession(req)) {
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !this.sameOrigin(req)) {
+    const session = this.sessionId(req);
+    if (session) {
+      if (!this.sameOrigin(req))
         throw new HttpError(403, 'forbidden', 'cross-origin request rejected');
-      }
-      return { kind: 'admin', name: 'admin', session: readCookie(req, SESSION_COOKIE)! };
+      return { kind: 'admin', name: 'admin', session };
     }
     throw new HttpError(401, 'unauthorized', 'missing credentials');
   }
 
+  /**
+   * A change must carry the Origin of `PK_PUBLIC_URL`, or of the address the page was opened at
+   * (keeperkit's `checkRequest`, which needs an Origin on every change).
+   */
   private sameOrigin(req: FastifyRequest): boolean {
-    const origin = req.headers.origin;
-    if (!origin) return false;
-    const allowed = new Set([new URL(this.settings.publicUrl).origin]);
-    if (req.headers.host) {
-      allowed.add(`http://${req.headers.host}`);
-      allowed.add(`https://${req.headers.host}`);
-    }
-    return allowed.has(origin);
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
+    if (req.headers.origin === new URL(this.settings.publicUrl).origin) return true;
+    return (
+      checkRequest(req.raw, { requireOrigin: true, trustProxy: this.settings.trustProxy }) === null
+    );
   }
-}
-
-export function readCookie(req: FastifyRequest, name: string): string | undefined {
-  for (const part of (req.headers.cookie ?? '').split(';')) {
-    const [k, ...v] = part.trim().split('=');
-    if (k === name) return v.join('=');
-  }
-  return undefined;
 }
 
 export function sendError(reply: FastifyReply, err: HttpError): FastifyReply {

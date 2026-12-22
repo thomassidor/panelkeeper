@@ -24,8 +24,9 @@ Fill in `controller.env`:
 
 1. `PK_PUBLIC_URL`: the `https://` address of the controller ([HTTPS](#https)).
 2. `PK_ADMIN_PASSWORD_HASH`: run the command in the file. It asks for a password (at least 10
-   characters) and prints the line to paste. Keep the single quotes: without them Compose reads
-   every `$` in the hash as a variable.
+   characters) and prints the line to paste. A hash an earlier release made starts with
+   `$argon2id$`: it still works for now, but make a new one, because a later release stops
+   reading it.
 3. `PK_ARTIFACT_PUBLIC_KEY`: the line `pnpm signing-key` prints ([docs/updates.md](../docs/updates.md)).
    The controller doesn't start without it.
 
@@ -137,7 +138,7 @@ Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md)
 | ------------------------ | -------------------- | --------------------------------------------------------------------------------------------- |
 | `PK_PUBLIC_URL`          | required             | The `https://` address tablets, browsers and Homey use                                        |
 | `PK_ARTIFACT_PUBLIC_KEY` | required             | `ed25519:<base64>`: the public key updates must be signed with                                |
-| `PK_ADMIN_PASSWORD_HASH` | none: no login       | argon2id hash of the admin password (`hash-password`)                                         |
+| `PK_ADMIN_PASSWORD_HASH` | none: no login       | scrypt hash of the admin password (`hash-password`)                                           |
 | `PK_TIMEZONE`            | `UTC`                | Time zone new tablets get (IANA name); each tablet's can be changed later                     |
 | `PK_LOCATION`            | none                 | Where new tablets are, for brightness that follows the sun: `52.5, 13.4` (latitude, longitude); each tablet's can be changed later |
 | `PK_TRUST_PROXY`         | `false`              | Take client addresses from `X-Forwarded-For`: `true` (one proxy), a number of proxies, or their addresses. Only behind a proxy |

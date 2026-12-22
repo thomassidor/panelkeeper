@@ -13,7 +13,7 @@ key=$(openssl genpkey -algorithm ed25519 | openssl pkey -pubout -outform DER | b
 docker run -d --name "$name" -p 127.0.0.1::8470 ${platform:+--platform "$platform"} \
   -e PK_PUBLIC_URL=http://127.0.0.1:8470 -e PK_ALLOW_INSECURE_HTTP=true \
   -e "PK_ARTIFACT_PUBLIC_KEY=ed25519:$key" \
-  -e 'PK_ADMIN_PASSWORD_HASH=$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
+  -e 'PK_ADMIN_PASSWORD_HASH=scrypt:32768:8:1:AAAAAAAAAAAAAAAAAAAAAA:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
   "$image" >/dev/null
 trap 'docker logs "$name"; docker rm -f "$name" >/dev/null' EXIT
 url=http://$(docker port "$name" 8470/tcp | head -1)
