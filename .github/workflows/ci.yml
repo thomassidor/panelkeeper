@@ -15,13 +15,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm format:check
       - name: ffmpeg, for the live video tests
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm test
       - name: JSON Schemas are up to date
         run: pnpm gen:schemas && git diff --exit-code -- packages/protocol/schemas
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - run: pnpm format:check
 
   linux-installer:
     runs-on: ubuntu-latest
