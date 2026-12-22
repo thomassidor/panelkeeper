@@ -82,7 +82,7 @@ details, tap the tablet's welcome screen six times, and scan the QR code.
 
 Until you choose a page for it, a new tablet shows the controller's welcome page:
 
-<img src="images/welcome.png" alt="The welcome page a new tablet shows: Panel ready. This tablet is enrolled." width="480">
+<img src="images/welcome.png" alt="The welcome page a new tablet shows: Panel ready. This tablet is added." width="480">
 
 ## 5. Choose what it shows
 

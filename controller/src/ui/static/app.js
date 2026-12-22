@@ -53,7 +53,8 @@ function toast(text, isError = false) {
     { class: `toast ${isError ? 'error' : ''}`, role: isError ? 'alert' : 'status' },
     text,
   );
-  document.body.append(t);
+  // Only what is inside the element that fills the display can be seen then (the large view).
+  (document.fullscreenElement ?? document.body).append(t);
   setTimeout(() => t.remove(), isError ? 6000 : 2500);
 }
 
@@ -198,24 +199,39 @@ const listeners = new Set();
 let source = null;
 function onEvent(fn) {
   listeners.add(fn);
-  if (!source) {
-    source = new EventSource('/api/v1/events');
-    for (const type of [
-      'device.online',
-      'device.offline',
-      'device.state',
-      'device.event',
-      'device.config.applied',
-      'deployment',
-      'resync',
-    ]) {
-      source.addEventListener(type, (e) => {
-        const data = e.data ? JSON.parse(e.data) : {};
-        for (const l of listeners) l(type, data);
-      });
-    }
-  }
+  if (!source) connectEvents();
   return () => listeners.delete(fn);
+}
+const tell = (type, data) => {
+  for (const l of listeners) l(type, data);
+};
+function connectEvents() {
+  source = new EventSource('/api/v1/events');
+  for (const type of [
+    'device.online',
+    'device.offline',
+    'device.state',
+    'device.event',
+    'device.config.applied',
+    'deployment',
+    'resync',
+  ])
+    source.addEventListener(type, (e) => tell(type, e.data ? JSON.parse(e.data) : {}));
+  // The browser reconnects after a lost connection, but gives up at any answer but 200: a login
+  // that ended with a restart of the controller, or a proxy's 502 meanwhile.
+  source.addEventListener('error', (ev) => {
+    if (ev.target.readyState === EventSource.CLOSED) setTimeout(reconnectEvents, 3000);
+  });
+}
+async function reconnectEvents() {
+  try {
+    await api('/info'); // goes to the login page if that is what it takes
+  } catch {
+    setTimeout(reconnectEvents, 3000);
+    return;
+  }
+  connectEvents();
+  tell('resync', {}); // what happened meanwhile was missed
 }
 
 function debounce(fn, ms) {
@@ -315,7 +331,7 @@ function setupChecklist(devices, info, tokens, drawn) {
   return box;
 }
 
-async function devicesPage() {
+async function devicesPage({ main, onLeave }) {
   document.title = 'Panels · Panelkeeper';
   const grid = h('div', { class: 'grid' });
   const summary = h('span', { class: 'muted small' });
@@ -415,11 +431,9 @@ async function devicesPage() {
     if (document.visibilityState === 'visible')
       for (const [id, img] of thumbs) refreshThumb(id, img);
   }, 10_000);
-  const off = onEvent(debounce((type) => type !== 'device.event' && render().catch(() => {}), 300));
-  return () => {
-    clearInterval(timer);
-    off();
-  };
+  onLeave(() => clearInterval(timer));
+  const refresh = debounce(() => render().catch(() => {}), 300);
+  onLeave(onEvent((type) => type !== 'device.event' && refresh()));
 }
 
 // --------------------------------------------------------------------------- device detail
@@ -479,6 +493,9 @@ const FIELD_NAMES = {
   'display.schedule': 'brightness schedule',
   'display.sun.follow': 'following the sun',
   'display.sun.darkBrightness': 'brightness after dark',
+  'display.light.follow': 'adjusting to the light in the room',
+  'display.light.darkLux': 'the room with the lights off',
+  'display.light.brightLux': 'the room with the lights on',
   'location.latitude': 'location',
   'location.longitude': 'location',
   location: 'location',
@@ -517,6 +534,7 @@ const DEPLOY_STATUS = {
   done: 'installed',
   failed: 'failed',
   cancelled: 'cancelled',
+  cancel: 'cancelled', // by someone, in the audit log
 };
 
 /** A line of the panel's history (the audit log) in words. */
@@ -838,9 +856,9 @@ function eventTone(type, data) {
   return 'muted';
 }
 
-async function devicePage(id) {
+async function devicePage(id, { main, onLeave, setTitle }) {
   let [d, info] = await Promise.all([api(`/devices/${encodeURIComponent(id)}`), api('/info')]);
-  document.title = `${d.name} · Panelkeeper`;
+  setTitle(d.name);
   const enc = encodeURIComponent(id);
   // A command, and its result. Remote touches and keys pass { audit: false }: they aren't in
   // the recent history, so it needn't be reloaded.
@@ -891,7 +909,7 @@ async function devicePage(id) {
             if (name && name !== d.name) {
               d = { ...d, ...(await api(`/devices/${enc}`, { method: 'PATCH', body: { name } })) };
               title.textContent = d.name;
-              document.title = `${d.name} · Panelkeeper`;
+              setTitle(d.name);
               toast('Renamed');
             }
             showName();
@@ -988,9 +1006,10 @@ async function devicePage(id) {
         'Reboot the tablet…',
         'Back in about a minute',
         action(async () => {
-          if (confirm(`Reboot ${d.name}? It will be back in about a minute.`))
-            await cmd('device.reboot', {});
-        }, 'Rebooting'),
+          if (!confirm(`Reboot ${d.name}? It will be back in about a minute.`)) return;
+          await cmd('device.reboot', {});
+          toast('Rebooting');
+        }),
         true,
       ),
   ].filter(Boolean);
@@ -1146,10 +1165,13 @@ async function devicePage(id) {
     'Click or drag on the picture to touch the panel; typing and pasting go to it while the picture is selected.',
   );
   // Pictures stream only while the Overview is in front and the window is visible.
+  let restarts = 0; // in the address, or the browser shows the picture it has, which stopped
+  let left = false; // the page: answers that come after it mustn't start a picture again
   function syncMedia() {
+    if (left) return;
     const visible = document.visibilityState === 'visible' && d.online && tab === 'overview';
     const want = (on, img, path) => {
-      const src = on && visible ? `/api/v1/devices/${enc}/${path}` : '';
+      const src = on && visible ? `/api/v1/devices/${enc}/${path}&n=${restarts}` : '';
       if ((img.getAttribute('src') ?? '') !== src) {
         if (src) img.src = src;
         else img.removeAttribute('src');
@@ -1185,6 +1207,17 @@ async function devicePage(id) {
     if (!d.online) setLarge(false);
   }
   document.addEventListener('visibilitychange', syncMedia);
+  const pictures = [screen, ...cameras.map((c) => c.img)];
+  /** Starts the pictures again: they stopped without the browser noticing. */
+  const restartMedia = () => {
+    restarts += 1;
+    syncMedia();
+  };
+  for (const img of pictures)
+    img.addEventListener('error', () => {
+      const src = img.getAttribute('src');
+      setTimeout(() => src && img.getAttribute('src') === src && restartMedia(), 5000);
+    });
 
   // Remote touch and keys on the live screen (protocol Decision 17). Commands go strictly in
   // order, and a drag sends only its latest point while the previous one is on its way.
@@ -1199,16 +1232,16 @@ async function devicePage(id) {
       lastError = Date.now();
     };
     const send = (name, params) => {
+      pendingMove = null; // a later move comes after this, not in place of an earlier one
       chain = chain.then(() => sendCmd(name, params)).catch(failed);
     };
     const sendMove = (point) => {
       if (pendingMove) return void (pendingMove.point = point);
-      pendingMove = { point };
+      const move = (pendingMove = { point });
       chain = chain
         .then(() => {
-          const { point: p } = pendingMove;
-          pendingMove = null;
-          return sendCmd('input.touch', { action: 'move', ...p });
+          if (pendingMove === move) pendingMove = null;
+          return sendCmd('input.touch', { action: 'move', ...move.point });
         })
         .catch(failed);
     };
@@ -1343,15 +1376,20 @@ async function devicePage(id) {
   let recentEvents = d.recentEvents ?? [];
   let recentAudit = [];
   const recentList = h('ol', { class: 'recent' });
+  const isRecent = (e) => {
+    if (e.type === 'deployment') return false; // the audit log has these, also after a restart
+    if (e.type === 'device.config.applied' && e.ok) return false; // the change itself is listed
+    if (e.event === 'person' && e.data?.present !== true) return false;
+    if (e.event === 'agent.log' && !['warn', 'error'].includes(e.data?.level)) return false;
+    return !describeEvent(e.type, e).routine;
+  };
   function renderRecent() {
-    const fromEvents = recentEvents.flatMap((e) => {
-      if (e.type === 'deployment') return []; // the audit log has these, also after a restart
-      if (e.type === 'device.config.applied' && e.ok) return []; // the change itself is listed
-      if (e.event === 'person' && e.data?.present !== true) return [];
-      if (e.event === 'agent.log' && !['warn', 'error'].includes(e.data?.level)) return [];
-      const { text, routine } = describeEvent(e.type, e);
-      return routine ? [] : [{ ts: e.ts, text, who: null, tone: eventTone(e.type, e) }];
-    });
+    const fromEvents = recentEvents.filter(isRecent).map((e) => ({
+      ts: e.ts,
+      text: describeEvent(e.type, e).text,
+      who: null,
+      tone: eventTone(e.type, e),
+    }));
     const fromAudit = recentAudit
       .filter((e) => !LOOKING.has(e.action))
       .map((e) => ({
@@ -1384,7 +1422,7 @@ async function devicePage(id) {
     );
   }
   const reloadAudit = debounce(async () => {
-    ({ entries: recentAudit } = await api(`/audit?deviceId=${enc}&limit=20`).catch(() => ({
+    ({ entries: recentAudit } = await api(`/audit?deviceId=${enc}&limit=200`).catch(() => ({
       entries: recentAudit,
     })));
     renderRecent();
@@ -1803,10 +1841,12 @@ async function devicePage(id) {
 
   /** A line of a section: what it sets and a hint on the left, the control on the right. */
   const row = (path, label, control, hint, { wide } = {}) => {
-    const why = refused().get(path);
+    // Also what is inside it, such as display.schedule.0.from.
+    const why = [...refused()].find(([p]) => p === path || p.startsWith(`${path}.`))?.[1];
     const saved = lastSaved?.path === path && Date.now() - lastSaved.at < 2500;
     const id = `set-${path.replaceAll('.', '-')}`;
-    if (!control.id && /^(INPUT|SELECT|TEXTAREA)$/.test(control.tagName)) control.id = id;
+    const field = control.matches('.range-row') ? control.querySelector('input') : control;
+    if (!field.id && field.matches('input, select, textarea')) field.id = id;
     return h(
       'div',
       { class: `set-row ${wide ? 'wide' : ''} ${saved ? 'saved' : ''} ${why ? 'refused' : ''}` },
@@ -1901,6 +1941,7 @@ async function devicePage(id) {
         type: 'number',
         min: 0,
         max: 100,
+        required: true, // empty would count as 0
         value: e.brightness,
         'aria-label': 'Brightness in percent',
       });
@@ -2136,16 +2177,19 @@ async function devicePage(id) {
         {
           class: 'small',
           type: 'button',
-          onclick: async () => {
-            const pin = prompt('New maintenance PIN (at least 6 digits)');
+          onclick: action(async () => {
+            // The tablet's PIN pad takes no more than 12.
+            const pin = prompt('New maintenance PIN (6 to 12 digits)');
             if (pin === null) return;
-            if (!/^\d{6,}$/.test(pin)) return toast('Use at least 6 digits.', true);
-            saveConfig(
-              { android: { maintenancePin: await hashPin(pin) } },
+            if (!/^\d{6,12}$/.test(pin)) throw new Error('Use 6 to 12 digits.');
+            if (!crypto.subtle) throw new Error('Open this page over https:// to set a PIN.');
+            const maintenancePin = await hashPin(pin);
+            await saveConfig(
+              { android: { maintenancePin } },
               'android.maintenancePin',
               'PIN saved',
             );
-          },
+          }),
         },
         set ? 'Change' : 'Set',
       ),
@@ -2228,7 +2272,8 @@ async function devicePage(id) {
   const sectionsBox = h('div', { class: 'set-sections' });
 
   // Advanced: rarely changed fields and the whole config as JSON.
-  const configArea = h('textarea', { rows: 18, spellcheck: 'false' });
+  const configArea = h('textarea', { id: 'set-json', rows: 18, spellcheck: 'false' });
+  let configText = ''; // what this page wrote in it last
   const configMsg = h('p', { class: 'small muted' });
   const advancedRows = h('div', {});
   const advanced = h(
@@ -2261,12 +2306,12 @@ async function devicePage(id) {
                 throw new Error(`Not valid JSON: ${err.message}`, { cause: err });
               }
               await api(`/devices/${enc}/config`, { method: 'PATCH', body: parsed });
-              await loadConfig({ redraw: true });
+              await loadConfig({ redraw: true, json: true });
             }, 'Saved'),
           },
           'Save JSON',
         ),
-        h('button', { onclick: action(() => loadConfig({ redraw: true })) }, 'Revert'),
+        h('button', { onclick: action(() => loadConfig({ redraw: true, json: true })) }, 'Revert'),
       ),
       configMsg,
     ),
@@ -2312,11 +2357,23 @@ async function devicePage(id) {
     ),
   );
 
+  // A field someone is in the middle of changing. Its text would be lost if the settings were
+  // drawn again, so that waits until they leave it.
+  let changing = null;
+  let putOff = false;
+  sectionsBox.addEventListener('input', (ev) => (changing = ev.target));
+  sectionsBox.addEventListener('change', () => (changing = null));
+  sectionsBox.addEventListener('focusout', () => {
+    changing = null;
+    if (putOff) setTimeout(() => putOff && renderSettings(true));
+  });
   function renderSettings(redraw = false) {
     renderApplyState();
     // A refresh from elsewhere waits while someone is using the settings.
-    const busy = sectionsBox.contains(document.activeElement);
-    if (!redraw && busy) return;
+    const inUse = sectionsBox.contains(document.activeElement) ? document.activeElement : null;
+    if (!redraw && inUse) return;
+    putOff = Boolean(changing && sectionsBox.contains(changing));
+    if (putOff) return;
     const watching = configAt('detection.cameraId') != null;
     const linuxExec = configAt('linux.execAllowed') === true;
     const sun = configAt('display.sun.follow') === true && Boolean(configAt('location'));
@@ -2616,16 +2673,20 @@ async function devicePage(id) {
         ),
       ),
     );
+    if (inUse?.id) document.getElementById(inUse.id)?.focus({ preventScroll: true });
   }
 
-  const loadConfig = async ({ redraw = false } = {}) => {
+  /** `json`: also over what is typed in "Edit as JSON". */
+  const loadConfig = async ({ redraw = false, json = false } = {}) => {
     const c = await api(`/devices/${enc}/config`);
     d.config = c.config;
     configErrors = c.applyErrors ?? null;
     versions = { configVersion: c.configVersion, appliedVersion: c.appliedVersion };
     renderSettings(redraw);
-    if (redraw || document.activeElement !== configArea)
-      configArea.value = JSON.stringify(c.config, null, 2);
+    if (json || configArea.value === configText) {
+      configText = JSON.stringify(c.config, null, 2);
+      configArea.value = configText;
+    }
     configMsg.textContent = `Settings version ${c.configVersion}; the panel has v${c.appliedVersion ?? '—'}.`;
     renderState();
   };
@@ -2911,6 +2972,18 @@ async function devicePage(id) {
     logCard,
   );
 
+  onLeave(() => {
+    left = true;
+    window.removeEventListener('hashchange', onHash);
+    document.removeEventListener('visibilitychange', syncMedia);
+    document.removeEventListener('fullscreenchange', onFullscreenChange);
+    document.removeEventListener('click', onDocClick);
+    document.documentElement.style.overflow = '';
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    for (const img of pictures) img.removeAttribute('src');
+    document.querySelector('.map-dialog')?.close();
+  });
+
   main.replaceChildren(
     h('p', { class: 'crumb' }, h('a', { href: '/' }, '← Panels')),
     header,
@@ -2939,32 +3012,30 @@ async function devicePage(id) {
   }, 200);
   // The time of day moves the schedule's marker and the "ago"s.
   const clock = setInterval(() => document.visibilityState === 'visible' && renderState(), 60_000);
-  const off = onEvent((type, data) => {
-    if (type === 'resync') return refresh();
+  onLeave(() => clearInterval(clock));
+  const onPanelEvent = (type, data) => {
+    if (type === 'resync') {
+      loadConfig().catch(() => {});
+      reloadAudit();
+      restartMedia();
+      return refresh();
+    }
     if (data.deviceId !== id) return;
+    // A new connection has none of the old one's streams, also if it was never seen offline.
+    if (type === 'device.online') restartMedia();
     pushEvent(type, data);
     if (tab === 'activity') renderTimeline();
     if (type !== 'device.state') {
-      recentEvents = [{ type, ...data }, ...recentEvents].slice(0, 30);
+      if (isRecent({ type, ...data }))
+        recentEvents = [{ type, ...data }, ...recentEvents].slice(0, 30);
       renderRecent();
       reloadAudit();
     }
     if (type === 'device.config.applied') loadConfig().catch(() => {});
     refresh();
     if (type !== 'device.state' && tab === 'activity') loadAudit().catch(() => {});
-  });
-  return () => {
-    off();
-    clearInterval(clock);
-    window.removeEventListener('hashchange', onHash);
-    document.removeEventListener('visibilitychange', syncMedia);
-    document.removeEventListener('fullscreenchange', onFullscreenChange);
-    document.removeEventListener('click', onDocClick);
-    document.documentElement.style.overflow = '';
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    screen.removeAttribute('src');
-    for (const c of cameras) c.img.removeAttribute('src');
   };
+  onLeave(onEvent(onPanelEvent));
 }
 
 /** A maintenance PIN as `pbkdf2:<iterations>:<salt>:<hash>`, like controller/scripts/hash-pin.ts. */
@@ -2987,7 +3058,7 @@ async function hashPin(pin) {
 
 const REPO = 'https://github.com/thomassidor/panelkeeper/blob/main';
 
-async function enrollPage() {
+async function enrollPage({ main, onLeave }) {
   document.title = 'Add a panel · Panelkeeper';
   const [info, { devices: known }] = await Promise.all([api('/info'), api('/devices')]);
   const knownIds = new Set(known.map((d) => d.id));
@@ -3012,8 +3083,24 @@ async function enrollPage() {
     maxlength: 64,
     placeholder: 'e.g. Kitchen',
   });
-  const ttl = h('input', { type: 'number', min: 1, max: 720, value: 24 });
-  const uses = h('input', { type: 'number', min: 1, max: 100, value: 1 });
+  // Under "More options", where the browser can't say what is wrong while that is closed.
+  const oninvalid = (ev) => (ev.target.closest('details').open = true);
+  const ttl = h('input', {
+    type: 'number',
+    min: 1,
+    max: 720,
+    value: 24,
+    required: true,
+    oninvalid,
+  });
+  const uses = h('input', {
+    type: 'number',
+    min: 1,
+    max: 100,
+    value: 1,
+    required: true,
+    oninvalid,
+  });
   const ssid = h('input', { ...noAutofill });
   const password = h('input', {
     ...noAutofill,
@@ -3185,7 +3272,8 @@ async function enrollPage() {
     ];
     if (r.linux) {
       const env = Object.entries(r.linux)
-        .map(([k, v]) => `${k}=${v}`)
+        // Quoted: build.sh ends an unquoted value at " #".
+        .map(([k, v]) => `${k}="${v}"`)
         .join('\n');
       parts.push(
         steps(
@@ -3241,7 +3329,7 @@ async function enrollPage() {
   }
 
   // A tablet that connects for the first time while this page is open: offer to open it.
-  const off = onEvent(async (type, data) => {
+  const onNewPanel = async (type, data) => {
     if (type !== 'device.online' || knownIds.has(data.deviceId)) return;
     knownIds.add(data.deviceId);
     const d = await api(`/devices/${encodeURIComponent(data.deviceId)}`).catch(() => null);
@@ -3256,7 +3344,8 @@ async function enrollPage() {
       ),
     );
     await loadTokens().catch(() => {});
-  });
+  };
+  onLeave(onEvent(onNewPanel));
 
   main.replaceChildren(
     h('p', { class: 'crumb' }, h('a', { href: '/' }, '← Panels')),
@@ -3275,12 +3364,11 @@ async function enrollPage() {
     ),
   );
   await loadTokens();
-  return off;
 }
 
 // --------------------------------------------------------------------------- updates
 
-async function updatesPage() {
+async function updatesPage({ main, onLeave }) {
   document.title = 'Updates · Panelkeeper';
   let devices = [];
   let artifacts = [];
@@ -3417,6 +3505,7 @@ async function updatesPage() {
   /** Asks which panels to install an update on. */
   async function choose(a) {
     await loadInstalls(); // fresh device list
+    if (!chooser.isConnected) return; // someone went to another page during the upload
     const boxes = devices
       .filter((d) => d.platform === a.platform)
       .map((d) => {
@@ -3449,7 +3538,9 @@ async function updatesPage() {
         h(
           'p',
           { class: 'small muted' },
-          'The screen goes blank for a few seconds. A panel that can’t connect with the new version within 60 seconds goes back to the old one by itself. Panels that are offline update when they come back.',
+          a.platform === 'android'
+            ? 'The screen goes blank for a few seconds. An Android panel can’t go back to an older version, so try a new one on a single panel first. Panels that are offline update when they come back.'
+            : 'The screen goes blank for a few seconds. A panel that can’t connect with the new version within 60 seconds goes back to the old one by itself. Panels that are offline update when they come back.',
         ),
         h(
           'div',
@@ -3538,14 +3629,17 @@ async function updatesPage() {
   );
   await Promise.all([loadArtifacts(), loadInstalls()]);
   const refresh = debounce(() => loadInstalls().catch(() => {}), 200);
-  return onEvent(
-    (type) => (type === 'deployment' || type === 'resync' || type === 'device.online') && refresh(),
+  onLeave(
+    onEvent(
+      (type) =>
+        (type === 'deployment' || type === 'resync' || type === 'device.online') && refresh(),
+    ),
   );
 }
 
 // --------------------------------------------------------------------------- settings
 
-async function settingsPage() {
+async function settingsPage({ main }) {
   document.title = 'Settings · Panelkeeper';
   const info = await api('/info');
   clock = info.clock;
@@ -3750,11 +3844,19 @@ async function settingsPage() {
 
 // --------------------------------------------------------------------------- router
 
-let cleanup = null;
+/** The page in front: what to stop when it is left. */
+let visit = { leave: [] };
 let routedPath = null;
 async function route() {
-  if (cleanup) cleanup();
-  cleanup = null;
+  for (const stop of visit.leave.splice(0)) stop();
+  // Pages wait for the controller before they draw. One that was left meanwhile draws nothing any
+  // more, and stops what it starts after that at once.
+  const mine = (visit = { leave: [] });
+  const page = {
+    main: { replaceChildren: (...nodes) => visit === mine && main.replaceChildren(...nodes) },
+    setTitle: (text) => visit === mine && (document.title = `${text} · Panelkeeper`),
+    onLeave: (stop) => (visit === mine ? void mine.leave.push(stop) : stop()),
+  };
   const path = location.pathname;
   routedPath = path;
   for (const a of document.querySelectorAll('header nav a')) {
@@ -3768,12 +3870,14 @@ async function route() {
   }
   try {
     const m = /^\/devices\/([^/]+)$/.exec(path);
-    if (m) cleanup = await devicePage(decodeURIComponent(m[1]));
-    else if (path === '/enroll') cleanup = await enrollPage();
-    else if (path === '/updates') cleanup = await updatesPage();
-    else if (path === '/settings') cleanup = await settingsPage();
-    else cleanup = await devicesPage();
+    if (m) await devicePage(decodeURIComponent(m[1]), page);
+    else if (path === '/enroll') await enrollPage(page);
+    else if (path === '/updates') await updatesPage(page);
+    else if (path === '/settings') await settingsPage(page);
+    else await devicesPage(page);
   } catch (err) {
+    if (visit !== mine) return;
+    for (const stop of mine.leave.splice(0)) stop();
     main.replaceChildren(h('p', { class: 'error' }, err.message));
   }
 }

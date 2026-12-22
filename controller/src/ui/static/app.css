@@ -646,6 +646,7 @@ th {
 /* Toasts are night-coloured in both themes. */
 .toast {
   position: fixed;
+  z-index: 1001; /* over the large view */
   bottom: 1rem;
   right: 1rem;
   max-width: min(28rem, calc(100vw - 2rem));

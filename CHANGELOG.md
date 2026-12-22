@@ -35,6 +35,24 @@ All notable changes are listed here. The format follows
   - Changing one person detection setting leaves the watched camera as it is.
   - The Panels widget keeps showing why a change failed, and the settings page doesn't save an address
     that isn't a Panelkeeper controller's.
+- Admin page:
+  - Leaving a page quickly no longer brings it back over the next one, nor keeps a tablet streaming its
+    screen to nobody.
+  - Live updates come back after a restart of the controller, and so does the live picture after a
+    tablet loses its Wi-Fi for a moment. The count of online panels no longer misses changes.
+  - Saving a setting no longer throws away what you are typing in the next one, or moves the keyboard
+    away from a slider.
+  - An emptied brightness in the schedule isn't saved as 0 %.
+  - Installing an Android update says that Android can't go back by itself.
+  - A maintenance PIN has at most 12 digits, as many as the tablet lets you type.
+  - A panel name with ` #` in it reaches the Linux installer whole.
+  - And smaller things: quick swipes on the live screen, messages in the large view, *Recently*, the
+    fields a panel refused, and words in the history.
+- Android tablets:
+  - The time zone from the settings is used. Android ignored it unless its own automatic time zone was
+    off.
+  - *Panel not registered* and *Update required* stay until the controller lets the panel in again.
+  - The camera can't stay on after the last viewer leaves while the tablet is busy.
 - Removing a panel cancels the update it was waiting for, so the update can be deleted.
 
 ## [0.4.1] - 2026-12-22
