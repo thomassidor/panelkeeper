@@ -6,6 +6,17 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Linux tablets:
+  - A panel whose zoom gave its screen a size that isn't whole, such as 110 %, could never connect.
+  - A page that fails to load after a reload, or when it goes somewhere by itself, gets the error page
+    and is tried again. It stayed on the browser's own error page for good.
+  - Going to a new page while the last one is still loading no longer shows an error first.
+  - *Reload the page* loads the page again when the error page is showing, and the error page stays
+    black while the screen is off.
+  - A command that doesn't stop at its timeout is killed, instead of holding up every later command and
+    setting.
+  - A power cut just after setting up a panel can't leave its credentials empty.
+
 ## [0.4.1] - 2026-12-22
 
 - keeperkit 0.9.0, the sign-in library, with the fixes from a review of it. You sign in as before,
