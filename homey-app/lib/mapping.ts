@@ -117,19 +117,17 @@ export function configPatch(
       display.schedule = others;
     }
   }
+  // Only what changed: the camera may be one this can't tell apart, or away for now.
+  const detection: Record<string, unknown> = {};
+  if (changed.includes('detection_camera'))
+    detection.cameraId = cameraFor(cameras, settings.detection_camera);
+  if (changed.includes('detection_where')) detection.where = settings.detection_where;
+  if (changed.includes('detection_wake')) detection.wakeScreen = settings.detection_wake === true;
   return {
     ...(Object.keys(kiosk).length ? { kiosk } : {}),
     ...(Object.keys(display).length ? { display } : {}),
     ...(changed.includes('video_encoder') ? { video: { encoder: settings.video_encoder } } : {}),
-    ...(changed.some((k) => k.startsWith('detection_'))
-      ? {
-          detection: {
-            cameraId: cameraFor(cameras, settings.detection_camera),
-            where: settings.detection_where,
-            wakeScreen: settings.detection_wake === true,
-          },
-        }
-      : {}),
+    ...(Object.keys(detection).length ? { detection } : {}),
   };
 }
 

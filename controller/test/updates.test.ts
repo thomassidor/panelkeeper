@@ -163,6 +163,18 @@ describe('uploads', () => {
     await uploaded('0.2.0'); // the version is free again
   });
 
+  it('lets go of an update when the panel waiting for it is removed', async () => {
+    const id = await uploaded('0.2.0');
+    const a = await started();
+    await a.stop();
+    await until(() => !env.c.hub.isOnline(a.deviceId!), 3000, 'offline');
+    const [d] = await deployedTo(id, [a.deviceId!]);
+    expect((await status(d!.id)).status).toBe('pending');
+    expect((await env.api(`/api/v1/devices/${a.deviceId}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await status(d!.id)).status).toBe('cancelled');
+    expect((await env.api(`/api/v1/artifacts/${id}`, { method: 'DELETE' })).status).toBe(204);
+  });
+
   it('keeps an update a tablet is waiting for behind many newer deployments', async () => {
     const a = await started();
     await a.stop();

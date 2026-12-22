@@ -134,7 +134,7 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
     page(
       reply,
       'Panelkeeper',
-      `<main class="login card"><h1>${MARK}Panel ready</h1><p>This tablet is enrolled. Choose what it shows from the Panelkeeper admin page or from Homey.</p></main>`,
+      `<main class="login card"><h1>${MARK}Panel ready</h1><p>This tablet is added. Choose what it shows from the Panelkeeper admin page or from Homey.</p></main>`,
       { plain: 'night' },
     ),
   );

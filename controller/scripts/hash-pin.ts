@@ -6,8 +6,9 @@ import { createInterface } from 'node:readline/promises';
 const rl = createInterface({ input: process.stdin, output: process.stderr });
 const pin = process.argv[2] ?? (await rl.question('Maintenance PIN: '));
 rl.close();
-if (!/^\d{6,}$/.test(pin)) {
-  console.error('Use at least 6 digits.');
+// The tablet's PIN pad takes no more than 12.
+if (!/^\d{6,12}$/.test(pin)) {
+  console.error('Use 6 to 12 digits.');
   process.exit(2);
 }
 const iterations = 600_000;

@@ -21,11 +21,14 @@ const usedUp = () =>
     'Enrollment token has expired or been used',
   );
 
-/** Fills every field missing in `value` from `defaults`, recursively (arrays are values). */
+/**
+ * Fills every field missing in `value` from `defaults`, recursively (arrays are values). Something
+ * else where an object belongs stays, for the validation to refuse.
+ */
 export function withDefaults<T>(value: unknown, defaults: T): T {
-  if (!isPlainObject(defaults))
-    return (value === undefined ? structuredClone(defaults) : value) as T;
-  const src = isPlainObject(value) ? value : {};
+  if (value === undefined) return structuredClone(defaults);
+  if (!isPlainObject(defaults) || !isPlainObject(value)) return value as T;
+  const src = value;
   const out: Record<string, unknown> = { ...src };
   for (const [key, def] of Object.entries(defaults)) out[key] = withDefaults(src[key], def);
   return out as T;

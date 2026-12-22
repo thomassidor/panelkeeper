@@ -80,7 +80,10 @@ export class ControllerClient {
   }
 
   async panels(): Promise<PanelInfo[]> {
-    return (await this.json<{ devices: PanelInfo[] }>('GET', '/devices')).devices;
+    const res = await this.request('GET', '/devices');
+    const body = (await res.json().catch(() => null)) as { devices?: PanelInfo[] } | null;
+    if (!Array.isArray(body?.devices)) throw new Error(this.t('error.notController'));
+    return body.devices;
   }
 
   async rename(id: string, name: string): Promise<void> {

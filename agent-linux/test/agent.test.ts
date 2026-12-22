@@ -13,6 +13,7 @@ import { StubController, renderTestPattern } from '@panelkeeper/simulator';
 import { rawText } from '../src/cdp.ts';
 import { LinuxDriver } from '../src/driver.ts';
 import type { Encoder } from '../src/encoder.ts';
+import { Kiosk } from '../src/kiosk.ts';
 import type { DetectionOptions } from '../src/detection.ts';
 
 /** Just enough of Chrome's DevTools protocol for the kiosk module. */
@@ -20,6 +21,12 @@ class FakeChrome {
   readonly calls: { method: string; params: Record<string, unknown> }[] = [];
   url = 'about:blank';
   overlay = false;
+  /** The page's server is down: a reload ends on Chrome's own error page. */
+  down = false;
+  /** Called when somebody asks for its pages, the first step of connecting. */
+  onList: () => void = () => undefined;
+  /** Answers the navigation to a slow page, which only another one ends. */
+  private abort: (() => void) | null = null;
   private server!: Server;
   private wss = new WebSocketServer({ noServer: true });
   private socket: WebSocket | null = null;
@@ -27,6 +34,7 @@ class FakeChrome {
 
   async start(): Promise<void> {
     this.server = createServer((req, res) => {
+      this.onList();
       const port = (this.server.address() as { port: number }).port;
       res.end(
         JSON.stringify([
@@ -63,6 +71,14 @@ class FakeChrome {
     this.emit('Runtime.bindingCalled', { name: 'pkRetry', payload: '' });
   }
 
+  /** Chrome shows its own error page, without anybody having asked for a page. */
+  failByItself(code: string): void {
+    this.url = 'chrome-error://chromewebdata/';
+    this.errorCode = code;
+    this.emit('Page.loadEventFired', {});
+  }
+  private errorCode = '';
+
   private emit(method: string, params: unknown): void {
     this.socket?.send(JSON.stringify({ method, params }));
   }
@@ -87,21 +103,34 @@ class FakeChrome {
         case 'Browser.getVersion':
           return reply({ userAgent: 'Mozilla/5.0 Chrome/140' });
         case 'Page.navigate':
+          this.abort?.();
+          this.abort = null;
+          if (new URL(String(params.url)).hostname.includes('slow')) {
+            this.abort = () => reply({ frameId: 'f', errorText: 'net::ERR_ABORTED' });
+            return;
+          }
           this.url = String(params.url);
           // The host, not the whole address: the error page names the page that failed.
           if (new URL(this.url).hostname.includes('unreachable'))
             return reply({ frameId: 'f', errorText: 'net::ERR_NAME_NOT_RESOLVED' });
           reply({ frameId: 'f' });
           return setTimeout(() => this.emit('Page.loadEventFired', {}), 10);
+        case 'Page.reload':
+          reply({});
+          return this.down
+            ? this.failByItself('ERR_CONNECTION_REFUSED')
+            : this.emit('Page.loadEventFired', {});
         case 'Runtime.evaluate': {
           const expr = String(params.expression);
           if (expr.includes('document.title')) {
-            return reply({ result: { value: { title: 'Fake page', href: this.url } } });
+            const error = this.url.startsWith('chrome-error://') ? this.errorCode : undefined;
+            return reply({ result: { value: { title: 'Fake page', href: this.url, error } } });
           }
           if (expr.includes('innerWidth'))
             return reply({ result: { value: { width: 400, height: 640 } } });
           if (expr.includes('screen.width'))
-            return reply({ result: { value: { width: 800, height: 1280 } } });
+            // At a zoom of 1.1, say: never quite whole.
+            return reply({ result: { value: { width: 800.4, height: 1279.6 } } });
           const m = /__pkOverlay\((true|false)\)/.exec(expr);
           if (m) this.overlay = m[1] === 'true';
           return reply({ result: {} });
@@ -323,6 +352,77 @@ describe('Linux agent', () => {
     expect(navigations()).toBe(settled);
   });
 
+  const loadAgain = async () => {
+    expect((await cmd('kiosk.loadUrl', { url: 'https://example.com/' })).ok).toBe(true);
+    await until(() => chrome.url === 'https://example.com/' && agent.state.kiosk.loaded, 'back');
+  };
+
+  it('notices a reload that fails, and one that the page did by itself', async () => {
+    chrome.down = true;
+    expect((await cmd('kiosk.reload')).ok).toBe(true);
+    await until(() => chrome.url.startsWith('http://127.0.0.1:8471/error?'), 'error page');
+    expect(new URL(chrome.url).searchParams.get('why')).toBe('net::ERR_CONNECTION_REFUSED');
+    expect(agent.state.kiosk).toMatchObject({
+      url: 'https://example.com/',
+      loaded: false,
+      lastError: 'net::ERR_CONNECTION_REFUSED',
+    });
+
+    // Reloading from the admin page means the page, not the error page in its place.
+    await new Promise((r) => setTimeout(r, 50)); // the error page's own load event
+    chrome.down = false;
+    expect((await cmd('kiosk.reload')).ok).toBe(true);
+    await until(() => chrome.url === 'https://example.com/' && agent.state.kiosk.loaded, 'page');
+    expect(agent.state.kiosk.lastError).toBeNull();
+
+    chrome.failByItself('');
+    await until(() => chrome.url.startsWith('http://127.0.0.1:8471/error?'), 'error page');
+    expect(agent.state.kiosk.lastError).toBe("the page didn't load");
+    await loadAgain();
+  });
+
+  it("isn't put off a new page by the slow one it replaces", async () => {
+    const slow = driver.kiosk.navigate('https://slow.example/');
+    await until(() => chrome.calls.some((c) => c.params.url === 'https://slow.example/'), 'slow');
+    await loadAgain();
+    await slow;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(chrome.url).toBe('https://example.com/');
+    expect(agent.state.kiosk).toMatchObject({ loaded: true, lastError: null });
+  });
+
+  it('keeps the screen black when the error page comes while it is off', async () => {
+    expect((await cmd('display.setPower', { on: false })).ok).toBe(true);
+    chrome.overlay = false; // a new page starts without it
+    expect((await cmd('kiosk.loadUrl', { url: 'https://unreachable.example/' })).ok).toBe(true);
+    await until(() => chrome.url.startsWith('http://127.0.0.1:8471/error?'), 'error page');
+    await until(() => chrome.overlay, 'the overlay on the error page');
+    expect((await cmd('display.setPower', { on: true })).ok).toBe(true);
+    await loadAgain();
+  });
+
+  it('lets go of Chrome when it is stopped while connecting', async () => {
+    const other = new FakeChrome();
+    await other.start();
+    try {
+      const initialUrl = 'http://127.0.0.1:8471/';
+      const kiosk = new Kiosk(agent.context, { endpoint: other.endpoint, initialUrl });
+      const asked = new Promise<void>((resolve) => {
+        other.onList = () => {
+          kiosk.stop();
+          resolve();
+        };
+      });
+      kiosk.start();
+      await asked;
+      await new Promise((r) => setTimeout(r, 200));
+      expect(kiosk.connected).toBe(false);
+      expect(other.calls).toEqual([]);
+    } finally {
+      await other.stop();
+    }
+  });
+
   it("keeps the touch reporter out of the page's reach", () => {
     // Bound only in an isolated world, so a page can't pretend to be touched.
     expect(chrome.calls).toContainEqual({
@@ -363,6 +463,8 @@ describe('Linux agent', () => {
     });
     await stub.waitFor((m) => m.type === 'config.applied' && m.configVersion === v);
     expect(reboots).toContain('kiosk');
+    // Read again after that, in whole pixels: the controller refuses a hello with anything else.
+    expect((await driver.identity()).display).toEqual({ width: 800, height: 1280 });
   });
 
   it('sets brightness, blanks the screen and wakes on a tap', async () => {

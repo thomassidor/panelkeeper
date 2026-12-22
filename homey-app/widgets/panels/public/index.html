@@ -276,6 +276,9 @@
         let latest = [];
         let ready = false;
         let sliding = false;
+        /** Why the last change failed, shown under the list for a while. */
+        let failed = '';
+        let failedTimer;
 
         const fitHeight = () => {
           const height = Math.ceil(document.body.getBoundingClientRect().height);
@@ -352,6 +355,7 @@
 
         /** Sends a change, shows it at once, and the real state when it comes. */
         const control = async (p, change) => {
+          failed = '';
           Object.assign(p, change.on === undefined ? {} : { screenOn: change.on });
           Object.assign(
             p,
@@ -361,7 +365,13 @@
           try {
             await Homey.api('PUT', `/${encodeURIComponent(p.id)}`, change);
           } catch (err) {
-            say(err && err.message ? err.message : String(err));
+            failed = err && err.message ? err.message : String(err);
+            clearTimeout(failedTimer);
+            failedTimer = setTimeout(() => {
+              failed = '';
+              draw(latest);
+            }, 8000);
+            say(failed);
             readStatus();
           }
         };
@@ -440,7 +450,7 @@
               return li;
             }),
           );
-          say(!ids.length ? __('choose') : !panels.length ? __('removed') : '');
+          say(!ids.length ? __('choose') : !panels.length ? __('removed') : failed);
           fitHeight();
         };
 

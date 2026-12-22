@@ -169,7 +169,11 @@ export class LinuxDriver implements AgentDriver {
             '({ width: screen.width * devicePixelRatio, height: screen.height * devicePixelRatio })',
           returnByValue: true,
         })
-        .then((r) => r.result.value)
+        // Not whole at a zoom like 1.1, and the controller refuses a hello with such a size.
+        .then(({ result: { value } }) => ({
+          width: Math.round(value.width),
+          height: Math.round(value.height),
+        }))
         .catch(() => null);
     }
     const { sys } = this.opts.paths;
@@ -326,7 +330,11 @@ export class LinuxDriver implements AgentDriver {
   async update(params: UpdateParams): Promise<void> {
     if (!this.opts.updates) throw new CommandError('not_supported', 'updates not supported');
     this.ctx.log(`updating to ${params.version}`);
-    await this.opts.updates.update(params, () => void this.reportFailedUpdate());
+    await this.opts.updates.update(params, () => {
+      this.reportFailedUpdate().catch((err: unknown) =>
+        this.ctx.log(`update status: ${String(err)}`),
+      );
+    });
   }
 
   /** Tells the controller, once, that an update failed. Only useful while connected. */

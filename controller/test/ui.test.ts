@@ -112,6 +112,62 @@ describe('admin UI files (docs/design.md)', () => {
     expect(readFileSync(new URL('app.js', STATIC), 'utf8')).not.toContain("type: 'time'");
   });
 
+  it('says in words what was done to a panel', () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const part = js.slice(js.indexOf('const FIELD_NAMES'), js.indexOf('const actorLabel'));
+    const words = (entry: object) =>
+      runInNewContext(`${part}; describeAudit(${JSON.stringify(entry)})`) as string;
+    expect(words({ action: 'deployment.cancel', params: { version: '1.2.3' } })).toBe(
+      'Update 1.2.3 cancelled',
+    );
+    const params = { display: { light: { follow: true } }, kiosk: { zoom: 1.1 } };
+    expect(words({ action: 'config.patch', params })).toBe(
+      'Changed adjusting to the light in the room, zoom',
+    );
+  });
+
+  it('draws only the page that was opened last, and stops what an earlier one starts', async () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const router = js.slice(
+      js.indexOf('/** The page in front: what to stop'),
+      js.indexOf('function navigate('),
+    );
+    interface Page {
+      main: { replaceChildren: (text: string) => void };
+      onLeave: (stop: () => void) => void;
+      setTitle: (text: string) => void;
+    }
+    const did: string[] = [];
+    const location = { pathname: '/devices/dev1' };
+    const document = { title: '', querySelectorAll: () => [] };
+    let answer = () => {};
+    const { route } = runInNewContext(`${router}; ({ route })`, {
+      location,
+      document,
+      main: { replaceChildren: (text: string) => did.push(`drew ${text}`) },
+      h: (_tag: string, _attrs: object, text: string) => text,
+      devicePage: async (_id: string, { main, onLeave, setTitle }: Page) => {
+        onLeave(() => did.push('left the panel'));
+        await new Promise<void>((r) => (answer = r));
+        setTitle('Kitchen');
+        main.replaceChildren('the panel');
+        onLeave(() => did.push('stopped its picture'));
+        throw new Error('too late');
+      },
+      updatesPage: ({ main, setTitle }: Page) => {
+        setTitle('Updates');
+        main.replaceChildren('Updates');
+      },
+    }) as { route: () => Promise<void> };
+    const slow = route();
+    location.pathname = '/updates';
+    await route();
+    answer();
+    await slow;
+    expect(did).toEqual(['left the panel', 'drew Updates', 'stopped its picture']);
+    expect(document.title).toBe('Updates · Panelkeeper');
+  });
+
   it('works out the brightness as the agents do', () => {
     const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const start = js.indexOf('// The brightness schedule as the agents work it out');

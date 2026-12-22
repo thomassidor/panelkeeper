@@ -109,7 +109,7 @@ the installer, so a full run must still pass before an installer goes on a USB s
 | --- | --- |
 | Agent | `panelkeeper-agent.service`, user `panelkeeper`, `/opt/panelkeeper/current` → `releases/<version>` (bundled `node` + `agent.mjs`) |
 | Kiosk | `panelkeeper-kiosk.service`, user `kiosk`, `sway` + Google Chrome on tty1 (config written by `/opt/panelkeeper/bin/kiosk-config` at each start, with the keyboard layout from `/etc/default/keyboard`); DevTools on 127.0.0.1:9222 only |
-| Updater | `panelkeeper-update.path` → `panelkeeper-update.service`, root, `/opt/panelkeeper/lib/update.py`; the last outcome is in `/var/lib/panelkeeper-updater/result.json`. `panelkeeper-update-recover.service` finishes or undoes a switch the power cut short |
+| Updater | `panelkeeper-update.path` → `panelkeeper-update.service`, root, `/opt/panelkeeper/lib/update.py`; the last outcome is in `/var/lib/panelkeeper-updater/result.json`. `panelkeeper-update-recover.service` undoes a switch the power cut short |
 | Power saving | `panelkeeper-power.service`, root, `/opt/panelkeeper/lib/power.py`; to turn parts off, see [Decision 20](../docs/04-agent-linux.md#decisions) |
 | Status page | <http://127.0.0.1:8471> (local only), shown until the controller sends a URL |
 | Credentials | `/etc/panelkeeper/device.json` (mode 600) |

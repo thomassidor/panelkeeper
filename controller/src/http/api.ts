@@ -135,6 +135,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const actor = auth(req);
     const d = deviceOr404(req.params.id!);
     c.store.revokeDevice(d.id);
+    c.deployments.removed(d.id);
     c.hub.disconnect(d.id, 'revoked');
     c.recent.forget(d.id);
     c.store.audit({ actor: actorName(actor), deviceId: d.id, action: 'device.revoke' });

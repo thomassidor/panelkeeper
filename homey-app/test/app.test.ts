@@ -25,7 +25,8 @@ beforeEach(async () => {
   app = withHomey(new PanelkeeperApp());
   homey.app = app;
   app.panels.configure(null);
-  Object.assign(app.panels.timing, { graceMs: 150, downMs: 100, retryMs: 20 });
+  const grace = { graceMs: 150, graceAfterGapMs: 150 };
+  Object.assign(app.panels.timing, { ...grace, downMs: 100, retryMs: 20 });
   homey.settings.set('url', env.url);
   homey.settings.set('token', env.apiToken);
   await app.onInit();
@@ -363,6 +364,16 @@ describe('person detection', () => {
     await back.stop();
   });
 
+  it('clears the motion alarm when the app starts', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await until(() => d.hasCapability('alarm_motion'), 3000, 'motion sensor');
+    d.onUninit();
+    d.values.set('alarm_motion', true); // as Homey kept it
+    await d.onInit();
+    expect(d.values.get('alarm_motion')).toBe(false);
+  });
+
   it('is turned on in the settings', async () => {
     const a = await started();
     const d = await paired(a);
@@ -550,6 +561,18 @@ describe('Flow conditions and actions', () => {
     await until(() => state(a).screen.on === false, 3000, 'off again');
   });
 
+  it('stays awake for the last of two Flows that wake it at once', async () => {
+    const a = await started();
+    const d = await paired(a);
+    await d.command('display.setPower', { on: false });
+    await until(() => d.values.get('onoff') === false, 3000, 'off');
+    await Promise.all([d.wake(0.3), d.wake(1)]);
+    await until(() => state(a).screen.on === true, 3000, 'woken');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(state(a).screen.on).toBe(true);
+    await until(() => state(a).screen.on === false, 3000, 'off again');
+  });
+
   it('turns the screen off only a while after the last touch', async () => {
     const a = await started();
     const d = await paired(a);
@@ -669,6 +692,21 @@ describe('the settings page', () => {
     expect(app.panels.connected).toBe(true);
     await new Promise((r) => setTimeout(r, 50));
     expect(d.unavailable).toBeNull();
+  });
+
+  it("doesn't save an address that isn't a controller's", async () => {
+    const before = homey.settings.get('url');
+    for (const body of ['{"hello":"world"}', '<html>A router</html>']) {
+      vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
+      try {
+        await expect(
+          api.test({ homey, body: { url: 'http://router.example.com', token: 'x' } } as never),
+        ).rejects.toThrow('not as a Panelkeeper controller');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+    expect(homey.settings.get('url')).toBe(before);
   });
 
   it('shows the address, but not the token', async () => {
@@ -886,6 +924,32 @@ describe('more Flow cards', () => {
     await run('show_url', d, { url: 'http://127.0.0.1/other' });
     await new Promise((r) => setTimeout(r, 200));
     expect(state(a).kiosk.url).toBe('http://127.0.0.1/other');
+  });
+
+  it('still goes back when another page could not be shown meanwhile', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const own = state(a).kiosk.url;
+    d.minuteMs = 200;
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/doorbell', 3000, 'shown');
+    await expect(run('show_url', d, { url: 'no address' })).rejects.toThrow();
+    await until(() => state(a).kiosk.url === own, 3000, 'back');
+  });
+
+  it('tries going back again if it fails', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const own = state(a).kiosk.url;
+    d.minuteMs = 100;
+    const command = vi.spyOn(d, 'command');
+    await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
+    await until(() => state(a).kiosk.url === 'http://127.0.0.1/doorbell', 3000, 'shown');
+    command.mockClear();
+    command.mockRejectedValueOnce(new Error('no answer'));
+    await until(() => state(a).kiosk.url === own, 3000, 'back');
+    expect(command).toHaveBeenCalledTimes(2);
+    await until(() => !('showUntil' in d.store), 1000, 'forgotten');
   });
 
   it('shows its own page again after a while, also if the app restarted meanwhile', async () => {

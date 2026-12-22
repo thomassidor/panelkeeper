@@ -34,6 +34,8 @@ export class Panels extends EventEmitter<PanelEvents> {
   readonly timing = {
     /** How long a panel may be gone, e.g. to restart for an update, before it counts as offline. */
     graceMs: 20_000,
+    /** The same after a gap: agents wait up to 72 s before they try a controller that was away again. */
+    graceAfterGapMs: 80_000,
     /** The same for the controller. */
     downMs: 20_000,
     /** First wait before reconnecting; doubles every time. */
@@ -60,6 +62,8 @@ export class Panels extends EventEmitter<PanelEvents> {
   private lastEventId: string | null = null;
   /** How far the controller's clock is ahead of Homey's, from its last answer's Date header. */
   private clockOffsetMs = 0;
+  /** When the stream opened, on the controller's clock (whole seconds). */
+  private openedAt = 0;
 
   constructor(log: (message: string) => void, t: Translate) {
     super();
@@ -138,7 +142,9 @@ export class Panels extends EventEmitter<PanelEvents> {
         const signal = AbortSignal.any([stopped, silence.signal]);
         const res = await client.events(this.lastEventId, signal);
         // The header has whole seconds, so a clock less than 2 s off counts as right.
-        const offset = Date.parse(res.headers.get('date') ?? '') - Date.now();
+        const date = Date.parse(res.headers.get('date') ?? '');
+        this.openedAt = date || 0;
+        const offset = date - Date.now();
         this.clockOffsetMs = Math.abs(offset) >= 2000 ? offset : 0;
         // Events that arrive meanwhile wait in the socket.
         await this.refresh(client, null);
@@ -181,6 +187,11 @@ export class Panels extends EventEmitter<PanelEvents> {
 
   private isDown(reason: string): void {
     this.log(`not connected to the controller: ${reason}`);
+    // Nobody knows now whether they are back; the next connection tells.
+    for (const p of this.panels.values()) {
+      if (p.absence) clearTimeout(p.absence);
+      p.absence = null;
+    }
     const give = () => {
       this.down = null;
       this.connected = false;
@@ -206,7 +217,8 @@ export class Panels extends EventEmitter<PanelEvents> {
       const known = this.panels.get(info.id);
       if (known) {
         known.info = info;
-        this.setOnline(known, info.online);
+        const { graceMs, graceAfterGapMs } = this.timing;
+        this.setOnline(known, info.online, about === null ? graceAfterGapMs : graceMs);
       } else {
         this.panels.set(info.id, { info, online: info.online, absence: null });
       }
@@ -242,7 +254,9 @@ export class Panels extends EventEmitter<PanelEvents> {
         await this.refresh(client, id); // also tells a removed panel from one that is only offline
         return;
       case 'device.state':
-        if (!panel) return;
+        // The panels were fetched after the stream opened, so an older one, sent again after a
+        // gap, is in there already: applying it would show, and tell Flows, what is long over.
+        if (!panel || Date.parse(String(data.ts)) < this.openedAt) return;
         panel.info = { ...panel.info, state: merge(panel.info.state, data.patch) };
         this.emit('change', id);
         return;
@@ -260,7 +274,7 @@ export class Panels extends EventEmitter<PanelEvents> {
     }
   }
 
-  private setOnline(panel: Panel, online: boolean): void {
+  private setOnline(panel: Panel, online: boolean, graceMs: number): void {
     if (online) {
       if (panel.absence) clearTimeout(panel.absence);
       panel.absence = null;
@@ -273,7 +287,7 @@ export class Panels extends EventEmitter<PanelEvents> {
         panel.online = false;
         this.emit('offline', panel.info.id);
         this.emit('change', panel.info.id);
-      }, this.timing.graceMs);
+      }, graceMs);
     }
   }
 }

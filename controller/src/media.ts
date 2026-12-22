@@ -42,13 +42,17 @@ interface SharedStream {
   keepalive: NodeJS.Timeout;
   idleTimer: NodeJS.Timeout | null;
   started: Promise<void>;
+  /** When the last picture came, or the stream started. */
+  lastFrameAt: number;
 }
 
 /**
  * Relays screen and camera images from agents to HTTP viewers (docs/03-controller.md §3):
  * - snapshots run `screen.capture` / `camera.snapshot`, cached for 2 s to absorb bursts;
  * - viewers of the same device's screen, or of the same camera, share one agent stream per codec, kept
- *   alive every 5 s and stopped 5 s after the last viewer leaves.
+ *   alive every 5 s and stopped 5 s after the last viewer leaves;
+ * - a camera stream that brings no pictures for a while is ended, because a tablet has no way to say
+ *   that its camera stopped.
  */
 export class MediaRelay {
   /** One-shot frames by mediaId, waiting for their `result` (the frame arrives first). */
@@ -81,6 +85,7 @@ export class MediaRelay {
       (s) => s.streamId === frame.id && s.deviceId === deviceId && s.source === source,
     );
     if (stream) {
+      stream.lastFrameAt = Date.now();
       const jpeg = Buffer.from(frame.payload);
       for (const v of stream.viewers.values()) v.onFrame(jpeg, frame.capturedAt);
       return;
@@ -186,10 +191,11 @@ export class MediaRelay {
         viewers: new Map(),
         idleTimer: null,
         keepalive: setInterval(
-          () => this.hub.sendKeepalive(deviceId, streamId),
+          () => this.keepAlive(created),
           this.settings.timing.streamKeepaliveIntervalMs,
         ),
         started: Promise.resolve(),
+        lastFrameAt: Date.now(),
       };
       created.started = this.start(created, opts, actor).catch((err: unknown) => {
         this.endStream(created, false);
@@ -214,6 +220,14 @@ export class MediaRelay {
     return () => this.unwatch(s, viewer);
   }
 
+  private keepAlive(s: SharedStream): void {
+    if (s.source === 'camera' && Date.now() - s.lastFrameAt > this.settings.timing.cameraStallMs) {
+      this.log.warn({ deviceId: s.deviceId, cameraId: s.cameraId }, 'the camera stopped');
+      return this.endStream(s, true);
+    }
+    this.hub.sendKeepalive(s.deviceId, s.streamId);
+  }
+
   private async start(s: SharedStream, opts: StreamOptions, actor: string): Promise<void> {
     const params: Record<string, unknown> = {
       streamId: s.streamId,
@@ -226,6 +240,7 @@ export class MediaRelay {
     const name = s.source === 'screen' ? 'screen.stream.start' : 'camera.stream.start';
     const res = await this.hub.command(s.deviceId, name, params, { actor });
     if (!res.ok) throw new HttpError(502, res.error.code, res.error.message);
+    s.lastFrameAt = Date.now();
     this.log.debug({ deviceId: s.deviceId, streamId: s.streamId }, 'stream started');
   }
 

@@ -44,7 +44,10 @@ export class Deployments {
       if (e.event.type !== 'device.event') return;
       this.onDeviceEvent(e.event.deviceId, e.event.data.event, e.event.data.data);
     });
-    for (const d of store.openDeployments()) if (d.status === 'sent') this.watch(d.id);
+    for (const d of store.openDeployments()) {
+      if (store.getDevice(d.deviceId)?.revokedAt) this.removed(d.deviceId);
+      else if (d.status === 'sent') this.watch(d.id);
+    }
   }
 
   close(): void {
@@ -77,6 +80,15 @@ export class Deployments {
     if (d.status !== 'pending')
       throw new HttpError(409, 'not_pending', 'only a waiting deployment can be cancelled');
     this.set(d.id, 'cancelled');
+  }
+
+  /** The device was removed: whatever it still had to install isn't coming. */
+  removed(deviceId: string): void {
+    for (const d of this.store.openDeployments()) {
+      if (d.deviceId !== deviceId) continue;
+      if (d.status === 'pending') this.set(d.id, 'cancelled');
+      else this.fail(d.id, 'the panel was removed');
+    }
   }
 
   private onOnline(deviceId: string): void {

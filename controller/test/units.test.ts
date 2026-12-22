@@ -38,6 +38,10 @@ describe('config merge', () => {
     const base = withDefaults<DeviceConfig>({ name: 'x' }, DEFAULT_CONFIG);
     expect(() => patchConfig(base, { display: { brightness: -1 } })).toThrow(/brightness/);
     expect(() => patchConfig(base, [1])).toThrow(/JSON object/);
+    // Not the same as null: it mustn't put the whole section back to its defaults.
+    for (const kiosk of [5, 'https://example.com/', []])
+      expect(() => patchConfig(base, { kiosk })).toThrow(/kiosk/);
+    expect(patchConfig(base, { kiosk: null }).kiosk).toEqual(DEFAULT_CONFIG.kiosk);
   });
 
   it('sets rotation per platform, and gives configs stored before android.rotation "auto"', () => {

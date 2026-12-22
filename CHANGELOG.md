@@ -6,6 +6,55 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Linux tablets:
+  - A panel whose zoom gave its screen a size that isn't whole, such as 110 %, could never connect.
+  - A page that fails to load after a reload, or when it goes somewhere by itself, gets the error page
+    and is tried again. It stayed on the browser's own error page for good.
+  - Going to a new page while the last one is still loading no longer shows an error first.
+  - *Reload the page* loads the page again when the error page is showing, and the error page stays
+    black while the screen is off.
+  - A command that doesn't stop at its timeout is killed, instead of holding up every later command and
+    setting.
+  - A power cut just after setting up a panel can't leave its credentials empty.
+  - An update sent while the last one was finishing no longer fails with *the downloaded update is
+    missing*.
+- The controller image can make the admin password's hash again: `hash-password.ts` stopped at a
+  missing file.
+- A camera that stops on the tablet no longer leaves person detection on the controller waiting for
+  good: it is started again.
+- A setting sent through the API as the wrong kind of thing, such as `{"kiosk": 5}`, is refused. It
+  put that whole section back to its defaults.
+- Homey app:
+  - After losing the controller for a while, it no longer starts Flows for what happened and was over
+    meanwhile, such as *the battery dropped below*, nor *the panel went offline* for panels that only
+    need a moment to find the controller again.
+  - The motion alarm no longer stays on after an app update or a Homey restart.
+  - *Show a page for N minutes* goes back also if another page couldn't be shown meanwhile, and tries
+    again if going back fails.
+  - Two Flows that wake the screen at once no longer turn it off too early.
+  - Changing one person detection setting leaves the watched camera as it is.
+  - The Panels widget keeps showing why a change failed, and the settings page doesn't save an address
+    that isn't a Panelkeeper controller's.
+- Admin page:
+  - Leaving a page quickly no longer brings it back over the next one, nor keeps a tablet streaming its
+    screen to nobody.
+  - Live updates come back after a restart of the controller, and so does the live picture after a
+    tablet loses its Wi-Fi for a moment. The count of online panels no longer misses changes.
+  - Saving a setting no longer throws away what you are typing in the next one, or moves the keyboard
+    away from a slider.
+  - An emptied brightness in the schedule isn't saved as 0 %.
+  - Installing an Android update says that Android can't go back by itself.
+  - A maintenance PIN has at most 12 digits, as many as the tablet lets you type.
+  - A panel name with ` #` in it reaches the Linux installer whole.
+  - And smaller things: quick swipes on the live screen, messages in the large view, *Recently*, the
+    fields a panel refused, and words in the history.
+- Android tablets:
+  - The time zone from the settings is used. Android ignored it unless its own automatic time zone was
+    off.
+  - *Panel not registered* and *Update required* stay until the controller lets the panel in again.
+  - The camera can't stay on after the last viewer leaves while the tablet is busy.
+- Removing a panel cancels the update it was waiting for, so the update can be deleted.
+
 ## [0.4.1] - 2026-12-22
 
 - keeperkit 0.9.0, the sign-in library, with the fixes from a review of it. You sign in as before,

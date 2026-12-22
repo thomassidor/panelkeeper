@@ -3,6 +3,9 @@ import type { ExecResult } from '@panelkeeper/agent-core';
 import { CommandError } from '@panelkeeper/agent-core';
 import { EXEC_OUTPUT_MAX_CHARS as MAX_OUTPUT } from '@panelkeeper/protocol';
 
+/** How long a command may take to end after SIGTERM at its timeout, before SIGKILL. */
+const KILL_MS = 2_000;
+
 /**
  * What runs for `system.exec`. As the agent's own user: argv itself. As root: `sudo -n
  * systemd-run …`, so the command runs in a unit of its own, outside the agent's sandbox, where
@@ -40,7 +43,9 @@ export function runCommand(
 ): Promise<ExecResult> {
   const [file, ...args] = execArgv(argv, timeoutMs, asRoot);
   return new Promise((resolve, reject) => {
-    execFile(
+    // Node only sends SIGTERM. One that ignores it would hold up every command and config after it.
+    let kill: NodeJS.Timeout | undefined = undefined;
+    const child = execFile(
       file!,
       args,
       {
@@ -50,6 +55,7 @@ export function runCommand(
         env: { PATH: process.env.PATH },
       },
       (err, stdout, stderr) => {
+        clearTimeout(kill);
         if (
           err &&
           ((err as NodeJS.ErrnoException).code === 'ENOENT' ||
@@ -78,5 +84,6 @@ export function runCommand(
         });
       },
     );
+    kill = setTimeout(() => child.kill('SIGKILL'), timeoutMs + KILL_MS);
   });
 }

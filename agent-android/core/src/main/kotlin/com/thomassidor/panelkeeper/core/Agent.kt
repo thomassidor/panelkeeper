@@ -354,6 +354,9 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
 
     private fun status(status: Status, detail: String) {
         synchronized(lock) {
+            // Refused until the controller lets it in again: trying to connect says nothing new.
+            val refused = lastStatus?.first == Status.NOT_REGISTERED || lastStatus?.first == Status.UPDATE_REQUIRED
+            if (refused && status == Status.CONNECTING) return
             if (lastStatus == status to detail) return
             lastStatus = status to detail
         }
