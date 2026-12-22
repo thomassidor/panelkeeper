@@ -208,7 +208,7 @@ Agents ignore the other platform's section.
 | `location` | Where the panel is, `{ latitude, longitude }` in degrees, or `null`. For the sun; one decimal is enough | see below |
 | `updates.osWindow` | Local-time window (`from`, `to`) for system updates. Android only; Linux tablets install security updates nightly and reboot at 03:30 if one needs it | `03:00`–`05:00` |
 | `android.hiddenPackages` | Apps the device owner hides | `[]` |
-| `android.statusBar` | Show the status bar | `false` |
+| `android.statusBar` | Show Android's status bar (time, battery, connection) above the page. It can't be pulled down | `false` |
 | `android.maintenancePin` | Hash of the maintenance PIN, never plaintext. `null` turns off the corner-tap exit | `null` |
 | `android.rotation` | `"auto"` (the tablet's own auto-rotate setting, also when missing), or locked: `"normal"`, `"90"`, `"180"`, `"270"` | `"auto"` |
 | `linux.execAllowed` | Allow `system.exec` | `false` |

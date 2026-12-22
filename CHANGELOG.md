@@ -14,6 +14,8 @@ All notable changes are listed here. The format follows
   brightness schedule: it turned itself on again with the next one. It now turns the whole schedule
   off, and on again as it was.
 - Android tablets:
+  - *Show the status bar* shows it: the time, battery and connection, above the page. It can't be
+    pulled down, so it is no way out of the kiosk.
   - A camera that someone is watching turns its picture when the screen turns. It did so only the
     next time it was opened, or when a setting changed.
 

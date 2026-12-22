@@ -103,7 +103,7 @@ class Kiosk {
     }
 
     /**
-     * Leaves lock task for [minutes], with the screen on and the status bar shown. Meanwhile the
+     * Leaves lock task for [minutes], with the screen on and the status bar open. Meanwhile the
      * screen timeout waits and a config leaves the status bar alone
      * (docs/05-agent-android.md Decision 22).
      */
@@ -115,7 +115,7 @@ class Kiosk {
         Panel.main.postDelayed(endMaintenance, minutes * 60_000L)
         setBlack(false)
         Panel.agent?.turnScreenOn()
-        runCatching { Panel.policies.setStatusBar(true) }
+        runCatching { Panel.policies.openStatusBar(true) }
         kiosk.unlock()
         kiosk.withoutLockScreen { kiosk.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return Instant.ofEpochMilli(maintenanceUntil).toString()
@@ -123,7 +123,7 @@ class Kiosk {
 
     private val endMaintenance = Runnable {
         maintenanceUntil = 0
-        runCatching { Panel.policies.setStatusBar(config?.statusBar == true) }
+        runCatching { Panel.policies.openStatusBar(false) }
         Panel.launchKiosk()
         activity?.lock()
     }

@@ -35,6 +35,9 @@ class KioskActivity : Activity() {
     private var swallowing = false
     private var remoteDownAt = 0L
 
+    /** Config `android.statusBar`: the page starts below the status bar instead of covering it. */
+    private var statusBar = false
+
     var isShowing = false
         private set
 
@@ -42,7 +45,15 @@ class KioskActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setDecorFitsSystemWindows(false)
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setOnApplyWindowInsetsListener { view, insets ->
+                // Also while a black screen hides it, so the page isn't laid out again each time.
+                val top = if (statusBar) insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top else 0
+                view.setPadding(0, top, 0, 0)
+                insets.inset(0, top, 0, 0)
+            }
+        }
         status = StatusView(this)
         blackout = View(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -59,7 +70,7 @@ class KioskActivity : Activity() {
         super.onResume()
         isShowing = true
         AgentService.start(this)
-        hideSystemBars()
+        updateSystemBars()
         lock()
     }
 
@@ -76,13 +87,19 @@ class KioskActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
+        if (hasFocus) updateSystemBars()
     }
 
-    private fun hideSystemBars() {
+    /** Hides the system bars, but for the status bar if the config shows it and the screen isn't black. */
+    private fun updateSystemBars() {
         window.insetsController?.apply {
-            hide(WindowInsets.Type.systemBars())
             systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (statusBar && !Panel.kiosk.black) {
+                hide(WindowInsets.Type.systemBars() and WindowInsets.Type.statusBars().inv())
+                show(WindowInsets.Type.statusBars())
+            } else {
+                hide(WindowInsets.Type.systemBars())
+            }
         }
     }
 
@@ -117,6 +134,10 @@ class KioskActivity : Activity() {
     fun configure(config: DeviceConfig) {
         web.configure(config)
         rotate(config.rotation)
+        if (statusBar == config.statusBar) return
+        statusBar = config.statusBar
+        root.requestApplyInsets()
+        updateSystemBars()
     }
 
     /** Locks the screen to `android.rotation`, or leaves it to auto-rotate (null). */
@@ -144,6 +165,7 @@ class KioskActivity : Activity() {
 
     fun setBlack(black: Boolean) {
         blackout.visibility = if (black) View.VISIBLE else View.GONE
+        updateSystemBars()
     }
 
     /** A problem to show instead of the page, or null: the page, or "connecting" until there is one. */
@@ -212,10 +234,10 @@ class KioskActivity : Activity() {
         return swallowing || super.dispatchTouchEvent(event)
     }
 
-    /** Seven taps in the top left corner within three seconds. */
+    /** Seven taps in the top left corner, below the status bar if it is shown, within three seconds. */
     private fun isSeventhCornerTap(event: MotionEvent): Boolean {
         val corner = 64 * resources.displayMetrics.density
-        if (event.x > corner || event.y > corner) {
+        if (event.x > corner || event.y > root.paddingTop + corner) {
             cornerTaps.clear()
             return false
         }
