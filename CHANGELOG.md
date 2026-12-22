@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-22
+
+- keeperkit 0.9.0, the sign-in library, with the fixes from a review of it. You sign in as before,
+  and API tokens, setup codes and enrolled panels keep working. Tablets and the Homey app need no
+  update.
+
 ## [0.4.0] - 2026-12-22
 
 - The admin login, its sessions, and API and enrollment tokens use keeperkit, the sign-in library
@@ -193,6 +199,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.4.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.1
 [0.4.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.0
 [0.3.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.3.0
 [0.2.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.2.0
