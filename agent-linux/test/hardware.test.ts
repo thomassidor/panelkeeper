@@ -4,10 +4,12 @@ import { open, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG } from '@panelkeeper/protocol';
 import { renderTestPattern } from '@panelkeeper/simulator';
 import { JpegSplitter, ffmpegQuality, findCameras } from '../src/camera.ts';
 import { Display, findBacklight, percentToRaw } from '../src/display.ts';
 import { execArgv, runCommand } from '../src/exec.ts';
+import type { Paths } from '../src/paths.ts';
 import { Persist } from '../src/persist.ts';
 import { writeKioskEnv } from '../src/system.ts';
 import {
@@ -337,6 +339,15 @@ describe('system', () => {
     });
   });
 
+  it('kills a command that ignores being asked to stop', async () => {
+    const stubborn = 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 20000)';
+    const started = Date.now();
+    const res = await runCommand([process.execPath, '-e', stubborn], 500, false);
+    expect(Date.now() - started).toBeLessThan(8000);
+    expect(res.exitCode).toBeNull();
+    expect(res.stderr).toContain('[killed after 500 ms]');
+  }, 25_000);
+
   it('stops a command that writes too much, and says so rather than blaming the timeout', async () => {
     const loud = await runCommand(
       [
@@ -383,6 +394,17 @@ describe('system', () => {
     expect(await writeKioskEnv(root, { rotation: '90', zoom: 1.25 })).toBe(true);
     expect(get('kiosk.env')).toBe('PK_ROTATION=90\nPK_ZOOM=1.25');
     expect(await writeKioskEnv(root, { rotation: '90', zoom: 1.25 })).toBe(false);
+  });
+
+  it('ends up with the last config when several are saved at once', async () => {
+    const paths = { etc: join(root, 'etc'), state: join(root, 'state') } as Paths;
+    const persist = new Persist(paths);
+    const configs = Array.from({ length: 20 }, (_, i) => ({
+      ...DEFAULT_CONFIG,
+      name: 'x'.repeat(5000 - i * 200),
+    }));
+    await Promise.all(configs.map((c, i) => persist.saveConfig(i, c)));
+    expect(await persist.config()).toEqual({ version: 19, config: configs[19] });
   });
 
   it('keeps credentials private and survives a round trip', async () => {
