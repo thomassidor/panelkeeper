@@ -380,8 +380,8 @@ describe('events (SSE)', () => {
     const ctl = new AbortController();
     const res = await env.api('/api/v1/events', { signal: ctl.signal });
     const { lastId } = env.c.bus;
-    const { value } = await res.body!.getReader().read();
-    expect(Buffer.from(value as Uint8Array).toString()).toBe(`: connected\nid: ${lastId}\n\n`);
+    const first = (await res.body!.getReader().read()) as { value: Uint8Array };
+    expect(Buffer.from(first.value).toString()).toBe(`: connected\nid: ${lastId}\n\n`);
     ctl.abort();
     a2.touch();
     await until(() => env.c.bus.lastId !== lastId);
