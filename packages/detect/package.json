@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/detect",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "Person detection in camera pictures, shared by the controller and the Linux agent",
