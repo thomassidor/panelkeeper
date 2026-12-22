@@ -1,5 +1,5 @@
 /** The controller's own version, reported on /healthz and the settings page. */
-export const CONTROLLER_VERSION = '0.3.0';
+export const CONTROLLER_VERSION = '0.4.0';
 
 /** Which image this is, set when it was built. `pnpm deploy:controller` checks it to see what the controller runs. */
 export const CONTROLLER_BUILD = process.env.PK_BUILD || null;
