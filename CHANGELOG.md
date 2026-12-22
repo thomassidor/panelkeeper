@@ -10,6 +10,9 @@ All notable changes are listed here. The format follows
   controller's own machine and that machine pulled its images during the deploy.
 - A patch for an older version no longer moves the image's `:latest` back to it: `:latest` and
   GitHub's *Latest* mark go only to the highest version, and `:0.4` only to the highest 0.4.x.
+- Homey: *Dim at night* stays off when turned off, also for a panel with several windows in its
+  brightness schedule: it turned itself on again with the next one. It now turns the whole schedule
+  off, and on again as it was.
 
 ## [0.4.3] - 2026-12-22
 

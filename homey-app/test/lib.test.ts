@@ -4,7 +4,9 @@ import {
   capabilitiesFor,
   capabilityValues,
   configPatch,
+  scheduleToKeep,
   settingsFromConfig,
+  type Schedule,
 } from '../lib/mapping.ts';
 import type { PanelConfig, PanelInfo } from '../lib/controller.ts';
 import { translator } from '../lib/i18n.ts';
@@ -196,20 +198,69 @@ describe('device settings', () => {
     expect(configPatch(settings, [], config())).toEqual({});
   });
 
-  it('turn the night on, change it and turn it off', () => {
+  describe('the night', () => {
     const late = { from: '10:00', to: '11:00', brightness: 90 };
-    expect(configPatch(settings, ['night_enabled'], config())).toEqual({
-      display: { schedule: [night] },
-    });
-    const changed = { ...settings, night_to: '07:00' };
-    expect(configPatch(changed, ['night_to'], config([night, late]))).toEqual({
-      display: { schedule: [{ ...night, to: '07:00' }, late] },
-    });
     const off = { ...settings, night_enabled: false };
-    expect(configPatch(off, ['night_enabled'], config([night, late]))).toEqual({
-      display: { schedule: [late] },
+    const patch = (s: object, changed: string[], now: Schedule, kept: Schedule = []) =>
+      configPatch({ ...s }, changed, config(now), [], kept);
+    const keep = (s: object, changed: string[], now: Schedule, kept: Schedule = []) =>
+      scheduleToKeep({ ...s }, changed, config(now), kept);
+
+    it('is turned on with the times in Homey', () => {
+      expect(patch(settings, ['night_enabled'], [])).toEqual({ display: { schedule: [night] } });
+      expect(keep(settings, ['night_enabled'], [])).toBe(null);
     });
-    expect(configPatch({ ...off, night_to: '07:00' }, ['night_to'], config([]))).toEqual({});
+
+    it('is the first window, and changing it leaves the others', () => {
+      const changed = { ...settings, night_to: '07:00' };
+      expect(patch(changed, ['night_to'], [night, late])).toEqual({
+        display: { schedule: [{ ...night, to: '07:00' }, late] },
+      });
+      expect(keep(changed, ['night_to'], [night, late])).toBe(null);
+    });
+
+    it('changes only what was changed, as the rest may be old in Homey', () => {
+      const moved = { from: '21:00', to: '05:00', brightness: 10 };
+      expect(patch({ ...settings, night_to: '07:00' }, ['night_to'], [moved])).toEqual({
+        display: { schedule: [{ ...moved, to: '07:00' }] },
+      });
+    });
+
+    it('takes every window with it when turned off, and brings them back', () => {
+      expect(patch(off, ['night_enabled'], [night, late])).toEqual({ display: { schedule: [] } });
+      const kept = keep(off, ['night_enabled'], [night, late])!;
+      expect(kept).toEqual([night, late]);
+      expect(settingsFromConfig(config(), [], kept)).toEqual(off);
+      expect(patch(settings, ['night_enabled'], [], kept)).toEqual({
+        display: { schedule: [night, late] },
+      });
+    });
+
+    it('can be changed while it is off', () => {
+      const changed = { ...off, night_to: '07:00' };
+      expect(patch(changed, ['night_to'], [], [night, late])).toEqual({});
+      expect(keep(changed, ['night_to'], [], [night, late])).toEqual([
+        { ...night, to: '07:00' },
+        late,
+      ]);
+    });
+
+    it('takes a schedule made on the admin page over the one that was kept', () => {
+      const made = [late, night];
+      expect(settingsFromConfig(config(made), [], [night])).toMatchObject({
+        night_enabled: true,
+        night_from: '10:00',
+      });
+      expect(patch(settings, ['night_enabled'], made, [night])).toEqual({
+        display: { schedule: made },
+      });
+      expect(keep(off, ['night_enabled'], made, [night])).toEqual(made);
+    });
+
+    it('is left alone when something else changes', () => {
+      expect(keep(settings, ['brightness'], [night])).toBe(null);
+      expect(keep(off, ['brightness'], [], [night])).toBe(null);
+    });
   });
 
   it.each(['7:00', '24:00', 'late', ''])('refuse "%s" as a time', (time) => {

@@ -6,7 +6,9 @@ import {
   capabilitiesFor,
   capabilityValues,
   configPatch,
+  scheduleToKeep,
   settingsFromConfig,
+  type Schedule,
   type Settings,
 } from '../../lib/mapping.ts';
 import { translated, translator } from '../../lib/i18n.ts';
@@ -57,6 +59,8 @@ export default class PanelDevice extends Homey.Device {
   /** A minute; shorter in tests. */
   minuteMs = 60_000;
   private saving = false;
+  /** How often settings were saved, to tell that a config read meanwhile may be an old one. */
+  private saves = 0;
   private stopListening: () => void = () => undefined;
 
   override async onInit(): Promise<void> {
@@ -128,12 +132,17 @@ export default class PanelDevice extends Homey.Device {
     changedKeys: string[];
   }): Promise<void> {
     this.saving = true;
+    this.saves++;
     try {
       const panel = this.panels.get(this.panelId);
       const config = await this.client.config(this.panelId);
-      const patch = this.translating(() =>
-        configPatch(newSettings, changedKeys, config, panel?.cameras),
-      );
+      const kept = this.keptSchedule();
+      const { patch, keep } = this.translating(() => ({
+        patch: configPatch(newSettings, changedKeys, config, panel?.cameras, kept),
+        keep: scheduleToKeep(newSettings, changedKeys, config, kept),
+      }));
+      // Before the panel's own schedule is emptied, so it can't be lost in between.
+      if (keep) await this.setStoreValue('keptSchedule', keep);
       if (Object.keys(patch).length) await this.client.patchConfig(this.panelId, patch);
     } finally {
       this.saving = false;
@@ -371,15 +380,24 @@ export default class PanelDevice extends Homey.Device {
     this.videos.add(id);
   }
 
+  /** The brightness schedule from when "Dim at night" was turned off, for turning it on again. */
+  private keptSchedule(): Schedule {
+    return (this.getStoreValue('keptSchedule') as Schedule | null) ?? [];
+  }
+
   private async readSettings(): Promise<void> {
     if (this.saving || !this.panels.get(this.panelId)) return;
+    const { saves } = this;
+    const config = await this.client.config(this.panelId);
+    if (saves !== this.saves) return;
+    const kept = this.keptSchedule();
+    // The panel has a schedule again, so that is the one to turn off and on from now on.
+    if (kept.length && config.display.schedule.length) await this.unsetStoreValue('keptSchedule');
     const now = this.getSettings() as Settings;
-    const changed = Object.entries(
-      settingsFromConfig(
-        await this.client.config(this.panelId),
-        this.panels.get(this.panelId)?.cameras,
-      ),
-    ).filter(([key, value]) => now[key] !== value);
+    const cameras = this.panels.get(this.panelId)?.cameras;
+    const changed = Object.entries(settingsFromConfig(config, cameras, kept)).filter(
+      ([key, value]) => now[key] !== value,
+    );
     if (changed.length) await this.setSettings(Object.fromEntries(changed));
   }
 
