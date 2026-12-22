@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows
 
 - Fixed: `deploy:controller` could publish the old image as `latest`, when it used the Docker of the
   controller's own machine and that machine pulled its images during the deploy.
+- A patch for an older version no longer moves the image's `:latest` back to it: `:latest` and
+  GitHub's *Latest* mark go only to the highest version, and `:0.4` only to the highest 0.4.x.
 
 ## [0.4.3] - 2026-12-22
 
