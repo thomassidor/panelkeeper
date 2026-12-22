@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { localMinutes } from '@panelkeeper/protocol';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UI_FILES } from '../src/ui/routes.ts';
 import { startEnv, type TestEnv } from './helpers.ts';
 
@@ -166,6 +166,165 @@ describe('admin UI files (docs/design.md)', () => {
     await slow;
     expect(did).toEqual(['left the panel', 'drew Updates', 'stopped its picture']);
     expect(document.title).toBe('Updates · Panelkeeper');
+  });
+
+  // Panels report every few seconds. A card that is drawn again loses the keyboard focus, and a click
+  // on it, so it has to be the same element with other text.
+  it('updates the cards of the panels in place', () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const between = (from: string, to: string) => js.slice(js.indexOf(from), js.indexOf(to));
+    /** As much of an element as the cards use. */
+    class El {
+      children: El[] = [];
+      parent: El | null = null;
+      text = '';
+      hidden = false;
+      className = '';
+      src = '';
+      title = '';
+      dataset = {};
+      style = {};
+      readonly tag: string;
+      constructor(tag: string) {
+        this.tag = tag;
+      }
+      get textContent(): string {
+        return this.text + this.children.map((c) => c.textContent).join('');
+      }
+      set textContent(text: string) {
+        this.children = [];
+        this.text = text;
+      }
+      get outerHTML(): string {
+        return `<${this.tag} ${this.className}>${this.text}${this.children.map((c) => c.outerHTML).join('')}`;
+      }
+      append(child: El | string) {
+        if (typeof child === 'string') this.text += child;
+        else this.insertBefore(child, null);
+      }
+      remove() {
+        moved.push(this);
+        if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+        this.parent = null;
+      }
+      insertBefore(child: El, before: El | null) {
+        if (child.parent) child.remove();
+        const at = before ? this.children.indexOf(before) : this.children.length;
+        this.children.splice(at, 0, child);
+        child.parent = this;
+      }
+      replaceWith(other: El) {
+        this.parent!.insertBefore(other, this);
+        this.remove();
+      }
+      setAttribute() {}
+    }
+    const moved: El[] = [];
+    interface Card {
+      el: El;
+      update: (d: object) => void;
+    }
+    const { deviceCard, arrange } = runInNewContext(
+      `${between('/** Creates an element.', '/** How far to move a menu')}
+       ${between('const ago =', '/** A file size in MB')}
+       ${between('const pct =', '/** A table with headings')}
+       ${between('/** A battery meter', '// ------')}
+       ${between("/** A panel's card on the Panels page.", 'async function devicesPage(')}
+       ({ deviceCard, arrange })`,
+      { document: { createElement: (tag: string) => new El(tag) } },
+    ) as { deviceCard: (id: string) => Card; arrange: (parent: El, nodes: El[]) => void };
+
+    const kitchen = {
+      name: 'Kitchen',
+      platform: 'linux',
+      online: true,
+      state: { battery: { level: 80 }, screen: { brightness: 70, on: true } },
+    };
+    const card = deviceCard('dev1');
+    card.update(kitchen);
+    expect(card.el.textContent).toContain('80%');
+    expect(card.el.textContent).toContain('☀ 70%');
+    const parts = [...card.el.children];
+    const state = { battery: { level: 79 }, screen: { brightness: 40, on: false } };
+    card.update({ ...kitchen, name: 'Hall', online: false, lastSeenAt: null, state });
+    expect(card.el.children).toEqual(parts);
+    for (const text of ['Hall', '79%', '☀ 40% (off)', 'Offline · seen never'])
+      expect(card.el.textContent).toContain(text);
+    expect(card.el.textContent).not.toContain('80%');
+
+    const grid = new El('div');
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => deviceCard(id).el) as [El, El, El];
+    arrange(grid, [a, c]);
+    moved.length = 0;
+    arrange(grid, [a, b, c]); // one more, in the middle
+    expect(grid.children).toEqual([a, b, c]);
+    expect(moved).toEqual([]);
+    arrange(grid, [a, c]);
+    expect(moved).toEqual([b]);
+  });
+
+  it('says what went wrong in words, without codes', () => {
+    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+    const part = js.slice(js.indexOf('const ERROR_TEXT'), js.indexOf('// End of the error texts.'));
+    const words = (error: object) =>
+      runInNewContext(`${part}; errorText(${JSON.stringify(error)})`) as string;
+    expect(words({ code: 'device_offline', message: 'device is offline' })).toBe(
+      'The panel is offline.',
+    );
+    expect(words({ code: 'not_found', message: 'no such device' })).toBe('No such panel.');
+    expect(
+      words({ code: 'busy', message: 'too many devices are signing in; try again soon' }),
+    ).toBe('Too many panels are signing in; try again soon.');
+    expect(words({ code: 'failed', message: 'EACCES: open /sys/device/x' })).toBe(
+      'That didn’t work: EACCES: open /sys/device/x',
+    );
+    expect(words({})).toBe('Something went wrong.');
+    // Nothing shows the code itself any more.
+    expect(js).not.toMatch(/error\.code\}: /);
+  });
+
+  it('sends a time that was just picked when the page is left', () => {
+    vi.useFakeTimers();
+    try {
+      const js = readFileSync(new URL('app.js', STATIC), 'utf8');
+      const part = js.slice(
+        js.indexOf('/** Time fields with a choice'),
+        js.indexOf('/** Runs an async action from a button'),
+      );
+      class Field extends EventTarget {
+        value = '';
+      }
+      const window = new EventTarget();
+      const fields: Field[] = [];
+      const timeInput = runInNewContext(`${part}; timeInput`, {
+        window,
+        document: new EventTarget(),
+        Event,
+        setTimeout,
+        clearTimeout,
+        fmtHour: String,
+        h: () => {
+          const field = new Field();
+          fields.push(field);
+          return field;
+        },
+      }) as (value: string, label: string) => Field;
+      const box = timeInput('22:00', 'From');
+      const [hour] = fields.filter((f) => f.value === '22');
+      const saved: string[] = [];
+      box.addEventListener('change', () => saved.push(box.value));
+      hour!.value = '23';
+      hour!.dispatchEvent(new Event('change'));
+      expect(saved).toEqual([]);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(saved).toEqual(['23:00']);
+      // Once: not again by its own timer, nor when the page is left again.
+      vi.advanceTimersByTime(5000);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(saved).toEqual(['23:00']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('works out the brightness as the agents do', () => {
