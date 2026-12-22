@@ -58,6 +58,19 @@ class Settings(unittest.TestCase):
     def test_a_time_zone_that_does_not_exist(self):
         self.assertIn("PK_TIMEZONE", self.build(PK_TIMEZONE="Mars/Olympus_Mons"))
 
+    def test_quoted_values_end_at_their_closing_quote(self):
+        # What the time zone check quotes back is what was read.
+        for line, value in [
+            ('"Mars/One" # was "Etc/UTC"', "Mars/One"),
+            ("'Mars/One' # was 'Etc/UTC'", "Mars/One"),
+            ("'Mars/One' # not \"UTC\"", "Mars/One"),
+            ('"Mars "One" x"', 'Mars "One" x'),
+            ("'Mars #1'", "Mars #1"),
+            ("\"Mars 'One' #1\"  ", "Mars 'One' #1"),
+        ]:
+            with self.subTest(line=line):
+                self.assertIn(f"PK_TIMEZONE '{value}' is not", self.build(PK_TIMEZONE=line))
+
     def test_keyboard_layouts(self):
         for layout in ["us", "dk", "gb", "latam"]:
             with self.subTest(layout=layout):

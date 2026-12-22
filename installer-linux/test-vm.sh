@@ -319,7 +319,12 @@ api "http://127.0.0.1:$port/api/v1/devices/$online/screen.jpg" -o "$work/page.jp
 # PK_SSH=lan (04-agent-linux.md Decision 36): this script logs in from 10.0.2.2, a private
 # address, but sshd must refuse a public one. --saved has whatever the last full run installed.
 if ! $use_saved; then
-  sshd_denies() { vm_ssh "sudo sshd -T -C user=pkadmin,host=test,addr=$1" | grep -qx 'denyusers \*'; }
+  # Not piped into grep -q: that stops reading at the match, and with pipefail ssh's complaint counts.
+  sshd_denies() {
+    local settings
+    settings=$(vm_ssh "sudo sshd -T -C user=pkadmin,host=test,addr=$1") || die "couldn't ask sshd for its settings"
+    grep -qx 'denyusers \*' <<<"$settings"
+  }
   sshd_denies 203.0.113.5 || die "PK_SSH=lan, but sshd takes logins from a public address"
   sshd_denies 192.168.1.20 && die "PK_SSH=lan, but sshd refuses logins from the LAN"
   say "SSH only from private addresses"
@@ -360,7 +365,8 @@ say "Chrome's policy blocks file:// pages"
 # A DevTools window would be a devtools:// target. OK closes Chrome's "not allowed" notice.
 qmp keys f12 ctrl-shift-i ctrl-shift-j
 sleep 5
-vm_ssh 'curl -fsS -m 5 http://127.0.0.1:9222/json/list' | grep -q '"devtools://' && die "a key opened DevTools in the kiosk"
+targets=$(vm_ssh 'curl -fsS -m 5 http://127.0.0.1:9222/json/list') || die "couldn't list Chrome's pages in the VM"
+[[ $targets == *'"devtools://'* ]] && die "a key opened DevTools in the kiosk"
 qmp keys ret
 say "F12, Ctrl+Shift+I and Ctrl+Shift+J don't open DevTools"
 for _ in $(seq 24); do kiosk_ok && break; sleep 5; done
