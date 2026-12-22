@@ -130,7 +130,7 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 
 ## 5. Tests
 
-- JUnit tests in `core` need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers and state diffs; `H264Test` keyframe handling; `WordsTest` the plain-words page errors; `PinLockoutTest` the PIN lockout; `RunPostedTest` how the app waits for its main thread. CI runs `./gradlew :core:test`, ktlint and a debug build.
+- JUnit tests in `core` need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers and state diffs; `H264Test` keyframe handling; `WordsTest` the plain-words page errors; `PinLockoutTest` the PIN lockout; `RunPostedTest` how the app waits for its main thread. CI runs `./gradlew :core:test`, ktlint and a debug build: on every push to main, and on pull requests that change `agent-android/` or something else it is built from (the list is in `.github/workflows/ci.yml`, job `changes`).
 - `agent-android/scripts/emulator-test.ts` drives a debug build on an emulator through a throwaway controller (`pnpm demo`, enrolled by `dev-provision.sh`): config, commands, screenshots, cameras, maintenance, reboot, and with `UPDATE=` an update through the controller (Decisions 12, 15). It runs by hand, not in CI, and never on a real tablet.
 
 ### Decisions

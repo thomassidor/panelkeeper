@@ -71,14 +71,50 @@ jobs:
           python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1]))["autoinstall"]; print(d["identity"]["hostname"], list(d["network"]["wifis"]["wlan0"]["access-points"]))' "$RUNNER_TEMP/out/cidata/user-data"
           ! grep -rqF 'pa$$w' "$RUNNER_TEMP/out/cidata"
 
+  # What a pull request touches: the Android build is slow, and few of them concern it.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.android.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as its merge into main, whose first parent is main.
+          fetch-depth: 2
+      - name: Does it change what the Android app is built from?
+        id: android
+        run: |
+          # Besides its own folder: what core/build.gradle.kts gives the tests, ktlint's settings,
+          # and how CI builds it. A push to main always builds it, and so does a failing git diff.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+            agent-android \
+            packages/protocol/schemas \
+            packages/protocol/test/brightness-examples.json \
+            .editorconfig \
+            .github/actions/android-sdk \
+            .github/workflows/ci.yml
+          then changed=false; else changed=true; fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+
   android-agent:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/android-sdk
+      - name: Gradle, its downloads and its build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          # One entry for each state of the sources, starting from the newest one before it.
+          key: gradle-${{ runner.os }}-${{ hashFiles('agent-android/**', 'packages/protocol/schemas/**', 'packages/protocol/test/brightness-examples.json', '.editorconfig', '.github/actions/android-sdk/**') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Test, check style and build
         working-directory: agent-android
-        run: ./gradlew :core:test ktlintCheck :app:assembleDebug --console=plain
+        run: ./gradlew --build-cache :core:test ktlintCheck :app:assembleDebug --console=plain
 
   homey-app:
     runs-on: ubuntu-latest
