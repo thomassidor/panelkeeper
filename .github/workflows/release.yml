@@ -2,8 +2,10 @@ name: Release
 
 # Pushing a tag such as v0.2.0 publishes the controller image for amd64 and arm64 as
 # ghcr.io/<owner>/panelkeeper:0.2.0, :0.2 and :latest, and makes a GitHub Release from the
-# version's CHANGELOG.md section. Tablet software isn't published: every installation builds and
-# signs its own (docs/updates.md), on its own computer or with tablet-updates.yml in a fork.
+# version's CHANGELOG.md section. :0.2, :latest and GitHub's Latest mark only move to a higher
+# version, never back (.github/scripts/release-tags.sh). Tablet software isn't published: every
+# installation builds and signs its own (docs/updates.md), on its own computer or with
+# tablet-updates.yml in a fork.
 
 on:
   push:
@@ -19,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
-      minor: ${{ steps.v.outputs.minor }}
       image: ${{ steps.v.outputs.image }}
       build: ${{ steps.v.outputs.build }}
     steps:
@@ -33,7 +34,6 @@ jobs:
             || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
           {
             echo "version=$version"
-            echo "minor=${version%.*}"
             echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/panelkeeper"
             echo "build=$GITHUB_REF_NAME-${GITHUB_SHA::7}"
           } >> "$GITHUB_OUTPUT"
@@ -92,7 +92,6 @@ jobs:
     env:
       IMAGE: ${{ needs.version.outputs.image }}
       VERSION: ${{ needs.version.outputs.version }}
-      MINOR: ${{ needs.version.outputs.minor }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -106,15 +105,28 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Which tags this version gets
+        id: tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' > published.txt
+          .github/scripts/release-tags.sh "$VERSION" < published.txt > tags.txt
+          cat tags.txt
+          if grep -qx latest tags.txt; then latest=true; else latest=false; fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - name: Tag the image
         run: |
+          tags=$(while read -r tag; do printf -- '-t %s:%s ' "$IMAGE" "$tag"; done < tags.txt)
           refs=$(for f in digests/*; do printf '%s@%s ' "$IMAGE" "$(cat "$f")"; done)
-          # shellcheck disable=SC2086 # one argument per architecture
-          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:$MINOR" -t "$IMAGE:latest" $refs
+          # shellcheck disable=SC2086 # one argument per tag and architecture
+          docker buildx imagetools create $tags $refs
           docker buildx imagetools inspect "$IMAGE:$VERSION"
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.tags.outputs.latest }}
         run: |
           awk -v v="$VERSION" '
             index($0, "## [" v "]") == 1 { on = 1; next }
@@ -122,4 +134,4 @@ jobs:
             on && /^\[[^]]+\]: / { next }
             on { print }
           ' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Panelkeeper $VERSION" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag "--latest=$LATEST" --title "Panelkeeper $VERSION" --notes-file notes.md
