@@ -12,9 +12,10 @@ import {
   type MediaSource,
   type StreamOptions,
 } from '@panelkeeper/agent-core';
+import { drawTestPattern } from './draw.ts';
 import { h264Encoder } from './h264.ts';
 import { ScreenPicture } from './picture.ts';
-import { fitWidth, renderTestPattern } from './test-pattern.ts';
+import { fitWidth } from './test-pattern.ts';
 
 export type { Credentials } from '@panelkeeper/agent-core';
 
@@ -277,7 +278,7 @@ class SimDriver implements AgentDriver {
   }
 
   capture(source: MediaSource, opts: CaptureOptions): Promise<Buffer> {
-    return Promise.resolve(this.render(source, opts));
+    return this.render(source, opts);
   }
 
   openStream(
@@ -290,20 +291,48 @@ class SimDriver implements AgentDriver {
     if (opts.codec === 'h264') {
       if (!this.opts.h264) throw new CommandError('failed', 'the encoder is broken');
       const encoder = h264Encoder((data) => onFrame(data, Date.now()), onEnd);
-      const timer = setInterval(
-        () => encoder.push(this.render(source, opts)),
-        Math.round(1000 / opts.fps),
-      );
+      const stop = this.film(source, opts, (jpeg) => encoder.push(jpeg), onEnd);
       return Promise.resolve(() => {
-        clearInterval(timer);
+        stop();
         encoder.close();
       });
     }
+    return Promise.resolve(this.film(source, opts, onFrame, onEnd));
+  }
+
+  /** Takes `fps` pictures a second, or as many as this computer can draw. */
+  private film(
+    source: MediaSource,
+    opts: StreamOptions,
+    onPicture: (jpeg: Buffer, capturedAt: number) => void,
+    onEnd: (why: string) => void,
+  ): () => void {
+    let stopped = false;
+    let drawing = false;
+    const stop = () => {
+      stopped = true;
+      clearInterval(timer);
+    };
     const timer = setInterval(
-      () => onFrame(this.render(source, opts), Date.now()),
+      () => {
+        if (drawing) return;
+        drawing = true;
+        const capturedAt = Date.now();
+        this.render(source, opts).then(
+          (jpeg) => {
+            drawing = false;
+            if (!stopped) onPicture(jpeg, capturedAt);
+          },
+          (err: unknown) => {
+            if (stopped) return;
+            stop();
+            onEnd(`drawing: ${String(err)}`);
+          },
+        );
+      },
       Math.round(1000 / opts.fps),
     );
-    return Promise.resolve(() => clearInterval(timer));
+    return stop;
   }
 
   readonly inputs: { name: string; params: unknown }[] = [];
@@ -351,14 +380,14 @@ class SimDriver implements AgentDriver {
     return i;
   }
 
-  private render(source: MediaSource, opts: CaptureOptions): Buffer {
+  private async render(source: MediaSource, opts: CaptureOptions): Promise<Buffer> {
     const { width, height } = fitWidth(this.display.width, this.display.height, opts.maxWidth);
     const camera = source === 'camera' ? this.cameraIndex(opts.cameraId) : null;
     const s = this.agent.state;
     if (camera === null && this.picture) {
       return this.picture.render({ width, height, quality: opts.quality, screenOn: s.screen.on });
     }
-    return renderTestPattern({
+    return drawTestPattern({
       kind: source,
       width,
       height,

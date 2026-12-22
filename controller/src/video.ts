@@ -552,7 +552,7 @@ export const ffmpegArgs = (output: string[]) => [
   // Start right away.
   '-fflags', 'nobuffer', '-probesize', '32', '-analyzeduration', '0', '-f', 'mjpeg', '-i', 'pipe:0', '-an',
   // Time frames by their arrival, as the camera's rate isn't exact. Not with
-  // use_wallclock_as_timestamps: from a pipe, older versions (6.1) then give all the same time.
+  // use_wallclock_as_timestamps: from a pipe, older versions (6.1, 7.0) then give all the same time.
   // H.264 takes even sizes, and players expect the limited colour range.
   '-vf', 'setpts=(RTCTIME-RTCSTART)/(TB*1000000),' +
     'scale=trunc(iw/2)*2:trunc(ih/2)*2:out_range=tv,format=yuv420p',
