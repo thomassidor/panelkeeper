@@ -97,7 +97,7 @@ export class Artifacts {
     const checksum = await apkSignatureChecksum(file).catch(() => {
       throw invalid('the Android app in it is not signed');
     });
-    const current = await this.androidSignatureChecksum();
+    const current = (await this.androidSignatureChecksum()) || this.certificateOnPanels();
     if (current && checksum !== current)
       throw new HttpError(
         409,
@@ -106,7 +106,17 @@ export class Artifacts {
       );
   }
 
+  /** What the Android panels' app was signed with, as far as is known once every app is deleted. */
+  private certificateOnPanels(): string | null {
+    const panels = this.store.listDevices().some((d) => d.platform === 'android');
+    return panels ? this.store.androidCertificate : null;
+  }
+
   async delete(a: ArtifactRow): Promise<void> {
+    if (a.platform === 'android') {
+      const certificate = await apkSignatureChecksum(this.path(a)).catch(() => null);
+      if (certificate) this.store.androidCertificate = certificate;
+    }
     this.store.deleteArtifact(a.id);
     await rm(this.path(a), { force: true });
   }

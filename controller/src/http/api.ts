@@ -16,6 +16,9 @@ import { actorName, type Actor } from './auth.ts';
 /** Bytes an event stream may have waiting for its reader before the controller hangs up. */
 const SSE_MAX_BACKLOG = 4 * 1024 * 1024;
 
+/** Fastify answers HEAD by running the GET handler, which for a stream would never end. */
+const STREAM = { exposeHeadRoute: false };
+
 type Req = FastifyRequest<{
   Params: Record<string, string>;
   Querystring: Record<string, string | undefined>;
@@ -122,6 +125,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     if (!name || name.length > 64)
       throw new HttpError(400, 'invalid_request', 'name must be 1–64 characters');
     c.store.renameDevice(d.id, name);
+    c.hub.pushConfig(d.id); // the tablet's own screens show the name
     c.store.audit({
       actor: actorName(actor),
       deviceId: d.id,
@@ -138,6 +142,8 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     c.deployments.removed(d.id);
     c.hub.disconnect(d.id, 'revoked');
     c.recent.forget(d.id);
+    // One that was offline has no connection whose end would tell anyone.
+    c.bus.publish({ type: 'device.removed', deviceId: d.id, data: {} });
     c.store.audit({ actor: actorName(actor), deviceId: d.id, action: 'device.revoke' });
     return reply.code(204).send();
   });
@@ -148,7 +154,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const row = c.store.getConfig(id)!;
     return {
       configVersion: row.version,
-      config: row.config,
+      config: c.hub.named(id, row.config),
       appliedVersion: row.appliedVersion,
       applyErrors: row.applyErrors,
       updatedAt: row.updatedAt,
@@ -305,6 +311,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       'content-type': `multipart/x-mixed-replace; boundary=${boundary}`,
       'cache-control': 'no-store',
       connection: 'close',
+      'x-accel-buffering': 'no', // nginx would hold the pictures back
     });
     ready = true;
     c.streams.set(res, actor);
@@ -315,8 +322,12 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     });
   };
 
-  app.get('/api/v1/devices/:id/screen.mjpeg', (req: Req, reply) => mjpeg(req, reply, 'screen'));
-  app.get('/api/v1/devices/:id/camera.mjpeg', (req: Req, reply) => mjpeg(req, reply, 'camera'));
+  app.get('/api/v1/devices/:id/screen.mjpeg', STREAM, (req: Req, reply) =>
+    mjpeg(req, reply, 'screen'),
+  );
+  app.get('/api/v1/devices/:id/camera.mjpeg', STREAM, (req: Req, reply) =>
+    mjpeg(req, reply, 'camera'),
+  );
 
   /** An RTSP address for live video from a camera (docs/03-controller.md Decision 23). */
   app.post('/api/v1/devices/:id/video', (req: Req) => {
@@ -334,7 +345,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
 
   // ---------------------------------------------------------------- events (SSE)
 
-  app.get('/api/v1/events', (req: Req, reply) => {
+  app.get('/api/v1/events', STREAM, (req: Req, reply) => {
     const actor = auth(req);
     const res = reply.raw;
     reply.hijack();
@@ -354,12 +365,13 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const lastId = req.headers['last-event-id'];
     if (typeof lastId === 'string' && lastId) {
       const missed = c.bus.since(lastId);
-      if (missed === null) res.write(`event: resync\ndata: {}\n\n`);
+      if (missed === null) res.write(`id: ${c.bus.lastId}\nevent: resync\ndata: {}\n\n`);
       else
         for (const e of missed)
           write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data });
     } else {
-      res.write(': connected\n\n');
+      // The id alone is no event, but a client that drops before the first one resumes from it.
+      res.write(`: connected\nid: ${c.bus.lastId}\n\n`);
     }
     const unsubscribe = c.bus.subscribe((e) =>
       write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data }),

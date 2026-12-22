@@ -608,6 +608,23 @@ export class Store {
     this.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('clock', ?)").run(value);
   }
 
+  /**
+   * The certificate of the last Android app that was deleted (as `apkSignatureChecksum` gives it):
+   * with no app left to compare with, tablets still take only updates signed with it.
+   */
+  get androidCertificate(): string | null {
+    const row = this.db
+      .prepare("SELECT value FROM settings WHERE key = 'androidCertificate'")
+      .get() as Row | undefined;
+    return typeof row?.value === 'string' ? row.value : null;
+  }
+
+  set androidCertificate(value: string) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('androidCertificate', ?)")
+      .run(value);
+  }
+
   // ------------------------------------------------------------------ audit
 
   audit(e: {
