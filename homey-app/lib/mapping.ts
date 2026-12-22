@@ -2,6 +2,7 @@ import type { PanelConfig, PanelInfo, PanelState } from './controller.ts';
 import { Translatable } from './i18n.ts';
 
 type Camera = PanelInfo['cameras'][number];
+export type Schedule = PanelConfig['display']['schedule'];
 
 /** The Homey capabilities a panel gets, from what it reports. */
 export function capabilitiesFor(panel: PanelInfo): string[] {
@@ -69,9 +70,17 @@ function cameraFor(cameras: Camera[], side: unknown): string | null {
   return camera.id;
 }
 
-/** Homey's device settings for a config. Without a night, its times stay what they are in Homey. */
-export function settingsFromConfig(config: PanelConfig, cameras: Camera[] = []): Settings {
-  const night = config.display.schedule[0];
+/**
+ * Homey's device settings for a config. The night is the schedule's first window; while it is off,
+ * its times are those of the schedule that was `kept`, or else stay what they are in Homey.
+ */
+export function settingsFromConfig(
+  config: PanelConfig,
+  cameras: Camera[] = [],
+  kept: Schedule = [],
+): Settings {
+  const { schedule } = config.display;
+  const night = schedule[0] ?? kept[0];
   const watched = cameras.find((c) => c.id === config.detection?.cameraId);
   return {
     kiosk_url: config.kiosk.url,
@@ -81,7 +90,7 @@ export function settingsFromConfig(config: PanelConfig, cameras: Camera[] = []):
     detection_camera: watched ? sideOf(cameras, watched) : 'off',
     detection_where: config.detection?.where ?? 'auto',
     detection_wake: config.detection?.wakeScreen ?? false,
-    night_enabled: night !== undefined,
+    night_enabled: schedule.length > 0,
     ...(night && {
       night_from: night.from,
       night_to: night.to,
@@ -90,12 +99,57 @@ export function settingsFromConfig(config: PanelConfig, cameras: Camera[] = []):
   };
 }
 
-/** The config patch for changed device settings. `current` has what the patch must keep. */
+const nightChanged = (changed: string[]) => changed.some((k) => k.startsWith('night_'));
+
+/**
+ * The schedule with the changed night settings in its first window, and whether it is on. That is
+ * the panel's own schedule, or while it has none, the one `kept` when the night was turned off.
+ */
+function changedNight(
+  settings: Settings,
+  changed: string[],
+  current: Schedule,
+  kept: Schedule,
+): { on: boolean; schedule: Schedule } {
+  const [night, ...others] = current.length ? current : kept;
+  // Only what changed: the rest may be old in Homey.
+  const use = (key: string) => !night || changed.includes(key);
+  const window = {
+    from: use('night_from') ? time(settings.night_from) : night!.from,
+    to: use('night_to') ? time(settings.night_to) : night!.to,
+    brightness: use('night_brightness') ? Number(settings.night_brightness) : night!.brightness,
+  };
+  const on = changed.includes('night_enabled')
+    ? settings.night_enabled === true
+    : current.length > 0;
+  return { on, schedule: [window, ...others] };
+}
+
+/**
+ * The schedule to keep for when the night is turned on again, if the changed settings turn it off
+ * or change it while it is off; else null.
+ */
+export function scheduleToKeep(
+  settings: Settings,
+  changed: string[],
+  current: PanelConfig,
+  kept: Schedule = [],
+): Schedule | null {
+  if (!nightChanged(changed)) return null;
+  const { on, schedule } = changedNight(settings, changed, current.display.schedule, kept);
+  return on ? null : schedule;
+}
+
+/**
+ * The config patch for changed device settings. `current` has what the patch must keep, and `kept`
+ * the schedule from when the night was turned off.
+ */
 export function configPatch(
   settings: Settings,
   changed: string[],
   current: PanelConfig,
   cameras: Camera[] = [],
+  kept: Schedule = [],
 ): object {
   const kiosk: Record<string, unknown> = {};
   const display: Record<string, unknown> = {};
@@ -103,19 +157,10 @@ export function configPatch(
   if (changed.includes('brightness')) display.brightness = settings.brightness;
   if (changed.includes('off_mode')) display.offMode = settings.off_mode;
 
-  if (changed.some((k) => k.startsWith('night_'))) {
-    // The night is the first window; more of them can only be made on the admin page.
-    const [night, ...others] = current.display.schedule;
-    if (settings.night_enabled) {
-      const window = {
-        from: time(settings.night_from),
-        to: time(settings.night_to),
-        brightness: settings.night_brightness,
-      };
-      display.schedule = [window, ...others];
-    } else if (night && changed.includes('night_enabled')) {
-      display.schedule = others;
-    }
+  if (nightChanged(changed)) {
+    const { on, schedule } = changedNight(settings, changed, current.display.schedule, kept);
+    if (on) display.schedule = schedule;
+    else if (current.display.schedule.length) display.schedule = [];
   }
   // Only what changed: the camera may be one this can't tell apart, or away for now.
   const detection: Record<string, unknown> = {};

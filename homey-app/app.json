@@ -1347,6 +1347,12 @@
                 "de": "Nachts dimmen",
                 "da": "Dæmp om natten"
               },
+              "hint": {
+                "en": "Turns the panel's whole brightness schedule off, and on again as it was. The times below are its first; add more on the admin page.",
+                "nl": "Zet het hele helderheidsschema van het paneel uit, en weer aan zoals het was. De tijden hieronder zijn de eerste; meer voeg je toe op de beheerpagina.",
+                "de": "Schaltet den ganzen Helligkeitsplan des Panels aus und wieder ein, wie er war. Die Zeiten unten sind die ersten; weitere fügst du auf der Admin-Seite hinzu.",
+                "da": "Slår hele panelets lysstyrkeplan fra, og til igen, som den var. Tiderne herunder er de første; tilføj flere på adminsiden."
+              },
               "value": false
             },
             {

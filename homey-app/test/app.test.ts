@@ -293,6 +293,66 @@ describe('a paired tablet', () => {
     ).rejects.toThrow(/23:00/);
   });
 
+  describe('Dim at night', () => {
+    const evening = { from: '20:00', to: '23:00', brightness: 40 };
+    const night = { from: '23:00', to: '06:00', brightness: 5 };
+    const schedule = (a: FakeAgent) => env.c.store.getConfig(a.deviceId!)!.config.display.schedule;
+    const setSchedule = (a: FakeAgent, windows: object[]) =>
+      env.api(`/api/v1/devices/${a.deviceId}/config`, {
+        method: 'PATCH',
+        json: { display: { schedule: windows } },
+      });
+    /** Saves settings as Homey does: it keeps what onSettings accepted. */
+    const save = async (d: Panel, changed: Record<string, unknown>) => {
+      const newSettings = { ...d.settings, ...changed };
+      const changedKeys = Object.keys(changed);
+      await d.onSettings({ oldSettings: { ...d.settings }, newSettings, changedKeys });
+      d.settings = newSettings;
+    };
+    /** Long enough for the app to hear of a change and read the settings again. */
+    const settle = () => new Promise((r) => setTimeout(r, 200));
+
+    it('stays off with several windows, and gives them all back', async () => {
+      const a = await started();
+      const d = await paired(a);
+      await setSchedule(a, [evening, night]);
+      await until(() => d.settings.night_enabled === true, 3000, 'night on');
+      await save(d, { night_enabled: false });
+      await settle();
+      expect(schedule(a)).toEqual([]);
+      expect(d.settings).toMatchObject({ night_enabled: false, night_from: '20:00' });
+      // Another change on the admin page doesn't turn it on again.
+      await env.api(`/api/v1/devices/${a.deviceId}/config`, {
+        method: 'PATCH',
+        json: { display: { brightness: 55 } },
+      });
+      await until(() => d.settings.brightness === 55, 3000, 'settings');
+      expect(d.settings.night_enabled).toBe(false);
+      await save(d, { night_enabled: true });
+      await settle();
+      expect(schedule(a)).toEqual([evening, night]);
+      expect(d.settings).toMatchObject({ night_enabled: true, night_from: '20:00' });
+      expect(d.store).toEqual({});
+    });
+
+    it('lets a schedule made on the admin page meanwhile win', async () => {
+      const a = await started();
+      const d = await paired(a);
+      await setSchedule(a, [evening, night]);
+      await until(() => d.settings.night_enabled === true, 3000, 'night on');
+      await save(d, { night_enabled: false });
+      const made = { from: '22:00', to: '07:00', brightness: 1 };
+      await setSchedule(a, [made]);
+      await until(() => d.settings.night_enabled === true, 3000, 'night on again');
+      expect(d.settings.night_from).toBe('22:00');
+      await settle();
+      expect(d.store).toEqual({});
+      await save(d, { night_enabled: false });
+      await save(d, { night_enabled: true });
+      expect(schedule(a)).toEqual([made]);
+    });
+  });
+
   it('gets settings changed on the admin page', async () => {
     const a = await started();
     const d = await paired(a);
