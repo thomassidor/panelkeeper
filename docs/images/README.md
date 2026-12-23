@@ -9,8 +9,9 @@ How they were taken, so new ones match:
 
 - `PK_DEMO_DEVICES=4 pnpm demo` (Kitchen, Hallway, Office, Bedroom), with `PK_SIGNING_KEY` pointing
   at a throwaway key so a signed Linux update could be uploaded and installed on some of them.
-- Start pages set to plausible dashboards (`https://my.homey.app/dashboard/…`,
-  `http://homeassistant.local:8123/lovelace/…`) and a brightness schedule on Kitchen.
+- Kitchen in Warsaw (52.2, 21.0), following the sun from 80% to 30%, and 5% from 23:00 to 06:00. Start
+  pages set to plausible dashboards (`https://my.homey.app/dashboard/…`,
+  `http://homeassistant.local:8123/lovelace/…`).
 - A browser window of 1280 × 860 CSS pixels at device scale 2 (the phone shot: 390 × 844). Light
   theme, except `panels-dark.png`.
 - The Panels pages cropped below the cards, and the empty page ground trimmed off the bottom of
@@ -19,9 +20,9 @@ How they were taken, so new ones match:
 - `first-visit`, `add-panel-*` and `settings` are of a new, empty controller instead of the demo
   (`node --conditions=panelkeeper-source src/main.ts` in `controller/`, with a data folder of its own),
   with `PK_PUBLIC_URL=https://panelkeeper.home.example.com`.
-- For `welcome`, which shows the controller's address, the
-  demo ran with `PK_PUBLIC_URL=https://panelkeeper.home.example.com`, so they show an address like
-  a real one. Leave that out for the other pages: the simulated tablets connect to the address it
+- For `welcome`, which shows the controller's address, the demo ran with
+  `PK_PUBLIC_URL=https://panelkeeper.home.example.com`, so it shows an address like a real one. Leave
+  that out for the other pages: the simulated tablets connect to the address it
   gives them, so with it they go offline.
 
 The Homey widget's two are not of `pnpm demo`: `homey-app/artwork/screenshots.sh` takes them of the
@@ -33,10 +34,10 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 
 | File                         | Shows                                                 | Used in                                       |
 | ---------------------------- | ----------------------------------------------------- | --------------------------------------------- |
-| `panels.png`                 | The Panels page                                       | README, 03-controller                         |
-| `panels-dark.png`            | The same in dark mode                                 | README (GitHub's dark theme)                  |
-| `panel-overview.png`         | A panel's Overview tab                                | README, 03-controller, design                 |
-| `phone-overview.png`         | The Overview on a phone                               | README                                        |
+| `panels.png`                 | The Panels page                                       | README, 03-controller, website                |
+| `panels-dark.png`            | The same in dark mode                                 | README and website, in dark mode              |
+| `panel-overview.png`         | A panel's Overview tab                                | README, 03-controller, design, website        |
+| `phone-overview.png`         | The Overview on a phone                               | README, website                               |
 | `panel-settings.png`         | A panel's Settings tab                                | getting-started                               |
 | `panel-activity.png`         | A panel's Activity tab                                | getting-started                               |
 | `first-visit.png`            | Choosing the admin password on a new controller       | getting-started                               |
