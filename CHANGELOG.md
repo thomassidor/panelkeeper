@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-23
+
+- Updated: `ws` 8.23.4 and `fastify` 5.12.10, the libraries behind the controller's connections, with
+  their security fixes. Updating the controller is recommended.
+
 ## [0.5.1] - 2026-12-23
 
 - The documentation is checked against the code again. Trying the Android app over USB from the demo
@@ -339,6 +344,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.2
 [0.5.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.1
 [0.5.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.0
 [0.4.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.4
