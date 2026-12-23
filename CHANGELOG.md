@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 Setting Panelkeeper up takes about half the steps it did, and no developer tools. Existing
 installations keep working without a change: a password hash and an update key in the settings stay in
 force.
@@ -326,6 +328,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.0
 [0.4.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.4
 [0.4.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.3
 [0.4.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.2
