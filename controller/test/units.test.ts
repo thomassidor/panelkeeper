@@ -231,9 +231,28 @@ describe('settings', () => {
     ).toBe(8470);
   });
 
-  it('requires the key updates are signed with: there is no default', () => {
+  it('says everything that is wrong at once, and how to fix it', () => {
+    const errors = (env: NodeJS.ProcessEnv) => {
+      try {
+        settingsFromEnv(env);
+        return [];
+      } catch (err) {
+        return (err as Error).message.split('\n');
+      }
+    };
+    expect(errors({ PK_TIMEZONE: 'Mars/Base', PK_TRUST_PROXY: 'yes please' })).toEqual([
+      expect.stringMatching(/^PK_TRUST_PROXY/),
+      expect.stringMatching(/^PK_PUBLIC_URL is required/),
+      expect.stringMatching(/^PK_TIMEZONE is not a time zone/),
+    ]);
+    expect(errors({ PK_PUBLIC_URL: 'pk.test' })).toEqual([
+      'PK_PUBLIC_URL must start with https://: pk.test (did you mean https://pk.test?)',
+    ]);
+  });
+
+  it('starts without the key updates are signed with, but takes no wrong one', () => {
     const url = { PK_PUBLIC_URL: 'https://pk.test' };
-    expect(() => settingsFromEnv(url)).toThrow(/PK_ARTIFACT_PUBLIC_KEY.*pnpm signing-key/);
+    expect(settingsFromEnv(url).artifactPublicKey).toBe('');
     expect(() => settingsFromEnv({ ...url, PK_ARTIFACT_PUBLIC_KEY: 'ed25519:nonsense' })).toThrow(
       /PK_ARTIFACT_PUBLIC_KEY/,
     );

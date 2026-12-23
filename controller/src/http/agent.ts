@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { formatIssues, validateEnrollRequest } from '@panelkeeper/protocol';
+import { NO_KEY } from '../artifacts.ts';
 import { HttpError } from '../errors.ts';
 import { agentWsUrl } from '../settings.ts';
 import type { Controller } from '../app.ts';
@@ -10,11 +11,13 @@ export function registerAgentRoutes(app: FastifyInstance, c: Controller): void {
   app.post('/agent/enroll', async (req, reply) => {
     const parsed = validateEnrollRequest(req.body);
     if (!parsed.ok) throw new HttpError(400, 'invalid_request', formatIssues(parsed.errors));
+    // A setup code is only made once there is a key, so this takes a key that was removed again.
+    if (!c.artifacts.updateKey) throw new HttpError(409, 'no_signing_key', NO_KEY);
     const { deviceId, deviceSecret } = c.devices.enroll(parsed.value);
     return reply.code(201).send({
       deviceId,
       deviceSecret,
-      artifactPublicKey: c.settings.artifactPublicKey,
+      artifactPublicKey: c.artifacts.updateKey,
       wsUrl: agentWsUrl(c.settings),
     });
   });
