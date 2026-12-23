@@ -120,7 +120,7 @@ export async function renderIndex(baseUrl?: string, author?: Author): Promise<st
 }
 
 /** robots.txt and sitemap.xml, which need the site's absolute address. */
-export function crawlerFiles(baseUrl: string): Record<string, string> {
+function crawlerFiles(baseUrl: string): Record<string, string> {
   const base = withSlash(baseUrl);
   return {
     'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${base}sitemap.xml\n`,

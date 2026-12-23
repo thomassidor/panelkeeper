@@ -179,9 +179,6 @@ code {
   border-radius: var(--r-card);
   padding: 24px;
 }
-.band.alt .card {
-  background: var(--bg);
-}
 .dot {
   width: 10px;
   height: 10px;

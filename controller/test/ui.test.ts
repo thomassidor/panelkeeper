@@ -7,6 +7,8 @@ import { startEnv, type TestEnv } from './helpers.ts';
 
 const STATIC = new URL('../src/ui/static/', import.meta.url);
 const BRAND = new URL('../../assets/brand/', import.meta.url);
+/** app.js runs only in a browser, so the tests take the parts they need out of its text. */
+const js = readFileSync(new URL('app.js', STATIC), 'utf8');
 
 let env: TestEnv;
 beforeAll(async () => {
@@ -93,9 +95,7 @@ describe('admin UI files (docs/design.md)', () => {
     expect(map.nearestCity(cities, { latitude: -40, longitude: -120 })).toBeUndefined();
   });
 
-  // The agents' examples (packages/protocol/test), so the page shows what the panels do.
   it('writes times in the clock that is set', () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const part = js.slice(js.indexOf("let clock = 'auto'"), js.indexOf('// End of the clock.'));
     const times = (clock: string) =>
       (
@@ -109,11 +109,10 @@ describe('admin UI files (docs/design.md)', () => {
 
   // Browsers write those in the device's clock, not the one that is set.
   it("doesn't use the browser's own time fields", () => {
-    expect(readFileSync(new URL('app.js', STATIC), 'utf8')).not.toContain("type: 'time'");
+    expect(js).not.toContain("type: 'time'");
   });
 
   it('says in words what was done to a panel', () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const part = js.slice(js.indexOf('const FIELD_NAMES'), js.indexOf('const actorLabel'));
     const words = (entry: object) =>
       runInNewContext(`${part}; describeAudit(${JSON.stringify(entry)})`) as string;
@@ -127,7 +126,6 @@ describe('admin UI files (docs/design.md)', () => {
   });
 
   it('draws only the page that was opened last, and stops what an earlier one starts', async () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const router = js.slice(
       js.indexOf('/** The page in front: what to stop'),
       js.indexOf('function navigate('),
@@ -171,7 +169,6 @@ describe('admin UI files (docs/design.md)', () => {
   // Panels report every few seconds. A card that is drawn again loses the keyboard focus, and a click
   // on it, so it has to be the same element with other text.
   it('updates the cards of the panels in place', () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const between = (from: string, to: string) => js.slice(js.indexOf(from), js.indexOf(to));
     /** As much of an element as the cards use. */
     class El {
@@ -264,7 +261,6 @@ describe('admin UI files (docs/design.md)', () => {
   });
 
   it('says what went wrong in words, without codes', () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const part = js.slice(js.indexOf('const ERROR_TEXT'), js.indexOf('// End of the error texts.'));
     const words = (error: object) =>
       runInNewContext(`${part}; errorText(${JSON.stringify(error)})`) as string;
@@ -286,7 +282,6 @@ describe('admin UI files (docs/design.md)', () => {
   it('sends a time that was just picked when the page is left', () => {
     vi.useFakeTimers();
     try {
-      const js = readFileSync(new URL('app.js', STATIC), 'utf8');
       const part = js.slice(
         js.indexOf('/** Time fields with a choice'),
         js.indexOf('/** Runs an async action from a button'),
@@ -327,8 +322,8 @@ describe('admin UI files (docs/design.md)', () => {
     }
   });
 
+  // The agents' examples (packages/protocol/test), so the page shows what the panels do.
   it('works out the brightness as the agents do', () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const start = js.indexOf('// The brightness schedule as the agents work it out');
     const end = js.indexOf('// End of the brightness schedule.');
     expect(start).toBeGreaterThan(0);
@@ -373,9 +368,7 @@ describe('admin UI files (docs/design.md)', () => {
     expect(next(old, 720)).toEqual({ under: false, from: 1380, to: 1381, value: 5 });
   });
 
-  // app.js runs only in a browser, so the test takes the one pure function out of it.
   it('keeps the More menu on the screen wherever its button is', () => {
-    const js = readFileSync(new URL('app.js', STATIC), 'utf8');
     const src = /^function menuShift\([^)]*\) \{\n[\s\S]*?\n\}$/m.exec(js)?.[0];
     expect(src).toBeDefined();
     const menuShift = runInNewContext(`(${src})`) as (
