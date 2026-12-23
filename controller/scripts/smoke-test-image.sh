@@ -39,6 +39,7 @@ docker run -d --name "$name-new" ${platform:+--platform "$platform"} \
 for _ in $(seq 1 60); do docker logs "$name-new" 2>&1 | grep -q '2\. enter' && break; sleep 1; done
 docker logs "$name-new" 2>&1 | grep -E '2\. enter +[a-z0-9-]+$'
 docker exec "$name-new" forget-password | grep -i restart
+docker exec "$name-new" forget-update-key | grep forgotten
 # The demo, as the README starts it.
 docker run -d --name "$name-demo" -p 127.0.0.1::8470 ${platform:+--platform "$platform"} "$image" demo >/dev/null
 url=http://$(docker port "$name-demo" 8470/tcp | head -1)

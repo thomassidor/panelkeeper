@@ -35,10 +35,10 @@ COPY packages/protocol/src packages/protocol/src
 COPY packages/detect/src packages/detect/src
 COPY packages/detect/model packages/detect/model
 COPY controller/src controller/src
-# The commands hash-password, forget-password and demo. The demo needs the simulated tablets.
+# The commands hash-password, forget-password, forget-update-key and demo. The demo needs the simulated tablets.
 COPY controller/bin /usr/local/bin
 COPY controller/scripts/hash-password.ts controller/scripts/forget-password.ts \
-  controller/scripts/demo.ts controller/scripts/local-config.ts controller/scripts/
+  controller/scripts/forget-update-key.ts controller/scripts/demo.ts controller/scripts/local-config.ts controller/scripts/
 COPY packages/agent-core/src packages/agent-core/src
 COPY tools/simulator/src tools/simulator/src
 COPY tools/simulator/screens tools/simulator/screens

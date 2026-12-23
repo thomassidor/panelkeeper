@@ -86,7 +86,7 @@
         <div class="wrap hero-grid">
           <div class="hero-text">
             <p class="eyebrow">
-              <span class="dot on" aria-hidden="true"></span> Version 0.4 · open source · Apache 2.0
+              <span class="dot on" aria-hidden="true"></span> Version 0.5 · open source · Apache 2.0
             </p>
             <h1>Wall tablets you set up once, then simply look after.</h1>
             <p class="lead">
@@ -633,7 +633,7 @@
             <h2>Try it in a minute</h2>
             <p class="lead">
               The demo runs the real controller with three simulated tablets, in memory. Nothing is
-              saved, and Ctrl+C ends it. You need Node.js 24 and git.
+              saved, and Ctrl+C ends it. You need Docker.
             </p>
             <p class="note">
               Then open <code>http://127.0.0.1:8470</code>; the password is
@@ -645,10 +645,8 @@
               <span>Terminal</span
               ><button type="button" class="copy" data-copy="term-code">Copy</button>
             </div>
-            <pre id="term-code"><code>git clone https://github.com/thomassidor/panelkeeper
-cd panelkeeper
-corepack enable &amp;&amp; pnpm install
-pnpm demo</code></pre>
+            <pre id="term-code"><code>docker run --rm -it -p 127.0.0.1:8470:8470 \
+  ghcr.io/thomassidor/panelkeeper demo</code></pre>
           </div>
         </div>
       </section>
@@ -658,64 +656,81 @@ pnpm demo</code></pre>
           <div class="sec-head">
             <h2>Put one on your wall</h2>
             <p class="lead">
-              Plan an hour for the controller and the first tablet. You need a machine on your
-              network that runs Docker, a name for the controller with a trusted HTTPS certificate
-              (it can be one that only works at home), and a computer with git and Node.js 24.
+              Plan an hour for the controller and the first tablet. You need a computer at home that
+              stays on and runs Docker, and a tablet you may erase.
+              <a href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md"
+                >Getting started</a
+              >
+              has every step, and what to do when one goes wrong.
             </p>
           </div>
           <ol class="steps">
             <li>
               <h3>
                 <a
-                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md"
-                  >Getting started</a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#1-get-a-name-for-the-controller"
+                  >Get a name</a
                 >
               </h3>
-              <p>From nothing to a tablet on the wall, step by step. Start here.</p>
-            </li>
-            <li>
-              <h3>
-                <a href="https://github.com/thomassidor/panelkeeper/blob/main/deploy/README.md"
-                  >Run the controller</a
-                >
-              </h3>
-              <p>The Docker image, HTTPS, settings and backups, with a guide for a Synology NAS.</p>
+              <p>Free from DuckDNS, or one of your own. Nothing is opened to the internet.</p>
             </li>
             <li>
               <h3>
                 <a
-                  href="https://github.com/thomassidor/panelkeeper/blob/main/installer-linux/README.md"
-                  >Set up the tablets</a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#2-start-the-controller"
+                  >Start the controller</a
+                >
+              </h3>
+              <p>Two files and one Docker Compose command. The HTTPS certificate is included.</p>
+            </li>
+            <li>
+              <h3>
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#3-choose-your-password"
+                  >Choose your password</a
                 >
               </h3>
               <p>
-                The Linux USB installer, or the
-                <a
-                  href="https://github.com/thomassidor/panelkeeper/blob/main/agent-android/README.md"
-                  >Android app</a
-                >
-                from a QR code.
+                In the browser, with a one-time code only you can see. The page then checks that
+                tablets can get through.
               </p>
             </li>
             <li>
               <h3>
-                <a href="https://github.com/thomassidor/panelkeeper/blob/main/homey-app/README.md"
-                  >Connect Homey</a
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#4-prepare-the-tablets-software"
+                  >Run one command for the tablet</a
                 >
               </h3>
-              <p>A token from the admin page, and the panels turn up as devices.</p>
+              <p>
+                It signs the software with keys of your own, so your tablets take updates from
+                nobody else.
+              </p>
             </li>
             <li>
               <h3>
-                <a href="https://github.com/thomassidor/panelkeeper/blob/main/docs/updates.md"
-                  >Keep them up to date</a
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#5-set-up-the-tablet"
+                  >Set up the tablet</a
                 >
               </h3>
-              <p>Your signing keys, and installing updates on the tablets.</p>
+              <p>Android from a QR code; an x86-64 tablet from a USB stick.</p>
+            </li>
+            <li>
+              <h3>
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#6-choose-what-it-shows"
+                  >Choose what it shows</a
+                >
+              </h3>
+              <p>
+                Any web page: a Homey dashboard, Home Assistant. Then connect Homey, if you have
+                one.
+              </p>
             </li>
           </ol>
           <aside class="card status">
-            <span class="badge">0.4</span>
+            <span class="badge">0.5</span>
             <p>
               <b>Early days.</b> Expect rough edges, and breaking changes between minor versions
               while at 0.x. Read

@@ -1,19 +1,78 @@
 # Updating the tablets
 
-Tablets only install updates you signed. There is no update server: you build an update from your
-checkout, sign it with your own key, upload it to your controller, and pick the tablets that get it.
+Tablets only install updates signed with your own keys. There is no update server, and nobody else can
+put software on your tablets.
 
 ```mermaid
 flowchart LR
-  A["Your checkout"] -->|"pnpm release:linux<br>pnpm release:android"| B[".pkupdate file<br>signed with your key"]
-  B -->|"upload on Updates"| C["Controller<br>checks the signature"]
+  A["The released software<br>or your own build"] -->|"your keys sign it"| B[".pkupdate file"]
+  B -->|"uploaded"| C["Controller<br>checks the signature"]
   C -->|"Install"| D["Tablets<br>check it again, install"]
 ```
 
-## Your keys (once)
+## The short way: one command
 
-Make both before you set up the first tablet, and back them up somewhere private (a password
-manager is fine). They are gitignored, and never belong on the controller.
+1. Update the controller first ([Getting started](getting-started.md#update-it)).
+2. On the **Updates** page, under **Get the tablet software**, choose **Show the command**. Run it on a
+   computer with Docker, **in the folder that has your `panelkeeper-keys`**. It signs the software that
+   belongs to the controller's version and uploads it. The command works once, for a day.
+3. Choose **Install…** at the update, and pick the panels. Install on one first and see that it comes
+   back, above all with Android ([below](#android-tablets)).
+
+Tablets that are offline get it when they come back.
+
+<img src="images/updates.png" alt="The Updates page: Get the tablet software with its command, uploaded updates with Install and Delete, and recent installs" width="720">
+
+## What happens on a Linux tablet
+
+A tablet checks the update's checksum and signature, unpacks it next to the running version and
+switches over. If the update changes the tablet's system files, the kiosk restarts and the screen
+goes blank for a few seconds. If the new version can't reach the controller within 60 seconds, the
+kiosk doesn't stay up, or the power goes during the switch, the tablet goes back to the version
+before by itself, and **Recent installs** says why. The tablet refuses a version it already runs,
+an update over 1 GB, and any update while it has less than 600 MB free.
+
+To go back on purpose, install the older update again: any signed version can be installed. Only
+the admin can install an older version than a tablet runs; an API token can't.
+
+Ubuntu's security updates, and Google Chrome's, install themselves (unattended-upgrades); they are
+not part of Panelkeeper's updates.
+
+## Your keys
+
+The first command makes them, in `panelkeeper-keys`. Back that folder up somewhere private (a password
+manager is fine), and never put it on the controller.
+
+| File | What | In a checkout |
+| --- | --- | --- |
+| `signing.key` | Signs every update (Ed25519). The controller and the Linux tablets only take what it signed | `secrets/signing.key` |
+| `release.jks`, `keystore.properties` | The Android app's key and its password. Android only updates an app with one signed by the same key | `agent-android/secrets/release.jks`, `agent-android/keystore.properties` |
+
+The controller trusts the key of the first command it sees, and no other after that.
+`PK_ARTIFACT_PUBLIC_KEY` in its settings names a key yourself, and then that one counts.
+
+### If you lose a key
+
+- **`signing.key`**: Linux tablets accept no more updates until a new public key is put on each of them
+  over SSH (`/opt/panelkeeper/update-key.pem`), or they are installed again. Android tablets aren't
+  affected. For a new key, run `docker compose exec panelkeeper forget-update-key`, move what is left
+  of `panelkeeper-keys` but the Android files out of the folder, and run a new command there. (With
+  `PK_ARTIFACT_PUBLIC_KEY` in the settings: put the new key's there.)
+- **`release.jks` or `keystore.properties`**: every Android tablet needs a factory reset and a new
+  setup. Remove them on the **Panels** page first and delete the uploaded Android updates; then the
+  controller takes an app with a new key.
+
+---
+
+# Building updates yourself
+
+For a changed Panelkeeper, or if you would rather build than run the released software. The rest of
+this page needs a checkout of the repo with Node.js 24 and pnpm (`corepack enable && pnpm install`).
+
+## Your keys, in a checkout
+
+To keep the keys the command made, copy them to the places in the table above. To make them here
+instead:
 
 **The update signing key** (Ed25519), for all updates:
 
@@ -23,7 +82,8 @@ pnpm signing-key
 
 It writes `secrets/signing.key` if there is none and prints the controller's
 `PK_ARTIFACT_PUBLIC_KEY=ed25519:…` line ([deploy/README.md](../deploy/README.md)). The controller
-refuses uploads signed with any other key. Every Linux agent tarball you build carries the public
+refuses uploads signed with any other key; without that setting it takes the key of the first Docker
+command. Every Linux agent tarball you build carries the public
 half (`/opt/panelkeeper/update-key.pem`), and a Linux tablet checks each update against the key it
 was installed with, so make this key before you build the installer.
 
@@ -35,14 +95,6 @@ pnpm android-key
 
 It writes `agent-android/secrets/release.jks` and `agent-android/keystore.properties`. Android only
 updates an app with one signed by the same certificate.
-
-> [!WARNING]
-> If you lose a key:
->
-> - the update signing key: Linux tablets accept no more updates until a new public key is put on
->   each of them over SSH (`/opt/panelkeeper/update-key.pem`); then set the new
->   `PK_ARTIFACT_PUBLIC_KEY` on the controller;
-> - the Android key: every Android tablet needs a factory reset and a new setup.
 
 ## Linux tablets
 
@@ -60,18 +112,6 @@ uploads at once, and a dialog asks which panels to install it on (those not alre
 ticked): **Install**. Tablets that are offline get it when they come back. An update that is
 already uploaded has an **Install…** button under **Uploaded updates**.
 
-<img src="images/updates.png" alt="The Updates page: a notice that one panel doesn't run the newest Linux update, the upload card, the uploaded update with Install and Delete, and recent installs" width="720">
-
-A tablet checks the update's checksum and signature, unpacks it next to the running version and
-switches over. If the update changes the tablet's system files, the kiosk restarts and the screen
-goes blank for a few seconds. If the new version can't reach the controller within 60 seconds, the
-kiosk doesn't stay up, or the power goes during the switch, the tablet goes back to the version
-before by itself, and **Recent installs** says why. The tablet refuses a version it already runs,
-an update over 1 GB, and any update while it has less than 600 MB free.
-
-To go back on purpose, install the older update again: any signed version can be installed. Only
-the admin can install an older version than a tablet runs; an API token can't.
-
 `pnpm update:tablets` does all of it at once, for Linux and Android tablets alike (see below):
 build, sign, upload, and install on every tablet that is online. `--linux` or `--android` keeps to
 one platform; `--device <name>` picks tablets, online or not, and builds only for their platforms.
@@ -82,9 +122,6 @@ token the controller refuses stops both. It needs the controller's address (`--c
 (admin page → **Settings → Homey and other apps**), which it keeps next to your signing key, in
 `secrets/controller-token`. A Linux build of uncommitted changes is versioned
 `<version>-<commit>-dirty-<time>`, and the command deletes older such uploads from the controller.
-
-Ubuntu's security updates, and Google Chrome's, install themselves (unattended-upgrades); they are
-not part of Panelkeeper's updates.
 
 ## Android tablets
 

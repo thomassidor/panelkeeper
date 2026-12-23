@@ -1,145 +1,243 @@
 # Getting started
 
-From nothing to a tablet on the wall that you manage from the admin page and from Homey. Plan an
-hour for the controller and the first tablet.
+From nothing to a tablet on the wall that you manage from a web page. Plan an hour, of which about
+half is waiting for downloads. You type a few commands; you don't need to be a developer.
+
+Only want to look first? [Try the demo](../README.md#try-it): one command, nothing is saved.
 
 ## What you need
 
-- **A machine on your LAN that runs Docker**, for the controller: a NAS, a mini PC, a Raspberry Pi
-  4 or 5.
-- **A name for the controller with a publicly trusted HTTPS certificate**, such as
-  `panelkeeper.home.example.com` with a Let's Encrypt certificate. It can be a name that only works
-  on your LAN ([deploy/README.md](../deploy/README.md#https)). Tablets refuse self-signed
-  certificates and certificates from a CA of your own.
-- **A computer with git, Node.js 24 and pnpm** (`corepack enable`), to make your keys and build what
-  goes on the tablets. Building the Linux installer needs Linux or WSL2; the Android app needs JDK
-  17 and the Android SDK.
-- **Tablets**: x86-64 ones for Linux, or Android 11 and newer ([hardware.md](hardware.md)).
-- **Homey Pro** (optional).
+- **A computer at home that stays on and runs Docker**, for the controller: a NAS, a mini PC, a
+  Raspberry Pi 4 or 5. `docker compose version` must say 2.23.1 or newer, and nothing else may use
+  its port 443. (On a Synology NAS, or with a reverse proxy of your own: do
+  [deploy/README.md](../deploy/README.md) instead of steps 1 and 2, then go on with step 3.)
+- **A tablet**: one with Android 11 or newer, or an x86-64 one (a Windows tablet, for example) that
+  becomes a Linux kiosk. **Setting it up erases everything on it.** [hardware.md](hardware.md) says
+  which ones work.
+- For a Linux tablet also a **USB stick** of 4 GB or more, and usually a USB keyboard to start the
+  tablet from it.
 
 Words used here: the **controller** is the server you run in Docker; a **panel** is a tablet it
-manages; a **setup code** is a one-time code that lets a new tablet join; an **update** is a
-`.pkupdate` file you build and sign yourself.
+manages; a **setup code** lets one new tablet join.
 
-## 1. Try it
+## 1. Get a name for the controller
+
+Tablets only trust a controller with a real HTTPS certificate, and a certificate needs a name.
+[DuckDNS](https://www.duckdns.org) gives you one for free:
+
+1. Sign in there, type a name under **domains** and choose **add domain**. Yours is then
+   `<your name>.duckdns.org`.
+2. Put the controller computer's address **on your home network** (such as `192.168.1.10`) in
+   **current ip**, and choose **update ip**. Give the computer a fixed address in your router, so it
+   stays right.
+3. Keep the page open: the next step needs the **token** at the top.
+
+The name leads to an address that only exists in your home, so nobody outside can reach the
+controller, and you open nothing in your router. A domain of your own works too: point a name at the
+same address, and see `example.env` in the next step.
+
+## 2. Start the controller
+
+On the computer with Docker, in a terminal:
 
 ```sh
-git clone https://github.com/thomassidor/panelkeeper && cd panelkeeper
-corepack enable && pnpm install
-pnpm demo
+mkdir panelkeeper && cd panelkeeper
+curl -fsSLO https://raw.githubusercontent.com/thomassidor/panelkeeper/main/deploy/https/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/thomassidor/panelkeeper/main/deploy/https/example.env -o .env
 ```
 
-This runs a controller with three simulated tablets, in memory, at <http://127.0.0.1:8470>
-(password `panelkeeper`). Nothing is saved; Ctrl+C ends it. Click around: everything below works
-on the demo too, except setting up a real tablet.
-
-## 2. Make your keys
+Open `.env` in an editor (`nano .env`) and fill in four lines: the name, the DuckDNS token, your
+email address (for Let's Encrypt, which makes the certificate) and your time zone. Then:
 
 ```sh
-pnpm signing-key    # the update signing key; prints PK_ARTIFACT_PUBLIC_KEY=…
-pnpm android-key    # only for Android tablets: the app's signing key
+docker compose up -d
+docker compose logs panelkeeper
 ```
 
-Tablets only take updates signed with these, so make them before the first tablet.
+The log shows an address and a one-time code:
+
+```
+============================================================
+  Panelkeeper is running. To choose the admin password:
+
+    1. open   https://yourname.duckdns.org
+    2. enter  k7mr-w2xd-94tq
+
+  The code works once, until the controller restarts.
+============================================================
+```
+
+The certificate takes a minute or two the first time; until then the browser warns.
+
+## 3. Choose your password
+
+Open the address, enter the code and choose a password. Only someone who can read the log can do
+this, so nobody else on your network can take the controller before you do.
+
+You are now on the **Panels** page. Its **Get started** list first checks that tablets can reach the
+controller. When it says *Tablets can reach Panelkeeper at …*, go on; otherwise it says what is wrong
+([what to do](#when-something-doesnt-work)).
+
+## 4. Prepare the tablet's software
+
+Choose **Panels → Add a panel**, the type of tablet and, for a Linux tablet, a name. Then choose
+**Show the command**, and run it on any computer with [Docker](#docker-on-your-computer), in a folder
+you keep.
+
+The command makes **signing keys of your own** in a folder `panelkeeper-keys`, the first time. Your
+tablets will only ever take software signed with them.
 
 > [!WARNING]
-> **Back them up now** ([updates.md](updates.md)): `secrets/signing.key`,
-> `agent-android/secrets/release.jks` and `agent-android/keystore.properties`. They are
-> gitignored, and without them you can't update your tablets.
+> **Back up `panelkeeper-keys` now**, somewhere private; a password manager is fine. The keys are not
+> on the controller, and without them you can't update your tablets. Run later commands in the same
+> folder.
 
-## 3. Run the controller
+- **Android:** it signs the app and uploads it to your controller. That takes a minute, and you need
+  it only once, not for each tablet. The page then goes on by itself.
+- **Linux:** it asks for the tablet's Wi-Fi, time zone and keyboard, downloads Ubuntu (about 3 GB,
+  once) and makes `panelkeeper-installer.iso`. Keep that file private: it holds the setup code and the
+  Wi-Fi key. Delete it when the tablet is set up.
 
-Follow [deploy/README.md](../deploy/README.md) (or [deploy/synology.md](../deploy/synology.md) on a
-Synology NAS):
+### Docker on your computer
 
-1. the compose file, and `controller.env` with your address (`PK_PUBLIC_URL`), the admin password
-   hash and `PK_ARTIFACT_PUBLIC_KEY` from step 2;
-2. a reverse proxy in front of it with the certificate, passing WebSockets through;
-3. `docker compose up -d`.
+The computer that runs the controller has Docker already, so you can run the command there. On a PC
+or a Mac, install [Docker Desktop](https://docs.docker.com/get-started/get-docker/), start it, and use
+Terminal on a Mac or PowerShell on Windows. If a Linux computer says *permission denied … docker.sock*,
+put `sudo` in front of the command.
 
-Then open the address in a browser (no certificate warning) and log in. The **Panels** page has a
-**Get started** list that ticks itself off as you go.
+## 5. Set up the tablet
 
-## 4. Add a tablet
+> [!CAUTION]
+> This erases everything on the tablet.
 
-Each tablet joins with a setup code from **Panels → Add a panel**. Choose the type of tablet and a
-name, then **Create setup code**. The code works for 24 hours and for one tablet (**More options**
-changes both); it is shown only once.
+**Android:**
 
-<img src="images/add-panel-linux.png" alt="Add a panel, for a Linux tablet: the form, and below it the steps and the four PK_ values to put in the installer's .env" width="720">
+1. Reset the tablet to factory settings. When it starts, stay on the first (welcome) screen.
+2. On **Add a panel**, type a name and the tablet's Wi-Fi, and choose **Create setup code**. You see a
+   QR code.
+3. Tap the same empty spot on the tablet's welcome screen six times. It opens a QR scanner: scan the
+   code, and accept what it asks.
 
-**Linux:** the page shows four `PK_…` values. Put them, with your SSH key and the tablet's Wi-Fi
-(unless it uses a network cable), in the installer's `.env`, build a USB installer, run the VM test, boot the tablet from the stick,
-hold a finger on the screen to confirm that it may erase the disk, and wait until it powers off.
-Turn it on again: it shows up online. [installer-linux/README.md](../installer-linux/README.md) has
-every step.
+**Linux:**
 
-**Android:** first run `pnpm release:android` and upload the result on the **Updates** page: the
-QR code makes the tablet download the app from your controller, so the page warns until there is
-one. Then factory reset the tablet, create a setup code with type **Android tablet** and the Wi-Fi
-details, tap the tablet's welcome screen six times, and scan the QR code.
-[agent-android/README.md](../agent-android/README.md) has every step.
+1. Write `panelkeeper-installer.iso` to the USB stick with
+   [balenaEtcher](https://etcher.balena.io/).
+2. Start the tablet from the stick
+   ([how](../installer-linux/README.md#start-the-tablet-from-the-stick)).
+3. After a minute or two it names the disk it will erase. Hold a finger on the screen for 3 seconds.
+   It installs for 10 to 20 minutes, then powers off.
+4. Take the stick out and turn the tablet on.
 
-Until you choose a page for it, a new tablet shows the controller's welcome page:
+Within a minute or two the tablet shows *Panel ready*, and it is *online* on the **Panels** page:
 
 <img src="images/welcome.png" alt="The welcome page a new tablet shows: Panel ready. This tablet is added." width="480">
 
-## 5. Choose what it shows
+## 6. Choose what it shows
 
-Open the panel from the **Panels** page. It has three tabs.
+Open the panel from the **Panels** page, and on its **Settings** tab type the address of the page it
+should show: a Homey dashboard, Home Assistant, any web page. The tablet changes within seconds. You
+are done; hang it on the wall.
 
-**Overview** says whether the panel is all right, and shows its screen live, or one of its cameras.
-Turn on **Touch** to tap and type on the panel from the browser; it is off whenever the page opens,
-so a stray click doesn't press anything. **Screen** turns the screen on or off and sets the
-brightness for now (not saved), and shows today's brightness schedule. **Health** has a verdict for
-the battery, Wi-Fi, software, storage and temperature. Rare actions (maintenance mode, reboot) are
-under **More**.
-
-**Settings** is where everything that is saved lives: the start page (a Homey dashboard, Home
-Assistant, any web page), zoom, rotation, when the screen turns off, brightness and a night
-schedule, whether the brightness follows the sun and the light in the room, which camera watches for people, the time zone, and the Linux or Android options. Each
-setting saves as you change it, and reaches the tablet within seconds, or when it comes back online.
+The same tab has the brightness, a night schedule, zoom, rotation and more. Each setting saves as you
+change it, and a tablet that is off gets it when it comes back.
 
 <img src="images/panel-settings.png" alt="A panel's Settings tab: a list of sections on the left, and settings as rows with the control on the right" width="720">
 
-**Activity** is the panel's history by day: what it reported, and who changed what. Below it is the
-panel's own log, to copy or download when something goes wrong.
+**Overview** shows the panel's screen live, or one of its cameras, and whether it is all right. Turn
+on **Touch** there to tap and type on the panel from the browser. **Activity** is its history, with its
+own log below.
 
 <img src="images/panel-activity.png" alt="A panel's Activity tab: a timeline of events such as an update installed, came online, applied settings" width="720">
 
-## 6. Homey
+---
+
+## Use it from your phone and other computers
+
+Open the same address on any phone or computer on your home network. From elsewhere, use a VPN to
+your home (many routers have one built in). **Don't forward port 443 or 8554 from the internet**
+([SECURITY.md](../SECURITY.md)).
+
+## Connect Homey (optional)
 
 Install the Panelkeeper app on Homey ([homey-app/README.md](../homey-app/README.md)). In the admin
 page, **Settings → Homey and other apps**, make a token and copy the address shown there:
 
-<img src="images/settings.png" alt="The Settings page: General, with the clock; Homey and other apps, with the address to copy, a token name field and Create token; below it About this controller" width="720">
+<img src="images/settings.png" alt="The Settings page: General, with the clock; Homey and other apps, with the address to copy, a token name field and Create token" width="720">
 
 Enter both in the Homey app's settings (**Test and save**), then add the tablets as devices
 (**Devices → + → Panelkeeper → Panel**). They get an on/off switch for the screen, dimming, battery
-and charging, the screen as a picture, each camera as a picture or as live video, and a motion
-sensor when person detection is on. Flow cards change the page, brightness and more.
+and charging, pictures and live video, and a motion sensor when person detection is on.
 
-## 7. Keep them up to date
+## Update it
 
-Build an update from your checkout, upload it on the **Updates** page and install it on the panels
-you pick. [updates.md](updates.md) has the commands; `pnpm update:tablets` does it all in one go.
+**The controller**, in the `panelkeeper` folder:
 
-<img src="images/updates.png" alt="The Updates page: a notice that one panel doesn't run the newest update, the upload card, uploaded updates with Install and Delete, and recent installs" width="720">
+```sh
+docker compose pull && docker compose up -d
+```
+
+The tablets reconnect by themselves within seconds, and you log in again. This follows the 0.5.x
+releases. For 0.6 and later, read the [changelog](../CHANGELOG.md), then change `0.5` in
+`docker-compose.yml` (twice).
+
+**The tablets**, after the controller: on **Updates → Get the tablet software**, show the command and
+run it in the folder with `panelkeeper-keys`. It uploads what belongs to your controller's version;
+choose **Install** there and pick the panels. More about it, and what happens when an update goes
+wrong: [updates.md](updates.md).
+
+<img src="images/updates.png" alt="The Updates page: Get the tablet software with its command, uploaded updates with Install and Delete, and recent installs" width="720">
+
+## Back it up, and restore it
+
+Back up two folders:
+
+- `panelkeeper` on the controller's computer: your settings (`.env`), and `data` with everything the
+  controller knows. It puts a safe copy of its database in `data/backups` every day.
+- `panelkeeper-keys`: your keys.
+
+To restore, on the same computer or a new one:
+
+1. Put the `panelkeeper` folder back. If it runs, stop it first: `docker compose down`.
+2. In it, take the newest copy from `data/backups`, and remove what belonged to the old database:
+
+   ```sh
+   sudo cp data/backups/panelkeeper-<date>.db data/panelkeeper.db
+   sudo rm -f data/panelkeeper.db-wal data/panelkeeper.db-shm
+   ```
+
+3. On a new computer, change the address at DuckDNS to its own (step 1).
+4. `docker compose up -d`. The tablets come back by themselves; they need no new setup.
 
 ## When something doesn't work
 
-| What you see                                                        | What to do                                                                                                                                                                                         |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The container stops at once; its log says `panelkeeper: …`          | A setting is missing or wrong, and the line says which: often `PK_ARTIFACT_PUBLIC_KEY` (run `pnpm signing-key`) or an `http://` `PK_PUBLIC_URL`. Fix `controller.env` and start it again        |
-| `unable to open database file`                                      | The `data/` folder isn't writable by uid 1000: `sudo chown 1000:1000 data` ([deploy/README.md](../deploy/README.md#1-settings))                                                                    |
-| `Failed to load …/controller.env`                                   | The file is missing, or has a hidden `.txt` extension                                                                                                                                              |
-| The login page doesn't take your password                           | Check the whole `scrypt:…` line from `hash-password` is in `controller.env`. `hash-password` wants at least 10 characters. After wrong passwords the page says how long to wait                     |
-| A tablet enrolls (it shows in the list) but never comes online      | The reverse proxy doesn't pass WebSockets: add the `Upgrade` and `Connection` headers ([deploy/README.md](../deploy/README.md#https))                                                              |
-| Android setup fails after scanning the QR code                      | The certificate isn't publicly trusted, the controller isn't reachable from the tablet's Wi-Fi, or no Android app is uploaded on **Updates**                                                       |
-| The Linux installer shows why it can't go on, then powers off       | It needs the internet (`archive.ubuntu.com` and `dl.google.com`) before it erases anything. Use a USB Ethernet adapter if the Wi-Fi card isn't supported ([hardware.md](hardware.md))             |
-| An upload on **Updates** is refused: not signed with your key       | The controller's `PK_ARTIFACT_PUBLIC_KEY` doesn't match the `secrets/signing.key` you built with                                                                                                   |
-| Live video doesn't play in Homey                                    | Homey connects straight to the controller's host on port 8554, by `PK_PUBLIC_URL`'s name. Allow 8554 from Homey ([deploy/README.md](../deploy/README.md#network))                                  |
-| A panel's settings show *refused*                                   | The tablet couldn't apply a setting; the reason is next to it. Its **Activity** tab and log say more                                                                                               |
+`docker compose logs panelkeeper` shows what the controller says, and `docker compose logs proxy` what
+the part with the certificate says.
 
-Still stuck? Open an issue with what you did, what you expected, and the panel's log from its
-**Activity** tab (check it for anything private first).
+| What you see                                                   | What to do                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker compose` says *put … in .env*                          | That line in `.env` is still empty. Is the file called `.env`, next to `docker-compose.yml`?                                                                                                                                                                                                                       |
+| *port is already allocated*, or *address already in use*       | Something else on that computer uses port 443, often its own web page or another reverse proxy. Use [the setup for your own proxy](../deploy/README.md)                                                                                                                                                             |
+| The controller keeps restarting                                | Its log names every setting that is missing or wrong. Fix them in `.env`, then `docker compose up -d`                                                                                                                                                                                                              |
+| The browser can't find the address                             | Look at DuckDNS whether the name has the computer's address at home. Some routers block names that lead to a home address (*DNS rebind protection*): make an exception there for your name                                                                                                                         |
+| The browser warns about the certificate                        | Wait two minutes and reload. If it stays, `docker compose logs proxy` says why; mostly the DuckDNS token is wrong. Tablets refuse such an address too, and also self-signed certificates and those of a CA of your own                                                                                              |
+| The code isn't accepted                                        | Every start makes a new one: use the last one in the log. No code in the log? Then there is a password already                                                                                                                                                                                                     |
+| You forgot the password                                        | `docker compose exec panelkeeper forget-password`, then `docker compose restart panelkeeper`; its log has a new code                                                                                                                                                                                               |
+| **Get started** says tablets can't get through                 | With your own reverse proxy: it must pass WebSockets on ([deploy/README.md](../deploy/README.md#https))                                                                                                                                                                                                           |
+| The command: *Can’t reach …*                                   | It says why. The computer must be on your home network, and find the same name                                                                                                                                                                                                                                     |
+| The command: *the controller already trusts an update key*     | You ran it in another folder than the first time. Go to the one with `panelkeeper-keys`                                                                                                                                                                                                                            |
+| Android stops after scanning the QR code                       | The tablet can't reach the controller from that Wi-Fi, or its certificate isn't trusted: open the address on a phone on the same Wi-Fi. Reset the tablet again before the next try                                                                                                                                 |
+| The Linux tablet doesn't start from the stick                  | See [how to start it from the stick](../installer-linux/README.md#start-the-tablet-from-the-stick)                                                                                                                                                                                                                |
+| The Linux installer says why it can't go on, then powers off   | Nothing was erased. Mostly it isn't online: check the Wi-Fi name and password you typed, or use a USB network adapter if it doesn't know the Wi-Fi card ([hardware.md](hardware.md))                                                                                                                              |
+| Live video doesn't play in Homey                               | Homey connects to port 8554 of the controller's computer itself: allow that in its firewall ([deploy/README.md](../deploy/README.md#network))                                                                                                                                                                     |
+| A panel's settings show *refused*                              | The tablet couldn't apply a setting; the reason is next to it. Its **Activity** tab and log say more                                                                                                                                                                                                              |
+
+Still stuck? [Open an issue](https://github.com/thomassidor/panelkeeper/issues) with what you did, what
+you expected, and the log (check it for anything private first).
+
+## Other ways to do it
+
+- A reverse proxy of your own, every setting, the network: [deploy/README.md](../deploy/README.md). On
+  a Synology NAS: [deploy/synology.md](../deploy/synology.md).
+- Building the tablets' software yourself, from a checkout: [updates.md](updates.md),
+  [installer-linux/README.md](../installer-linux/README.md) and
+  [agent-android/README.md](../agent-android/README.md).

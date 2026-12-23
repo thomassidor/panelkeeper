@@ -12,10 +12,10 @@ cd "$dir"
 name=panels.example.com
 fail() { echo "deploy/https: FAIL: $*" >&2; exit 1; }
 
-# Compose says what is missing before it starts anything.
+# Compose says what is missing (the first one it finds) before it starts anything.
 cp "$here/example.env" .env
 said=$(docker compose config 2>&1) && fail "an empty .env was accepted"
-grep 'put the name of your controller in .env' <<<"$said" || fail "it doesn't say what is missing: $said"
+grep -E 'put .* in \.env' <<<"$said" || fail "it doesn't say what is missing: $said"
 
 sed -i -e "s/^PANELKEEPER_NAME=.*/PANELKEEPER_NAME=$name/" -e 's/^DUCKDNS_TOKEN=.*/DUCKDNS_TOKEN=x/' \
   -e 's/^ACME_EMAIL=.*/ACME_EMAIL=you@example.com/' .env

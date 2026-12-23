@@ -58,7 +58,7 @@ The other parts need more:
 - Devices only connect out to the controller; don't add network ports on them (localhost is
   fine). Remote commands (`system.exec`) stay off unless a device's config turns them on.
 - An installer change must pass a full `installer-linux/test-vm.sh` run (not `--saved`) before
-  anyone puts it on a USB stick. Say in the pull request which hardware you tried a change on, if any; CI has none.
+  anyone puts it on a USB stick; CI runs it too, and a release needs it to pass. Say in the pull request which hardware you tried a change on, if any; CI has none.
 
 ## Releases
 
