@@ -13,7 +13,7 @@
     "@panelkeeper/agent-core": "workspace:*",
     "@panelkeeper/detect": "workspace:*",
     "@panelkeeper/protocol": "workspace:*",
-    "ws": "^8.23.2"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@panelkeeper/simulator": "workspace:*",

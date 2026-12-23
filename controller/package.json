@@ -21,10 +21,10 @@
     "@panelkeeper/detect": "workspace:*",
     "@panelkeeper/protocol": "workspace:*",
     "@panelkeeper/simulator": "workspace:*",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.10.0.tar.gz",
     "qrcode": "^1.5.4",
-    "ws": "^8.23.2"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.6",
