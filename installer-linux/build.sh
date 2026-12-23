@@ -65,8 +65,9 @@ done < "$env_file"
 
 cfg[PK_AGENT_TARBALL]=${cfg[PK_AGENT_TARBALL]:-../agent-linux/dist/panelkeeper-agent-linux-x64.tar.gz}
 cfg[PK_SSH]=${cfg[PK_SSH]:-on}
-required=(PK_HOSTNAME PK_ADMIN_USER PK_ADMIN_SSH_PUBKEY PK_CONTROLLER_URL PK_ENROLLMENT_TOKEN
-  PK_DEVICE_NAME PK_TIMEZONE PK_KEYBOARD)
+required=(PK_HOSTNAME PK_ADMIN_USER PK_CONTROLLER_URL PK_ENROLLMENT_TOKEN PK_DEVICE_NAME PK_TIMEZONE PK_KEYBOARD)
+# With SSH off there is nobody to log in, so no key is needed.
+[ "${cfg[PK_SSH]}" = off ] && [ -z "${cfg[PK_ADMIN_SSH_PUBKEY]:-}" ] || required+=(PK_ADMIN_SSH_PUBKEY)
 # Wi-Fi is all three or none: without it, the tablet uses a network cable only.
 wifi_keys=(PK_WIFI_SSID PK_WIFI_PSK PK_WIFI_COUNTRY)
 wifi=false
@@ -83,12 +84,13 @@ case ${cfg[PK_ADMIN_USER]} in
   root | admin | daemon | bin | sys | sync | games | man | lp | mail | news | uucp | proxy | www-data |     backup | list | irc | nobody | sudo | adm | users | ubuntu | panelkeeper | kiosk | systemd-*)
     die "PK_ADMIN_USER '${cfg[PK_ADMIN_USER]}' is reserved; pick another name" ;;
 esac
-[[ ${cfg[PK_ADMIN_SSH_PUBKEY]} =~ ^(ssh-|ecdsa-|sk-) ]] || die "PK_ADMIN_SSH_PUBKEY doesn't look like a public key"
+[ -z "${cfg[PK_ADMIN_SSH_PUBKEY]:-}" ] || [[ ${cfg[PK_ADMIN_SSH_PUBKEY]} =~ ^(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+/]+=*([[:space:]].*)?$ ]] ||
+  die "PK_ADMIN_SSH_PUBKEY isn't a public key; it is the whole line of a file such as ~/.ssh/id_ed25519.pub"
 [[ ${cfg[PK_SSH]} =~ ^(on|lan|off)$ ]] || die "PK_SSH must be on, lan or off"
 [[ ${cfg[PK_CONTROLLER_URL]} =~ ^https?://[^/]+/?$ ]] || die "PK_CONTROLLER_URL must be like https://panelkeeper.example.com"
 [[ ${cfg[PK_CONTROLLER_URL]} == https://* ]] || $insecure ||
   die "PK_CONTROLLER_URL is http://, so the tablet would send its setup code and credentials unencrypted; use https://, or pass --insecure for a test controller"
-[[ ${cfg[PK_ENROLLMENT_TOKEN]} == pk_enr_* ]] || die "PK_ENROLLMENT_TOKEN must start with pk_enr_"
+[[ ${cfg[PK_ENROLLMENT_TOKEN]} =~ ^pk_enr_[A-Za-z0-9_-]+$ ]] || die "PK_ENROLLMENT_TOKEN must be a setup code, pk_enr_ and then letters and digits: Panels -> Add a panel makes one"
 ! $wifi || [[ ${cfg[PK_WIFI_COUNTRY]} =~ ^[A-Z]{2}$ ]] || die "PK_WIFI_COUNTRY must be a two-letter country code"
 # An IANA name, and one this machine knows if it has the time zone database.
 tz=${cfg[PK_TIMEZONE]}
