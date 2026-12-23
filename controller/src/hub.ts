@@ -15,6 +15,7 @@ import {
   emptyState,
   envelope,
   isKnownCommand,
+  messageBytes,
   parseAgentMessage,
   ulid,
   validateCommandParams,
@@ -171,11 +172,7 @@ export class AgentHub extends EventEmitter {
 
     ws.on('pong', () => (conn.lastPongAt = Date.now()));
     ws.on('message', (data, isBinary) => {
-      const buf = Array.isArray(data)
-        ? Buffer.concat(data)
-        : Buffer.isBuffer(data)
-          ? data
-          : Buffer.from(data);
+      const buf = messageBytes(data);
       if (isBinary) {
         if (conn.hello) this.onFrame(conn, buf);
         return;

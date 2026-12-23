@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
-import WebSocket, { type RawData } from 'ws';
+import WebSocket from 'ws';
+import { messageBytes } from '@panelkeeper/protocol';
 
 interface Pending {
   resolve: (v: unknown) => void;
@@ -51,7 +52,7 @@ export class CdpClient extends EventEmitter {
       ws.once('error', reject);
     });
     this.ws = ws;
-    ws.on('message', (data) => this.onMessage(rawText(data)));
+    ws.on('message', (data) => this.onMessage(messageBytes(data).toString('utf8')));
     ws.on('close', () => {
       if (this.ws !== ws) return;
       this.ws = null;
@@ -113,10 +114,4 @@ export class CdpClient extends EventEmitter {
       this.emit(msg.method, msg.params ?? {});
     }
   }
-}
-
-export function rawText(data: RawData): string {
-  if (Buffer.isBuffer(data)) return data.toString('utf8');
-  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
-  return Buffer.from(data).toString('utf8');
 }

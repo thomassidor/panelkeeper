@@ -17,9 +17,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { AgentCore, isKeyframe } from '@panelkeeper/agent-core';
 import type { PersonDetector } from '@panelkeeper/detect';
-import { FrameKind, type MediaFrame } from '@panelkeeper/protocol';
+import { FrameKind, messageBytes, type MediaFrame } from '@panelkeeper/protocol';
 import { StubController, renderTestPattern } from '@panelkeeper/simulator';
-import { rawText } from '../src/cdp.ts';
 import { LinuxDriver } from '../src/driver.ts';
 import type { Encoder } from '../src/encoder.ts';
 import { Kiosk } from '../src/kiosk.ts';
@@ -98,7 +97,7 @@ class FakeChrome {
         id,
         method,
         params = {},
-      } = JSON.parse(rawText(data)) as {
+      } = JSON.parse(messageBytes(data).toString('utf8')) as {
         id: number;
         method: string;
         params?: Record<string, unknown>;
