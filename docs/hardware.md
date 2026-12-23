@@ -7,7 +7,7 @@ please tell us how yours does with a **Hardware report** issue, whether it works
 
 | Tablet                                    | Platform                                      | Everything works                                                                                                     | Notes                                                                                                                                                               |
 | ----------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dell Venue 11 Pro 7130 (Core i5-4300Y)    | Linux: Ubuntu Server 24.04 from the installer | Wi-Fi (Intel AC 7260), touch, backlight, both cameras with hardware H.264, battery level, charging and health         | The charge limit is set in the BIOS (Power Management → Primary Battery Charge Configuration → Custom). Hung Windows-logo-up, it needs `linux.rotation` 180, and the front camera `rotation` 180 |
+| Dell Venue 11 Pro 7130 (Core i5-4300Y)    | Linux: Ubuntu Server 24.04 from the installer | Wi-Fi (Intel AC 7260), touch, backlight, both cameras with hardware H.264, battery level, charging and health         | Tried with BIOS A28 and Secure Boot on. The charge limit is set in the BIOS (Power Management → Primary Battery Charge Configuration → Custom, such as start 50 %, stop 80 %) and holds under Linux. Hung Windows-logo-up, it needs `linux.rotation` 180, and the front camera `rotation` 180 |
 | Samsung Galaxy Tab A7 10.4 (SM-T500)      | Android 12, stock One UI                      | QR setup, kiosk, screen and brightness, screenshots, both cameras, remote touch and keys, updates | Turn on **Protect battery** (charges to 85 %) in Samsung's settings during maintenance; the app can't. Samsung no longer ships security updates for it |
 
 ## What a tablet needs
@@ -29,6 +29,8 @@ please tell us how yours does with a **Hardware report** issue, whether it works
 
 ## Known limits
 
+- **A tablet that lay flat for long** may say that it has no battery. Leave it on its charger for a
+  while and look again before you give up on the battery; a swollen one must be replaced.
 - **Wi-Fi on Linux tablets:** WPA2 Personal only (WPA2/WPA3 mixed mode works). The installer
   stores the WPA2 key derived from the passphrase, which a WPA3-only network can't use. No
   enterprise (802.1X) Wi-Fi. Android tablets get their Wi-Fi from the QR code as WPA, WEP or open.

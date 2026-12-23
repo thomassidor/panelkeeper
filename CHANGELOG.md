@@ -6,6 +6,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- The guides say how to factory reset a Galaxy Tab A7 from its recovery menu, what to do with a tablet
+  that lay flat for long, and what a Synology NAS must allow to deploy from a container on it.
+
 ## [0.5.2] - 2026-12-23
 
 - Updated: `ws` 8.23.4 and `fastify` 5.12.10, the libraries behind the controller's connections, with

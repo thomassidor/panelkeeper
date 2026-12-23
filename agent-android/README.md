@@ -87,7 +87,9 @@ For each tablet:
    top-left corner of the tablet ask for it, for five minutes in Settings.
 
 Unlike the debug app, this one blocks USB debugging and factory reset from Settings. To get rid of
-it, factory reset from the recovery menu.
+it, factory reset from the recovery menu. On a Galaxy Tab A7: connect it to a computer with a USB
+cable, hold **volume down** and the power button until it restarts, then **volume up** and the power
+button until the menu shows.
 
 ## Emulator test
 

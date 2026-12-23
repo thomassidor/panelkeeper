@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- A picture for a post about something else, such as a dashboard app: docs/promo/README.md -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="promo.css" />
+    <style>
+      .t1 {
+        left: 690px;
+        top: 36px;
+        width: 600px;
+        height: 400px;
+        border-radius: 34px;
+        padding: 24px;
+        transform: perspective(1800px) rotateY(-12deg);
+      }
+      .t1 .screen {
+        background: url(../related/widgetkeeper.jpg) -29.8px -20.9px/611.6px auto no-repeat;
+      }
+      .a {
+        left: 590px;
+        top: 296px;
+        width: 720px;
+        transform: perspective(1800px) rotateY(-6deg);
+      }
+      .brand {
+        gap: 16px;
+        font-size: 40px;
+        letter-spacing: -0.01em;
+        margin-bottom: 30px;
+      }
+      .brand img {
+        width: 62px;
+        height: 62px;
+      }
+      .shelf {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 56px;
+        background: #12313c;
+        box-shadow: 0 -1px 0 rgb(127 231 207 / 0.12);
+      }
+      .foot {
+        bottom: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="glow" style="left: 560px; top: 110px; width: 640px; height: 460px"></div>
+      <div class="tablet t1">
+        <div class="cam"></div>
+        <div class="screen"></div>
+      </div>
+      <div class="window a">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <img src="../../docs/images/panels.png" />
+      </div>
+      <div class="shelf"></div>
+      <div class="text stack" style="top: 112px; width: 500px">
+        <div class="brand"><img src="../../assets/brand/mark-night.svg" />Panelkeeper</div>
+        <h1>Manage your wall tablets from Homey</h1>
+        <p>
+          Show a dashboard on each tablet, dim it, turn it off at night and change its page from
+          Flows. Runs on your own network.
+        </p>
+        <div class="chips">
+          <span class="chip">Linux &amp; Android</span><span class="chip">Homey app</span
+          ><span class="chip">Free &amp; open source</span>
+        </div>
+      </div>
+      <div class="foot"><b>panelkeeper.thomassidor.com</b></div>
+    </div>
+  </body>
+</html>
