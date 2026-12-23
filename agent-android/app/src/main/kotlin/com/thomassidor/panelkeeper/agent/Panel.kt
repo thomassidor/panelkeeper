@@ -68,7 +68,7 @@ object Panel {
     private var unsaved: Pair<String, String>? = null
 
     /** Shows [unsaved], or no status if there's nothing to say. */
-    private fun showUnsaved() = unsaved.let { kiosk.showStatus(it?.first, it?.second.orEmpty()) }
+    private fun showUnsaved() = kiosk.showStatus(unsaved)
 
     /**
      * Starts the agent once the tablet has something to connect with. An agent that is still
@@ -89,16 +89,16 @@ object Panel {
         if (credentials == null && bootstrap == null) {
             if (store.credentialsLost) {
                 kiosk.showStatus(
-                    "Set up again",
-                    "This tablet can't read its saved keys. Remove the panel in the controller, factory reset the tablet, then add it again."
+                    "Set up again" to
+                        "This tablet can't read its saved keys. Remove the panel in the controller, factory reset the tablet, then add it again."
                 )
             } else {
-                kiosk.showStatus("Not set up", "Factory reset the tablet, then scan a setup code from the controller.")
+                kiosk.showStatus("Not set up" to "Factory reset the tablet, then scan a setup code from the controller.")
             }
             return
         }
         enrollingWith = if (credentials == null) bootstrap else null
-        kiosk.showStatus(null, "")
+        kiosk.showStatus(null)
         val listener = object : AgentListener {
             override fun onEnrolled(credentials: Credentials) {
                 // The setup code is spent, so a failure here can't be fixed by trying again: the
@@ -118,9 +118,9 @@ object Panel {
             }
 
             override fun onStatus(status: Status, detail: String) = when (status) {
-                Status.ENROLL_FAILED -> kiosk.showStatus("Setup failed", detail)
-                Status.NOT_REGISTERED -> kiosk.showStatus("Panel not registered", "The controller doesn't know this tablet.")
-                Status.UPDATE_REQUIRED -> kiosk.showStatus("Update required", detail)
+                Status.ENROLL_FAILED -> kiosk.showStatus("Setup failed" to detail)
+                Status.NOT_REGISTERED -> kiosk.showStatus("Panel not registered" to "The controller doesn't know this tablet.")
+                Status.UPDATE_REQUIRED -> kiosk.showStatus("Update required" to detail)
                 else -> showUnsaved()
             }
 
@@ -131,7 +131,7 @@ object Panel {
         // The URL and name only matter for enrolling; after that there are credentials.
         val options = AgentOptions(
             controllerUrl = bootstrap?.controllerUrl.orEmpty(),
-            name = bootstrap?.name ?: "tablet",
+            name = bootstrap?.name.orEmpty(),
             enrollmentToken = bootstrap?.enrollmentToken,
             credentials = credentials,
             config = store.config,

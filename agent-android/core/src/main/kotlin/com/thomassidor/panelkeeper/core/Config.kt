@@ -34,13 +34,13 @@ data class DeviceConfig(
     /** Degrees the picture is turned clockwise from the panel's natural orientation; null = auto-rotate. */
     val rotation: Int?,
     /** Degrees each camera's picture is turned clockwise, by camera id; a missing one isn't turned. */
-    val cameraRotations: Map<String, Int> = emptyMap(),
+    val cameraRotations: Map<String, Int>,
     /** The brightness when it is dark outside (`display.sun`); null = don't follow the sun. */
-    val darkBrightness: Int? = null,
+    val darkBrightness: Int?,
     /** Latitude and longitude in degrees. */
-    val location: Pair<Double, Double>? = null,
+    val location: Pair<Double, Double>?,
     /** The sensor's lux in this room with the lights off and on (`display.light`); null = ignore it. */
-    val roomLight: Pair<Double, Double>? = null,
+    val roomLight: Pair<Double, Double>?,
     val telemetryIntervalS: Int
 )
 

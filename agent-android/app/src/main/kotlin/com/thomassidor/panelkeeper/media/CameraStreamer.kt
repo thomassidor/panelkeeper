@@ -149,10 +149,16 @@ class CameraStreamer(private val context: Context) {
         viewers -= viewer
         if (viewers.isNotEmpty() || openCamera == null) return
         openCamera = null
+        release(ProcessCameraProvider.getInstance(context).get())
+    }
+
+    /**
+     * Turns the camera off. Posted, not waited for: onMain gives up on a busy main thread, and the
+     * camera would stay on. That also puts it after a bind that [open] stopped waiting for.
+     */
+    private fun release(provider: ProcessCameraProvider) {
         analysis = null
         displays.unregisterDisplayListener(screenListener)
-        val provider = ProcessCameraProvider.getInstance(context).get()
-        // Posted, not waited for: onMain gives up on a busy main thread, and the camera would stay on.
         Panel.main.post {
             provider.unbindAll()
             owner.registry.currentState = Lifecycle.State.CREATED
@@ -180,14 +186,8 @@ class CameraStreamer(private val context: Context) {
                 provider.bindToLifecycle(owner, selector, analysis)
             }
         } catch (e: Exception) {
-            this.analysis = null
-            displays.unregisterDisplayListener(screenListener)
-            // onMain gives up after a while. A bind that started anyway would leave the camera on
-            // with nobody watching; this runs after it.
-            Panel.main.post {
-                provider.unbindAll()
-                owner.registry.currentState = Lifecycle.State.CREATED
-            }
+            // A bind that started anyway would leave the camera on with nobody watching.
+            release(provider)
             throw e
         }
         openCamera = id

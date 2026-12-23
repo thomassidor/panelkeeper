@@ -117,7 +117,7 @@ update/Updater.kt             PackageInstaller session (core's Agent downloads a
 BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the kiosk, which starts the service
 ```
 
-`core/` (`com.thomassidor.panelkeeper.core`) holds the agent itself: `Agent.kt` (enrolment, WebSocket, commands), `Config.kt`, `Protocol.kt`, `Commands.kt`, `Driver.kt` (the interface `AndroidDriver` implements), `H264.kt`, `Words.kt` (plain-words page errors), `PinLockout.kt`, `RunPosted.kt`.
+`core/` (`com.thomassidor.panelkeeper.core`) holds the agent itself: `Agent.kt` (enrolment, WebSocket, commands), `Config.kt`, `Protocol.kt`, `Commands.kt`, `BrightnessFollower.kt`, `Driver.kt` (the interface `AndroidDriver` implements), `H264.kt`, `Words.kt` (plain-words page errors), `PinLockout.kt`, `RunPosted.kt`.
 
 - **Screen capture**: `PixelCopy.request(window, bitmap, …)` on the kiosk activity captures the WebView, hardware-accelerated content included, with no consent dialog. When the kiosk isn't in front (maintenance mode), the command fails with `kiosk_not_foreground`.
 - **Screen off**: config `display.offMode`. `black` (the default) shows a black overlay at the lowest brightness, so a touch wakes the panel; the touch that wakes it is swallowed. `off` turns the display off with `lockNow()`, which a touch can't wake on most tablets.

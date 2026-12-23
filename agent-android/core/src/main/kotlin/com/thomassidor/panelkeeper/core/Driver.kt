@@ -43,7 +43,7 @@ interface Driver {
     fun telemetry(): Map<String, Map<String, Any?>>
 
     /** The light on the tablet in lux, or null without a sensor (or before its first reading). */
-    val lightLux: Double? get() = null
+    val lightLux: Double?
 
     /** Platform settings, before [Agent] applies brightness, power and URL. */
     fun applyConfig(config: DeviceConfig)
@@ -62,7 +62,7 @@ interface Driver {
     fun maintenance(minutes: Int): String
 
     /** Whether maintenance mode is on, however it was started. The screen timeout waits meanwhile. */
-    val inMaintenance: Boolean get() = false
+    val inMaintenance: Boolean
 
     /** One JPEG. */
     fun capture(source: MediaSource, options: CaptureOptions): ByteArray
@@ -84,10 +84,10 @@ interface Driver {
      * `input.touch` on the kiosk (capability `input`, protocol Decision 17): one finger; [action] is
      * down, move or up, and [x] and [y] are fractions of the screen picture.
      */
-    fun touch(action: String, x: Double, y: Double): Unit = throw CommandError("not_supported", "no remote touch")
+    fun touch(action: String, x: Double, y: Double)
 
     /** `input.key` on the kiosk: a named key, or text typed into whatever has focus. */
-    fun key(input: KeyInput): Unit = throw CommandError("not_supported", "no remote keys")
+    fun key(input: KeyInput)
 
     /** Called after the result was sent. */
     fun reboot()

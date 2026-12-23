@@ -145,7 +145,7 @@ const test = async (name: string, run: () => Promise<void>) => {
   }
 };
 
-const welcome = `${(await device()).state.kiosk.url}`;
+const welcome = (await device()).state.kiosk.url;
 
 await test('the kiosk is locked', () => until('lock task', locked));
 await test('home and recents stay in the kiosk', async () => {

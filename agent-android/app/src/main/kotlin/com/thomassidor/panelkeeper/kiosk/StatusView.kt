@@ -2,6 +2,7 @@ package com.thomassidor.panelkeeper.kiosk
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
@@ -20,10 +21,10 @@ import kotlin.math.roundToInt
  */
 class StatusView(context: Context) : LinearLayout(context) {
     private val mark = ImageView(context)
-    private val title = text(R.color.pk_text, bold = true)
-    private val detail = text(R.color.pk_muted)
-    private val note = text(R.color.pk_muted).apply { typeface = Typeface.MONOSPACE }
-    private val button = text(R.color.pk_night, bold = true).apply {
+    private val title = context.panelText(R.color.pk_text, bold = true)
+    private val detail = context.panelText(R.color.pk_muted)
+    private val note = context.panelText(R.color.pk_muted).apply { typeface = Typeface.MONOSPACE }
+    private val button = context.panelText(R.color.pk_night, bold = true).apply {
         background = GradientDrawable().apply { setColor(context.getColor(R.color.pk_glow)) }
         isClickable = true
         isFocusable = true
@@ -39,25 +40,19 @@ class StatusView(context: Context) : LinearLayout(context) {
         visibility = View.GONE
     }
 
-    private fun text(color: Int, bold: Boolean = false) = TextView(context).apply {
-        setTextColor(context.getColor(color))
-        gravity = Gravity.CENTER
-        if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-
     /**
      * Shows a message. [lit] is the mark's pane: lit while things are on their way, unlit when
      * something is wrong. [pulsing] pulses it, unless animations are off.
      */
     fun show(
         title: String,
-        detail: String = "",
+        detail: String,
         note: String? = null,
         lit: Boolean = true,
         pulsing: Boolean = false,
         action: Pair<String, () -> Unit>? = null
     ) {
-        val m = min(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels).toFloat()
+        val m = resources.shortSide()
         val dp = resources.displayMetrics.density
         val gap = (m * 0.025f).roundToInt()
         mark.setImageResource(if (lit) R.drawable.mark else R.drawable.mark_offline)
@@ -108,3 +103,13 @@ class StatusView(context: Context) : LinearLayout(context) {
         super.onDetachedFromWindow()
     }
 }
+
+/** Centred text for the panel's own screens. */
+internal fun Context.panelText(color: Int, bold: Boolean = false) = TextView(this).apply {
+    setTextColor(context.getColor(color))
+    gravity = Gravity.CENTER
+    if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+}
+
+/** The screen's shorter side in pixels, which those screens size everything by. */
+internal fun Resources.shortSide(): Float = min(displayMetrics.widthPixels, displayMetrics.heightPixels).toFloat()
