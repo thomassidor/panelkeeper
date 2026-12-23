@@ -90,9 +90,9 @@
             </p>
             <h1>Wall tablets you set up once, then simply look after.</h1>
             <p class="lead">
-              Panelkeeper is self-hosted management for wall-mounted tablets. Kiosk screens you run
-              from a web page and from <a href="https://homey.app">Homey</a>, on your own network,
-              without a cloud service.
+              Panelkeeper turns a tablet into a wall panel that shows your Homey or Home Assistant
+              dashboard, or any web page. You run all of them from one page and from
+              <a href="https://homey.app">Homey</a>, on your own network, without a cloud service.
             </p>
             <div class="row">
               <a class="btn glow" href="#try">Try the demo</a>
@@ -197,8 +197,8 @@
               </svg>
               <h3>Updates signed by you</h3>
               <p>
-                You build and sign the tablets' software and install it from the admin page. A Linux
-                tablet undoes an update that fails by itself.
+                One command signs the tablets' software with keys only you have, and you install it
+                from the admin page. A Linux tablet goes back by itself when an update fails.
               </p>
             </article>
             <article class="card feature">
@@ -475,7 +475,8 @@
             </p>
             <ul class="ticks">
               <li>
-                The screen on and off, its brightness, and buttons to reload the page or restart
+                The screen on and off, its brightness, and buttons to reload the page or go back to
+                the panel's own
               </li>
               <li>Battery level, low battery and charging</li>
               <li>The light in the room, on tablets with a light sensor</li>
@@ -486,19 +487,41 @@
             </ul>
             <div class="flow" aria-label="Flow cards">
               <div>
-                <b>When</b> a person is seen · the panel was touched · it went offline · its page
-                failed to load · its battery dropped below a level · an update failed
+                <b>When</b>
+                <span
+                  >a person is seen · the panel was touched · it went offline · its page failed to
+                  load · its battery dropped below a level · an update failed</span
+                >
               </div>
               <div>
-                <b>And</b> the panel is online · its screen is on · it is charging · its page's
-                address contains a text
+                <b>And</b>
+                <span
+                  >the panel is online · its screen is on · it is charging · its page's address
+                  contains a text</span
+                >
               </div>
               <div>
-                <b>Then</b> show a page, or show one for a few minutes · set the brightness · wake
-                the screen · reload the page · take a photo
+                <b>Then</b>
+                <span
+                  >show a page, or show one for a few minutes · set the brightness · wake the screen
+                  · reload the page · take a photo</span
+                >
               </div>
             </div>
-            <p class="note">In English, Dutch, German and Danish. Needs Homey Pro.</p>
+            <p class="note">
+              Needs Homey Pro. In English, Dutch, German and Danish. The app is in the App Store as
+              a test version, until Homey has reviewed it.
+            </p>
+            <div class="row">
+              <a class="btn plain" href="https://homey.app/a/com.thomassidor.panelkeeper/test/"
+                >Get the Homey app</a
+              >
+              <a
+                class="btn plain"
+                href="https://github.com/thomassidor/panelkeeper/blob/main/homey-app/README.md"
+                >How to connect it</a
+              >
+            </div>
           </div>
           <figure class="homey-shots">
             <img
@@ -534,7 +557,7 @@
               directly, and tablets open no network ports.
             </p>
           </div>
-          <figure class="diagram">
+          <figure class="diagram" tabindex="0" aria-label="Diagram of the parts">
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset="images/architecture-dark.svg" />
               <img
@@ -724,8 +747,8 @@
                 >
               </h3>
               <p>
-                Any web page: a Homey dashboard, Home Assistant. Then connect Homey, if you have
-                one.
+                Any web page: a Homey dashboard, Home Assistant. Then
+                <a href="#homey">connect Homey</a>, if you have one.
               </p>
             </li>
           </ol>
@@ -742,7 +765,67 @@
           </aside>
         </div>
       </section>
-      <section id="related" class="band alt">
+
+      <section id="questions" class="band alt">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Good to know</h2>
+          </div>
+          <div class="grid cols-3 parts">
+            <div>
+              <h3>Do I need a Homey?</h3>
+              <p>
+                No. The admin page works by itself, a panel shows any web page, and there is a
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/03-controller.md#3-rest-api-apiv1-for-homey-app-and-scripts"
+                  >REST API</a
+                >
+                for your own scripts.
+              </p>
+            </div>
+            <div>
+              <h3>What if the controller is off?</h3>
+              <p>
+                The panels keep showing their page and dimming on time. They connect again by
+                themselves when it is back.
+              </p>
+            </div>
+            <div>
+              <h3>Who sees the cameras?</h3>
+              <p>
+                Whoever has your password, or a token you made for an app. The controller keeps no
+                pictures or video, and looks for people only after you turn that on.
+              </p>
+            </div>
+            <div>
+              <h3>Can I look in from away?</h3>
+              <p>
+                Yes, over a VPN to your home, which many routers have built in. Nothing has to be
+                open to the internet.
+              </p>
+            </div>
+            <div>
+              <h3>Can the tablet be a normal one again?</h3>
+              <p>
+                An Android tablet, yes: factory reset it from its recovery menu. For a Linux tablet
+                you install its old system again, so keep a copy if you may want it back.
+              </p>
+            </div>
+            <div>
+              <h3>What if I get stuck?</h3>
+              <p>
+                The guide says
+                <a
+                  href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md#when-something-doesnt-work"
+                  >what to do when something doesn't work</a
+                >. Or <a href="https://github.com/thomassidor/panelkeeper/issues">open an issue</a>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="related" class="band">
         <div class="wrap">
           <div class="sec-head">
             <h2>Works well with</h2>
@@ -824,6 +907,13 @@
           <span>Panelkeeper</span>
         </div>
         <nav aria-label="Project">
+          <a href="https://github.com/thomassidor/panelkeeper/blob/main/docs/getting-started.md"
+            >Getting started</a
+          >
+          <a href="https://github.com/thomassidor/panelkeeper/blob/main/docs/updates.md"
+            >Updating</a
+          >
+          <a href="https://github.com/thomassidor/panelkeeper/blob/main/SECURITY.md">Security</a>
           <a href="https://github.com/thomassidor/panelkeeper">Source</a>
           <a href="https://github.com/thomassidor/panelkeeper/releases">Releases</a>
           <a href="https://github.com/thomassidor/panelkeeper/blob/main/CHANGELOG.md">Changelog</a>

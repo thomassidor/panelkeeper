@@ -7,6 +7,7 @@ import { demoPicture, FakeAgent } from '@panelkeeper/simulator';
 import { buildController } from '../src/app.ts';
 import { hashPassword } from 'keeperkit/auth';
 import { settingsFromEnv } from '../src/settings.ts';
+import { CONTROLLER_VERSION } from '../src/version.ts';
 import { signingKeyFile } from './local-config.ts';
 
 /** Updates signed with your key (`pnpm signing-key`) can be tried here; else a throwaway key. */
@@ -55,6 +56,7 @@ const agents = Array.from({ length: count }, (_, i) => {
     name,
     index: i + 1,
     platform,
+    agentVersion: `${CONTROLLER_VERSION}-sim`,
     camera: i !== 2,
     // Like the Dell Venue 11 Pro: two cameras.
     cameras:

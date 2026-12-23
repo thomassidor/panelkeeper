@@ -74,8 +74,8 @@ all). **Run the [VM test](#test-in-a-vm) before the first stick with a changed b
 Then (method A, the default):
 
 1. In the admin page: **Panels → Add a panel**, type **Linux tablet**, a name, **Show the command**,
-   and open **Building the installer from a checkout instead?** below it. Copy the four `PK_…` values
-   (the setup code is single use and works for 24 hours; it is shown only once).
+   and open **Building the installer from a checkout instead?** below it and choose **Show the values for
+   .env**. Copy the four `PK_…` values (the setup code is single use and works for 24 hours; it is shown only once).
 
 2. Build the agent with its Node runtime (downloads the pinned Node 24 release from nodejs.org once,
    checks its SHA-256):
@@ -128,12 +128,12 @@ sudo usermod -aG kvm $USER        # then restart WSL: wsl --shutdown
 
 It starts a throwaway controller, builds an installer for it, confirms the wipe by holding a key
 (screenshot of the notice in `out/vm/confirm.png`), installs into a QEMU VM over Ethernet, boots
-the result and checks that it comes online, shows the controller's welcome page and can be
-rotated, all within 20 minutes of starting. It ends with `PASS` and a screenshot in
+the result and checks that it comes online within 20 minutes of starting, then that it shows the
+controller's welcome page and can be rotated. It ends with `PASS` and a screenshot in
 `out/vm/screen.png`. `--keep` leaves the VM running
 (`ssh -i ~/.cache/panelkeeper-test-vm/ssh_key -p 2222 pkadmin@127.0.0.1`).
 
-Each full run keeps the system it installed. `--saved` (instead of `--iso`) boots a copy of it and
+Each full run, except with `--no-ssh`, keeps the system it installed. `--saved` (instead of `--iso`) boots a copy of it and
 enrolls it with the new controller, which skips building and installing: minutes faster when you
 work on what comes after the install, such as `./test-vm.sh --saved --update`. It doesn't test
 the installer, so a full run must still pass before a changed installer goes on a USB stick.

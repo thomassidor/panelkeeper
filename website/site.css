@@ -220,6 +220,14 @@ code {
   color: var(--on-brand);
   border-color: rgb(255 255 255 / 0.35);
 }
+.btn.plain {
+  color: var(--accent);
+  border-color: var(--line);
+  background: var(--card);
+}
+.btn.plain:hover {
+  border-color: var(--accent);
+}
 .btn.on-brand:hover {
   border-color: var(--on-brand);
 }
@@ -718,15 +726,14 @@ figcaption {
   font-size: 14px;
 }
 .flow div {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
   border-radius: var(--r-ctl);
   padding: 8px 12px;
   background: var(--card);
-}
-.flow b {
-  display: inline-block;
-  min-width: 44px;
 }
 .homey-shots {
   display: grid;
@@ -756,6 +763,16 @@ figcaption {
 }
 .diagram img {
   margin-inline: auto;
+}
+/* On a phone the diagram keeps a size its words can be read at, and scrolls inside its card. */
+@media (max-width: 700px) {
+  .diagram {
+    overflow-x: auto;
+  }
+  .diagram img {
+    width: 640px;
+    max-width: none;
+  }
 }
 .parts {
   gap: 28px;
@@ -860,7 +877,7 @@ figcaption {
   padding: 0;
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   counter-reset: step;
 }
 .steps li {
@@ -989,7 +1006,7 @@ figcaption {
    Lightkeeper's night purple and lamp light), set in this page's own font. */
 .related {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 20px;
 }
 .rel {

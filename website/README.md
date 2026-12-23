@@ -1,7 +1,8 @@
 # The website
 
-Panelkeeper's one-page website: what it is, how the brightness follows the day, the admin page, the Homey app, how it fits together,
-the tablets it runs on, the demo and the guides. Every guide link goes to the docs on GitHub, so
+Panelkeeper's one-page website: what it is, how the brightness follows the day, the admin page, the
+Homey app, how it fits together, the tablets it runs on, the demo, the way to a first tablet, and
+common questions. Every guide link goes to the docs on GitHub, so
 the site has nothing of its own to keep up to date but this page.
 
 ```sh
@@ -22,8 +23,8 @@ node website/build.ts                       # the published folder, in website/_
   other sites.
 - `test/site.test.ts` checks that every picture, font and section link resolves, that every
   link into the repo points at a file that exists, that the page has no inline script or style
-  (the host's CSP allows only the site's own files), and that every picture but the mark has
-  alt text. A renamed guide fails the test.
+  (the host's CSP allows only the site's own files), that every picture but the mark has alt text,
+  and that the page names this checkout's version. A renamed guide fails the test.
 - `pnpm deploy:website` builds it for its real address and runs your own deploy command on the
   folder. Both are yours, so they go in `deploy/local.env` (gitignored; `PK_LOCAL_ENV` names another
   file) or the environment:

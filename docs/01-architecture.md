@@ -29,6 +29,7 @@ One Docker container, usually on a NAS or small home server.
 - Relays screen and camera frames to viewers (MJPEG over HTTP, JPEG snapshots, RTSP for Homey).
 - Issues enrollment tokens; makes Android provisioning QR codes and Linux installer config.
 - Hosts signed agent updates.
+- Looks for people in the camera pictures of tablets that can't do it themselves (`packages/detect/`).
 - Serves the admin web UI.
 
 ### Linux agent (`agent-linux/`, `installer-linux/`)
@@ -42,9 +43,15 @@ For Android tablets on stock firmware.
 - One APK that is both the **device owner** (Android Enterprise fully managed device) and the kiosk (a full-screen WebView in lock-task mode).
 - Provisioned by a QR code in the setup wizard.
 
+### Tablet tool (`tools/tablets/`)
+- A Docker image that signs the tablets' software with the installation's own keys and uploads it, or builds a Linux tablet's USB installer (`03-controller.md` Decision 41).
+
 ### Homey app (`homey-app/`)
 - Pairs with the controller (URL + API token) and adds each tablet as a Homey device.
 - Gets live state over SSE; sends commands through the REST API.
+
+### Shared packages (`packages/`)
+- `protocol`: the wire protocol's types, JSON Schemas and defaults. `agent-core`: the protocol half of an agent, for the Linux agent and the simulator. `detect`: person detection, for the Linux agent and the controller.
 
 ### Simulator (`tools/simulator/`)
 - Runs N fake agents that speak the real protocol, with fake state, generated screenshots and a test-pattern camera. Used for development, the demo and CI. Drawing runs in a thread of its own, so that simulated tablets don't hold up a controller in the same process; a computer too slow for the frame rate gives fewer pictures.
@@ -65,11 +72,11 @@ A command that changes something config also covers is a temporary override, unl
 ## Network
 
 - Tablets may sit on their own IoT network or VLAN; the controller usually runs on the main LAN.
-- Tablets need only the controller's HTTPS port, which is the reverse proxy's 443. The container listens on `8470/tcp`, which `deploy/docker-compose.yml` publishes on `127.0.0.1` only, for the proxy. Tablets use `8470` directly only in development, with `PK_ALLOW_INSECURE_HTTP=true`.
+- Tablets need only the controller's HTTPS port, which is the reverse proxy's 443. The container listens on `8470/tcp`, which `deploy/docker-compose.yml` publishes on `127.0.0.1` only, for the proxy, and `deploy/https` not at all. Tablets use `8470` directly only in development, with `PK_ALLOW_INSECURE_HTTP=true`.
 - Homey uses the same port, plus the RTSP port (`8554/tcp`) for live video.
 - Agents never accept inbound connections. Chrome's DevTools port binds to `127.0.0.1`.
 - Don't expose the controller's port or the RTSP port to the internet; use a VPN for access from outside.
-- TLS comes from a reverse proxy in front of the container, with a publicly trusted certificate on a name that resolves on the LAN (Decisions 1–3).
+- TLS comes from a reverse proxy in front of the container, with a publicly trusted certificate on a name that resolves on the LAN (Decisions 1–3). `deploy/https` includes one (`03-controller.md` Decision 43).
 
 ### Decisions
 
@@ -82,7 +89,7 @@ A command that changes something config also covers is a temporary override, unl
 3. **Certificate.**
    - It comes from a public CA. Let's Encrypt with the DNS-01 challenge works for an internal-only name: DNS-01 proves the name through the DNS provider's API, with no public record or open port.
    - A wildcard such as `*.home.example.com` covers the controller and later internal apps, and keeps their names out of public Certificate Transparency logs.
-   - Panelkeeper doesn't manage certificates; the reverse proxy does.
+   - The controller doesn't manage certificates; the reverse proxy does, also the one in `deploy/https`.
    - Each tablet stores the controller URL at enrollment, so choose the hostname before enrolling tablets.
 4. **Updates built by CI are a fork's business.** Every installation signs its own updates, so this repository can't publish tablet builds. `.github/workflows/tablet-updates.yml` builds and signs them with keys the fork stores as repository secrets (`PK_SIGNING_KEY`, and for Android `PK_ANDROID_KEYSTORE` and `PK_ANDROID_KEYSTORE_PROPERTIES`), by the same `release:linux` and `release:android` a person runs. It runs only when someone starts it (`workflow_dispatch`): a push or a tag never signs anything, and this repository, which has no keys, never runs it unasked. The keys are written to files for the run only. The `.pkupdate` files are the run's artifacts, not a GitHub Release, because the updates are for one installation. A run with throwaway keys tries the workflow without any secrets.
 
@@ -93,5 +100,5 @@ A command that changes something config also covers is a temporary override, unl
 - **API tokens** for the Homey app and scripts; the admin UI logs in with a password (scrypt) and a session cookie.
 - **Signed updates:** each installation makes its own Ed25519 key (the tablet tool does, or `pnpm signing-key`), kept only where updates are signed. The controller checks every upload against its public half (03-controller.md Decision 20). Linux tablets check again with the public key the installer put in `/opt/panelkeeper/update-key.pem`, and refuse unsigned or mismatched updates. Android tablets rely on Android's own check that an update has the same signing certificate as the installed app.
 - `system.exec` (Linux only) is off unless a device's config allows it.
-- Commands go to an audit log (who, what, when, result). Left out: snapshots and stream start/stop the controller sends for viewers, and remote-touch moves and lifts. Typed text is logged only as its length.
+- An audit log keeps who did what, when and with what result: commands, logins, changed settings, and what is added, removed, uploaded or installed. The start of a live view is in it, for the viewer that started it. Left out: snapshots, the end of a live view, and remote-touch moves and lifts. Typed text is logged only as its length.
 - **Android System WebView** doesn't update on its own: it normally updates through the Play Store, which a fully managed device without a Google account doesn't use, and provisioning disables non-essential system apps. A factory reset also rolls it back to the version in the firmware. Kiosk pages must render in the tablet's firmware WebView, and the WebView's security fixes stop with the firmware's.

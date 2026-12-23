@@ -36,8 +36,18 @@ the PATH (Android SDK platform-tools).
    address, the token, and a name for the tablet: letters, digits, `.`, `_` and `-`, no spaces).
    Set `ADB` if `adb` isn't on the PATH.
 
-This needs no uploaded Android app, and the debug app also accepts a plain `http://` controller,
-such as `pnpm demo`. `scripts/dev-remove.sh` undoes it.
+The debug app also accepts a plain `http://` controller, such as `pnpm demo`.
+`scripts/dev-remove.sh` undoes it.
+
+**Add a panel** only makes a code once the controller has an Android app, which this debug app isn't.
+On a controller without one, such as the demo, make the code with an API token (the demo prints one;
+else **Settings → Homey and other apps**) and take the `token` from the answer:
+
+```sh
+curl https://panelkeeper.example.com/api/v1/enrollment-tokens \
+  -H 'Authorization: Bearer <API token>' -H 'Content-Type: application/json' \
+  -d '{"label":"kitchen","platform":"android"}'
+```
 
 ## Set a tablet up by QR code
 
@@ -48,7 +58,8 @@ app. There are two ways to put it there, once and for each release:
 - **The Docker command** that **Add a panel** and **Updates** show: it signs the released app with your
   own key and uploads it ([docs/updates.md](../docs/updates.md)).
 - **Build it from a checkout**: `pnpm signing-key` and `pnpm android-key` make your keys, if you have
-  none, and `pnpm release:android` the `.pkupdate` file to upload on **Updates**. Try a change on the
+  none, and `pnpm release:android` the `.pkupdate` file to upload on **Updates** (it refuses
+  uncommitted changes). Try a change on the
   emulator first (below): Android can't go back to the old version, so a release that can't connect
   needs a factory reset.
 
@@ -70,9 +81,9 @@ For each tablet:
 3. Tap the same spot on the tablet's first (welcome) screen six times, and scan the code. The
    tablet joins the Wi-Fi, downloads the app from your controller, sets it up as device owner and
    shows up online.
-4. In the controller, open the panel and choose **More → Maintenance mode for 10 min**, which lets
-   you leave the kiosk for that long. On a Samsung tablet, turn on **Protect battery** in Settings:
-   the app can't. If you set a maintenance PIN in the panel's **Settings**, seven quick taps in the
+4. In the controller, open the panel and choose **More → Maintenance mode for 10 min**, which opens
+   Android's Settings and lets you leave the kiosk for that long. On a Samsung tablet, turn on **Protect battery** in Settings:
+   the app can't. If you set a maintenance PIN (6 to 12 digits) in the panel's **Settings**, seven quick taps in the
    top-left corner of the tablet ask for it, for five minutes in Settings.
 
 Unlike the debug app, this one blocks USB debugging and factory reset from Settings. To get rid of
@@ -87,6 +98,8 @@ debug build. The top of the file says how to run it. It needs:
 - an emulator image without Google Play (the test uses `su`), running as `emulator-…`;
 - a camera in the emulator for the camera steps (start it with `-camera-front emulated` and a
   window), or expect those steps to fail;
+- `ffmpeg` on the PATH for the live video steps, and an image that has Google's dialer for the
+  hidden apps step, or expect those to fail;
 - `PK_DEMO_DEVICES=0` for the demo, or the test may pick the demo's simulated Android tablet;
   the emulator reaches the demo at `PK_PUBLIC_URL=http://10.0.2.2:8470`.
 

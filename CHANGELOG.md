@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- The documentation is checked against the code again. Trying the Android app over USB from the demo
+  has steps that work, *Getting started* says where the Homey app is, and `deploy/README.md` how to add
+  a setting to the Compose file with HTTPS.
+- The website says how to get the Homey app and answers common questions, and its diagram can be read on
+  a phone. It no longer says that you build the tablets' software yourself.
+- `pnpm demo`'s tablets report this version instead of 0.2.0.
+
 ## [0.5.0] - 2026-12-23
 
 Setting Panelkeeper up takes about half the steps it did, and no developer tools. Existing
@@ -43,8 +50,8 @@ force.
     message about a *device*.
   - A time picked in Settings is saved also if the page is closed or reloaded within the second.
 - Linux tablets:
-  - A camera, battery or touchscreen that turns up after the agent started is found: within a minute,
-    without a restart. The same goes for a touch reader that stopped.
+  - A camera, battery or touchscreen that turns up after the agent started is found within five
+    minutes, without a restart. The same goes for a touch reader that stopped.
   - The tablet's own status page shows the panel's name after it was renamed, instead of the one it was
     set up with.
   - A brightness that couldn't be set is tried again after 30 seconds, not only when it changes.
