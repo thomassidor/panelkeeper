@@ -166,6 +166,89 @@ describe('admin UI files (docs/design.md)', () => {
     expect(document.title).toBe('Updates · Panelkeeper');
   });
 
+  // The browser can't do this: it goes back before the page is drawn, when there is nothing to scroll.
+  it('opens a page at its top, and goes back to where the one before was left', async () => {
+    const router = js.slice(
+      js.indexOf('/** The page in front: what to stop'),
+      js.indexOf("document.addEventListener('click', (ev) => {\n  const a = ev.target"),
+    );
+    const popstate = js.slice(
+      js.indexOf('// A change of the hash alone'),
+      js.indexOf('// Pages write times, so the clock'),
+    );
+    const window = { scrollY: 0, height: 0 };
+    const location = { pathname: '/' };
+    const entries: { path: string; state: unknown }[] = [{ path: '/', state: null }];
+    let at = 0;
+    let onPop = (_ev: { state: unknown }) => {};
+    const seen: string[] = [];
+    const scrollTo = (_x: number, y: number) => (window.scrollY = Math.min(y, window.height));
+    const draw = (page: string, height: number) => {
+      window.height = height;
+      scrollTo(0, window.scrollY);
+      seen.push(`${page} drawn`);
+    };
+    let done = Promise.resolve();
+    const { navigate } = runInNewContext(`${router}\n${popstate}\n({ navigate })`, {
+      location,
+      document: { title: '', querySelectorAll: () => [] },
+      window: {
+        addEventListener: (_type: string, listener: typeof onPop) => (onPop = listener),
+        get scrollY() {
+          return window.scrollY;
+        },
+        scrollTo,
+      },
+      history: {
+        pushState: (state: unknown, _title: string, path: string) => {
+          entries.splice(++at, Infinity, { path, state });
+          location.pathname = path;
+        },
+        replaceState: (state: unknown) => (entries[at]!.state = state),
+      },
+      main: { replaceChildren: (page: string, height: number) => draw(page, height) },
+      // The list is drawn empty and gets its cards later, a panel's page is drawn after an answer.
+      devicesPage: ({ main }: { main: { replaceChildren: (...a: unknown[]) => void } }) =>
+        (done = (async () => {
+          main.replaceChildren('list', 0);
+          await Promise.resolve();
+          window.height = 2000;
+        })()),
+      devicePage: (
+        _id: string,
+        { main }: { main: { replaceChildren: (...a: unknown[]) => void } },
+      ) =>
+        (done = (async () => {
+          await Promise.resolve();
+          seen.push(`list at ${window.scrollY}`);
+          main.replaceChildren('panel', 1000);
+          seen.push(`panel at ${window.scrollY}`);
+        })()),
+    }) as { navigate: (path: string) => void };
+    const settled = async () => {
+      await done;
+      await new Promise((r) => setImmediate(r));
+    };
+    const go = async (by: number) => {
+      at += by;
+      location.pathname = entries[at]!.path;
+      onPop({ state: entries[at]!.state });
+      await settled();
+    };
+
+    window.height = 2000;
+    window.scrollY = 900;
+    navigate('/devices/dev1');
+    await settled();
+    // The list stays where it is until the panel's page takes its place.
+    expect(seen).toEqual(['list at 900', 'panel drawn', 'panel at 0']);
+    scrollTo(0, 400);
+    await go(-1);
+    expect(window.scrollY).toBe(900);
+    await go(1);
+    expect(window.scrollY).toBe(0);
+  });
+
   // Panels report every few seconds. A card that is drawn again loses the keyboard focus, and a click
   // on it, so it has to be the same element with other text.
   it('updates the cards of the panels in place', () => {
