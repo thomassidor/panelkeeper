@@ -230,7 +230,7 @@ export class AgentHub extends EventEmitter {
       return;
     }
     const previous = this.connections.get(conn.deviceId);
-    if (previous && previous !== conn) {
+    if (previous) {
       // The agent dropped that connection's streams and commands; end them here too, but
       // don't announce the device offline: it is back already.
       this.endSession(previous, false);
@@ -356,12 +356,12 @@ export class AgentHub extends EventEmitter {
   }
 
   /** Sends the stored desired config, if the device is online, and tells listeners it changed. */
-  pushConfig(deviceId: string): boolean {
+  pushConfig(deviceId: string): void {
     const row = this.store.getConfig(deviceId);
-    if (!row) return false;
+    if (!row) return;
     this.emit('config', deviceId);
     const config = this.named(deviceId, row.config);
-    return this.send(deviceId, { type: 'config', configVersion: row.version, config });
+    this.send(deviceId, { type: 'config', configVersion: row.version, config });
   }
 
   /** The config with the device's name now: the stored one has the name from its enrollment. */
@@ -369,20 +369,21 @@ export class AgentHub extends EventEmitter {
     return { ...config, name: this.store.getDevice(deviceId)?.name ?? config.name };
   }
 
-  sendKeepalive(deviceId: string, streamId: string): boolean {
-    return this.send(deviceId, { type: 'stream.keepalive', streamId });
+  sendKeepalive(deviceId: string, streamId: string): void {
+    this.send(deviceId, { type: 'stream.keepalive', streamId });
   }
 
   /**
    * Sends a command and waits for its `result`. Throws `HttpError` for problems the controller
    * detects (unknown device, bad params, missing capability, offline, timeout); agent-side
-   * failures come back as `{ ok: false }`.
+   * failures come back as `{ ok: false }`. `actor` is who sent it, for the audit log; null keeps
+   * it out of the log.
    */
   async command(
     deviceId: string,
     name: string,
     params: Record<string, unknown>,
-    opts: { timeoutMs?: number; actor: string; audit?: boolean },
+    opts: { timeoutMs?: number; actor: string | null },
   ): Promise<CommandOutcome> {
     const device = this.store.getDevice(deviceId);
     if (!device || device.revokedAt) throw new HttpError(404, 'not_found', 'no such device');
@@ -410,8 +411,8 @@ export class AgentHub extends EventEmitter {
       failure = err instanceof HttpError ? err : new HttpError(500, 'failed', String(err));
       throw failure;
     } finally {
-      const audited = opts.audit === false ? null : auditParams(name, params);
-      if (audited) {
+      const audited = auditParams(name, params);
+      if (audited && opts.actor !== null) {
         this.store.audit({
           actor: opts.actor,
           deviceId,

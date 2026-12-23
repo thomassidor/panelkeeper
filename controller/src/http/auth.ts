@@ -14,15 +14,14 @@ import { HttpError } from '../errors.ts';
 import type { Settings } from '../settings.ts';
 import type { Store } from '../store.ts';
 
-export const SESSION_COOKIE = 'pk_session';
+const SESSION_COOKIE = 'pk_session';
 const SESSION_DAYS = 30;
 /** Marks a browser that has logged in before, so strangers' wrong passwords don't hold it up. */
 const KNOWN_COOKIE = 'pk_known';
 
 /** Who is calling: the admin (browser session) or an API token. Recorded in the audit log. */
 export type Actor =
-  | { kind: 'admin'; name: 'admin'; session: string }
-  | { kind: 'api'; name: string; tokenId: string };
+  { kind: 'admin'; session: string } | { kind: 'api'; name: string; tokenId: string };
 
 export function actorName(a: Actor): string {
   return a.kind === 'admin' ? 'admin' : `api:${a.name}`;
@@ -144,7 +143,7 @@ export class Auth {
     if (session) {
       if (!this.sameOrigin(req))
         throw new HttpError(403, 'forbidden', 'cross-origin request rejected');
-      return { kind: 'admin', name: 'admin', session };
+      return { kind: 'admin', session };
     }
     throw new HttpError(401, 'unauthorized', 'missing credentials');
   }

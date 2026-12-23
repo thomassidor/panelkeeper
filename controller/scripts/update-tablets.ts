@@ -13,14 +13,14 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { askHidden, localSetting, repo, signingKeyFile } from './local-config.ts';
+import type { Platform } from '@panelkeeper/protocol';
+import { askHidden, controllerUrl, repo, signingKeyFile } from './local-config.ts';
 import {
   PLATFORMS,
   choosePlatforms,
   listDevices,
   platformName,
   pushUpdate,
-  type Platform,
 } from './push-update.ts';
 
 const tokenFile = join(dirname(signingKeyFile()), 'controller-token');
@@ -77,15 +77,12 @@ function build(platform: Platform): Buffer {
 
 const start = Date.now();
 try {
-  const controller = localSetting('PK_CONTROLLER_URL', '--controller', values.controller).replace(
-    /\/+$/,
-    '',
-  );
+  const controller = controllerUrl(values.controller);
   const token = existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : await askToken();
   const only = PLATFORMS.filter((p) => values[p]);
   const plan = choosePlatforms(await listDevices(controller, token), {
     names: values.device,
-    only: only.length ? [...only] : undefined,
+    only: only.length ? only : undefined,
   });
 
   // One platform failing doesn't stop the next.

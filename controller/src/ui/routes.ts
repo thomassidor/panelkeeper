@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Controller } from '../app.ts';
+import { HttpError } from '../errors.ts';
 
 const STATIC_DIR = new URL('./static/', import.meta.url);
 const TYPES: Record<string, string> = {
@@ -39,10 +40,9 @@ function page(
   reply: FastifyReply,
   title: string,
   body: string,
-  { status = 200, plain = '' }: { status?: number; plain?: '' | 'brand' | 'night' } = {},
+  plain: '' | 'brand' | 'night' = '',
 ): FastifyReply {
   return reply
-    .code(status)
     .header('content-security-policy', CSP)
     .header('x-content-type-options', 'nosniff')
     .header('referrer-policy', 'same-origin')
@@ -63,8 +63,7 @@ const MARK = `<img src="/ui/mark.svg" alt="">`;
 export function registerUi(app: FastifyInstance, c: Controller): void {
   const sendAsset = (path: string, reply: FastifyReply) => {
     const asset = assets[path];
-    if (!asset)
-      return reply.code(404).send({ error: { code: 'not_found', message: 'no such asset' } });
+    if (!asset) throw new HttpError(404, 'not_found', 'no such asset');
     return reply.type(asset.type).header('cache-control', 'no-cache').send(asset.body);
   };
   app.get('/ui/:file', (req: FastifyRequest<{ Params: { file: string } }>, reply) =>
@@ -104,7 +103,7 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
       reply,
       'Log in · Panelkeeper',
       loginForm(error ? `<p class="error">${error}</p>` : ''),
-      { plain: 'brand' },
+      'brand',
     );
   });
 
@@ -135,7 +134,7 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
       reply,
       'Panelkeeper',
       `<main class="login card"><h1>${MARK}Panel ready</h1><p>This tablet is added. Choose what it shows from the Panelkeeper admin page or from Homey.</p></main>`,
-      { plain: 'night' },
+      'night',
     ),
   );
 }

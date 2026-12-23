@@ -1,6 +1,6 @@
 import {
-  FrameKind,
   StreamDefaults,
+  frameKindOf,
   mediaId,
   type MediaFrame,
   type MediaSource,
@@ -18,15 +18,12 @@ export interface SnapshotOptions {
   cameraId?: string;
 }
 
-export type Codec = 'jpeg' | 'h264';
+type Codec = 'jpeg' | 'h264';
 
-export interface StreamOptions {
+export interface StreamOptions extends SnapshotOptions {
   /** `h264` needs a device with `camera.h264`. Default: `jpeg`. */
   codec?: Codec;
   fps?: number;
-  maxWidth?: number;
-  quality?: number;
-  cameraId?: string;
 }
 
 /** A JPEG, or a picture of H.264. */
@@ -80,9 +77,9 @@ export class MediaRelay {
   }
 
   private onFrame(deviceId: string, frame: MediaFrame): void {
-    const source = frame.kind === FrameKind.Screen ? 'screen' : 'camera';
     const stream = [...this.streams.values()].find(
-      (s) => s.streamId === frame.id && s.deviceId === deviceId && s.source === source,
+      (s) =>
+        s.streamId === frame.id && s.deviceId === deviceId && frameKindOf(s.source) === frame.kind,
     );
     if (stream) {
       stream.lastFrameAt = Date.now();
@@ -111,16 +108,14 @@ export class MediaRelay {
 
   // ------------------------------------------------------------------ snapshots
 
-  async snapshot(deviceId: string, source: MediaSource, opts: SnapshotOptions, actor: string) {
+  async snapshot(deviceId: string, source: MediaSource, opts: SnapshotOptions) {
     const cacheKey = `${deviceId}/${source}/${opts.maxWidth ?? ''}/${opts.quality ?? ''}/${opts.cameraId ?? ''}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expires > Date.now()) return cached;
     const running = this.inflight.get(cacheKey);
     if (running) return running;
 
-    const p = this.capture(deviceId, source, opts, actor).finally(() =>
-      this.inflight.delete(cacheKey),
-    );
+    const p = this.capture(deviceId, source, opts).finally(() => this.inflight.delete(cacheKey));
     this.inflight.set(cacheKey, p);
     const shot = await p;
     // Drop what has expired, or the cache keeps one picture per size and quality ever asked for.
@@ -133,22 +128,17 @@ export class MediaRelay {
     return shot;
   }
 
-  private async capture(
-    deviceId: string,
-    source: MediaSource,
-    opts: SnapshotOptions,
-    actor: string,
-  ) {
+  private async capture(deviceId: string, source: MediaSource, opts: SnapshotOptions) {
     const name = source === 'screen' ? 'screen.capture' : 'camera.snapshot';
     const params: Record<string, unknown> = {};
     if (opts.maxWidth !== undefined) params.maxWidth = opts.maxWidth;
     if (opts.quality !== undefined) params.quality = opts.quality;
     if (source === 'camera' && opts.cameraId !== undefined) params.cameraId = opts.cameraId;
-    // Snapshots are polled (Homey, thumbnails); keep them out of the audit log.
     this.capturing.set(deviceId, (this.capturing.get(deviceId) ?? 0) + 1);
     let res;
     try {
-      res = await this.hub.command(deviceId, name, params, { actor, audit: false });
+      // Snapshots are polled (Homey, thumbnails); keep them out of the audit log.
+      res = await this.hub.command(deviceId, name, params, { actor: null });
     } finally {
       const left = this.capturing.get(deviceId)! - 1;
       if (left > 0) this.capturing.set(deviceId, left);
@@ -262,7 +252,7 @@ export class MediaRelay {
     if (tellAgent && this.hub.isOnline(s.deviceId)) {
       const name = s.source === 'screen' ? 'screen.stream.stop' : 'camera.stream.stop';
       this.hub
-        .command(s.deviceId, name, { streamId: s.streamId }, { actor: 'controller', audit: false })
+        .command(s.deviceId, name, { streamId: s.streamId }, { actor: null })
         .catch((err: unknown) => this.log.debug({ err: String(err) }, 'stream stop failed'));
     }
   }

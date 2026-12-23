@@ -16,7 +16,7 @@ export interface Settings {
   /** Allow plain-HTTP public URLs (development only). */
   allowInsecureHttp: boolean;
   /** Fastify's `trustProxy`: false, a number of proxy hops, or the proxies' addresses (Decision 34). */
-  trustProxy: boolean | number | string;
+  trustProxy: false | number | string;
   logLevel: string;
   /** Directory for the SQLite DB and other state. `:memory:` keeps everything in memory (tests). */
   dataDir: string;
@@ -78,7 +78,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
  * `true` means one proxy: the client is the address that proxy saw, the right-most entry of
  * `X-Forwarded-For`. Fastify's own `true` takes the left-most, which the client writes itself.
  */
-function trustProxyFromEnv(value: string | undefined): boolean | number | string {
+function trustProxyFromEnv(value: string | undefined): false | number | string {
   const v = (value ?? '').trim();
   if (v === '' || v === 'false') return false;
   if (v === 'true') return 1;

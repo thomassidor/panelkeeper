@@ -43,7 +43,7 @@ describe('media relay one-shot frames', () => {
   it('keeps only a few frames per device while a capture waits', async () => {
     const hub = fakeHub();
     const relay = new MediaRelay(hub as unknown as AgentHub, settings, log);
-    const shot = relay.snapshot('dev1', 'screen', {}, 'test');
+    const shot = relay.snapshot('dev1', 'screen', {});
     for (let i = 0; i < 50; i++) hub.emit('frame', 'dev1', frame(`f${i}`));
     expect(held(relay)).toBeLessThanOrEqual(4);
     hub.emit('frame', 'dev1', frame('real', 8));
@@ -91,7 +91,7 @@ describe('media relay snapshot cache', () => {
     const hub = fakeHub();
     const relay = new MediaRelay(hub as unknown as AgentHub, settings, log);
     for (let width = 100; width < 110; width++) {
-      const shot = relay.snapshot('dev1', 'screen', { maxWidth: width }, 'test');
+      const shot = relay.snapshot('dev1', 'screen', { maxWidth: width });
       hub.emit('frame', 'dev1', frame(`w${width}`));
       hub.answer!({ mediaId: `w${width}` });
       await shot;
