@@ -142,7 +142,8 @@ Open the panel from the **Panels** page, and on its **Settings** tab type the ad
 should show: a Homey dashboard, Home Assistant, any web page. The tablet changes within seconds. You
 are done; hang it on the wall.
 
-The same tab has the brightness, a night schedule, zoom, rotation and more. Each setting saves as you
+The same tab has the brightness, zoom, rotation and more. Under **Brightness**, let the panel follow the
+sun, and if it has a light sensor the lamps in its room, or set hours of your own. Each setting saves as you
 change it, and a tablet that is off gets it when it comes back.
 
 <img src="images/panel-settings.png" alt="A panel's Settings tab: a list of sections on the left, and settings as rows with the control on the right" width="720">
@@ -163,14 +164,16 @@ your home (many routers have one built in). **Don't forward port 443 or 8554 fro
 
 ## Connect Homey (optional)
 
-Install the Panelkeeper app on Homey ([homey-app/README.md](../homey-app/README.md)). In the admin
-page, **Settings → Homey and other apps**, make a token and copy the address shown there:
+You need a Homey Pro. Install the
+[Panelkeeper app](https://homey.app/a/com.thomassidor.panelkeeper/test/) on it; the App Store has it as
+a test version, until Homey has reviewed it. In the admin page, **Settings → Homey and other apps**, make a token and copy the address shown there:
 
 <img src="images/settings.png" alt="The Settings page: General, with the clock; Homey and other apps, with the address to copy, a token name field and Create token" width="720">
 
 Enter both in the Homey app's settings (**Test and save**), then add the tablets as devices
 (**Devices → + → Panelkeeper → Panel**). They get an on/off switch for the screen, dimming, battery
-and charging, pictures and live video, and a motion sensor when person detection is on.
+and charging, pictures and live video, and a motion sensor when person detection is on. What else it
+does, and its Flow cards: [homey-app/README.md](../homey-app/README.md).
 
 ## Update it
 
@@ -186,7 +189,7 @@ releases. For 0.6 and later, read the [changelog](../CHANGELOG.md), then change 
 
 **The tablets**, after the controller: on **Updates → Get the tablet software**, show the command and
 run it in the folder with `panelkeeper-keys`. It uploads what belongs to your controller's version;
-choose **Install** there and pick the panels. More about it, and what happens when an update goes
+choose **Install…** at it and pick the panels. More about it, and what happens when an update goes
 wrong: [updates.md](updates.md).
 
 <img src="images/updates.png" alt="The Updates page: a notice that one panel doesn't run the newest update, Get the tablet software with Show the command, uploaded updates with Install and Delete, and recent installs" width="720">

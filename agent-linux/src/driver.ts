@@ -131,7 +131,7 @@ export class LinuxDriver implements AgentDriver {
   }
 
   // Hardware can turn up after the agent started: its driver loads late, or it is on USB. So each
-  // status report, once a minute, looks again (Decision 38).
+  // reading of the telemetry looks again (Decision 38).
 
   /** Takes the cameras there are now as the ones to report. */
   private async lookForCameras(): Promise<void> {

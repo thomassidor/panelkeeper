@@ -116,6 +116,10 @@ a warning when requests carry the header but the setting is off.
 
 ## Settings reference
 
+With `docker-compose.yml` these go in `controller.env`. The `https` Compose file passes on `PK_TIMEZONE`,
+`PK_LOCATION` and `PK_RTSP_ALLOW` from its `.env`, and sets `PK_PUBLIC_URL`, `PK_TRUST_PROXY` and
+`PK_RTSP_PORT` itself: add any other one under `environment:` in that file.
+
 | Variable                 | Default              | What it does                                                                                  |
 | ------------------------ | -------------------- | --------------------------------------------------------------------------------------------- |
 | `PK_PUBLIC_URL`          | required             | The `https://` address tablets, browsers and Homey use                                        |
@@ -167,7 +171,7 @@ docker compose restart panelkeeper
 docker compose logs panelkeeper      # a new one-time code
 ```
 
-**In the settings instead.** With `PK_ADMIN_PASSWORD_HASH` in `controller.env`, that password counts
+**In the settings instead.** With `PK_ADMIN_PASSWORD_HASH` in the settings, that password counts
 and the browser can't change it. `docker compose exec panelkeeper hash-password` asks for a password
 and prints the line; `docker compose up -d` applies it (`restart` doesn't read the file again). Remove
 the line to go over to the browser: the next start shows a one-time code.

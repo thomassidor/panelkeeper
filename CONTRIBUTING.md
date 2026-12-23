@@ -31,6 +31,8 @@ The other parts need more:
 | Android app | JDK 17+, the Android SDK (`agent-android/README.md`) | `cd agent-android && ./gradlew :core:test ktlintCheck :app:assembleDebug` |
 | Homey app | the Homey CLI (`npm i -g homey`) | `cd homey-app && homey app validate --level publish` |
 | Controller image | Docker | `docker build -t panelkeeper .`, then `controller/scripts/smoke-test-image.sh panelkeeper` |
+| Tablet tool image | Docker, and what the Android app needs | `tools/tablets/software.sh`, the `docker build` at the top of `tools/tablets/Dockerfile`, then `tools/tablets/smoke-test.sh` |
+| Website | nothing more | `pnpm site` shows it at http://127.0.0.1:8480 ([website/README.md](website/README.md)) |
 
 ## How the project is organised
 
@@ -58,7 +60,8 @@ The other parts need more:
 - Devices only connect out to the controller; don't add network ports on them (localhost is
   fine). Remote commands (`system.exec`) stay off unless a device's config turns them on.
 - An installer change must pass a full `installer-linux/test-vm.sh` run (not `--saved`) before
-  anyone puts it on a USB stick; CI runs it too, and a release needs it to pass. Say in the pull request which hardware you tried a change on, if any; CI has none.
+  anyone puts it on a USB stick; CI runs it too, and a release needs it to pass.
+- Say in the pull request which hardware you tried a change on, if any; CI has none.
 
 ## Releases
 
@@ -68,18 +71,24 @@ All components share one version. To release one, a maintainer:
    `homey-app/.homeycompose/app.json` (then runs `homey app validate` to regenerate `app.json`),
    `controller/src/version.ts`, `agent-linux/src/version.ts` and `baseVersion` in
    `agent-android/app/build.gradle.kts`. Runs `pnpm --filter @panelkeeper/agent-linux update-node`
-   too, so the Linux agent bundles the newest Node 24 release.
-2. Moves the changes under a new heading `## [0.3.0] - <date>` in `CHANGELOG.md`, and adds its
-   `[0.3.0]: …/releases/tag/v0.3.0` link at the bottom.
-3. Tags the merged commit (`git tag v0.3.0 && git push origin v0.3.0`). The release workflow stops
+   too, so the Linux agent bundles the newest Node 24 release. For a new minor version, also changes
+   the image tags in `deploy/docker-compose.yml` and `deploy/https/docker-compose.yml`, the version in
+   the README's status note and on the website (a test fails until they agree), and where
+   `docs/getting-started.md` and `deploy/README.md` name it.
+2. Moves the changes under a new heading `## [0.6.0] - <date>` in `CHANGELOG.md`, and adds its
+   `[0.6.0]: …/releases/tag/v0.6.0` link at the bottom.
+3. Tags the merged commit (`git tag v0.6.0 && git push origin v0.6.0`). The release workflow stops
    unless `controller/src/version.ts` and a `CHANGELOG.md` heading say that version; then it tests
    the controller image and the tablet tool on amd64 and arm64, installs the Linux installer in a VM,
    publishes both images, and makes the GitHub Release from the changelog. That takes about 20
-   minutes. The tool builds with the Ubuntu ISO in `installer-linux/ubuntu-iso.sha256`: Ubuntu removes
-   an older one some time after a new point release, so take the newest line of its `SHA256SUMS`. The image's `:0.3` and `:latest` tags and GitHub's *Latest* mark only move to a higher
-   version than the published ones, so a patch for an older version can be released at any time. GitHub runs the workflow as it is in
-   the tagged commit: a patch that branches off 0.4.3 or earlier first needs `release.yml` and
-   `.github/scripts/release-tags.sh` from `main`, or it does move them back.
+   minutes.
+   - The tool builds with the Ubuntu ISO in `installer-linux/ubuntu-iso.sha256`. Ubuntu removes an
+     older one some time after a new point release, so take the newest line of its `SHA256SUMS`.
+   - The images' `:0.6` and `:latest` tags and GitHub's *Latest* mark only move to a higher version
+     than the published ones, so a patch for an older version can be released at any time.
+   - GitHub runs the workflow as it is in the tagged commit: a patch that branches off 0.4.3 or
+     earlier first needs `release.yml` and `.github/scripts/release-tags.sh` from `main`, or it does
+     move them back.
 4. Publishes the Homey app with `homey app publish`, after adding what's new for Homey users to
    `homey-app/.homeychangelog.json` under the version.
 

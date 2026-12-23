@@ -33,14 +33,16 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 - There is no default password. A new controller shows a one-time code in its log, and only who has it
   can choose the admin password (`docs/03-controller.md`, Decision 40). The code lasts until the
   controller restarts, and wrong ones are limited like wrong passwords.
-- The admin password is stored as a scrypt hash, in the database or in `PK_ADMIN_PASSWORD_HASH`. Only a few logins
-  are checked at once, and every wrong password makes that address wait longer. Guesses from many
-  addresses together are slowed to one every 30 seconds, without holding up a browser that has
-  logged in before (Decision 25). Sessions are kept in
-  memory, with `HttpOnly`, `SameSite=Strict` cookies; changes from another origin are refused.
+- The admin password is stored as a scrypt hash, in the database or in `PK_ADMIN_PASSWORD_HASH`. Only
+  a few logins are checked at once, and every wrong password makes that address wait longer. Guesses
+  from many addresses together are slowed to one every 30 seconds, without holding up a browser that
+  has logged in before (Decision 25). Sessions are kept in memory, with `HttpOnly`, `SameSite=Strict` cookies; changes from another origin are refused.
 - API tokens and device secrets are stored as hashes. Treat an API token like the admin password
   minus remote commands: whoever has it can see your cameras and use your tablets' screens.
-- Enrollment tokens expire after 24 hours (or a time you choose) and after their number of uses.
+- Camera and screen pictures pass through the controller and are not stored there. Looking for people
+  in them happens on the tablet or the controller, only once you turn it on
+  (`docs/03-controller.md`, Decision 24).
+- Setup codes (enrollment tokens) expire after 24 hours (or a time you choose) and after their number of uses.
   An installer USB stick, and `panelkeeper-installer.iso`, hold one, and your Wi-Fi key: keep them
   safe, and wipe them once the tablet is set up.
 - The code in a tablet command from the admin page works once, for a day, and only for what the command
@@ -67,8 +69,8 @@ can install software on them.
 ## The tablets
 
 - **Linux:** the kiosk runs as its own unprivileged user. The admin account set at install logs
-  in over SSH with your key only (no password; without a key SSH is off); `PK_SSH=lan` at install limits that to private
-  addresses, and `off` turns SSH off. Remote commands are off unless the device's config turns
+  in over SSH with your key only (no password; without a key SSH is off); `PK_SSH=lan` at install
+  limits that to private addresses, and `off` turns SSH off. Remote commands are off unless the device's config turns
   them on, and running them as root also needs a sudoers file you install by hand
   (`docs/04-agent-linux.md`, Decision 36).
 - **Android:** the app is the tablet's device owner. Release builds turn off factory reset from

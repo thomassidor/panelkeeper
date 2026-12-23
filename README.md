@@ -6,8 +6,8 @@
 
 <p align="center">
   <strong>Self-hosted management for wall-mounted tablets.</strong><br>
-  Kiosk screens you set up once, then run from a web page and from <a href="https://homey.app">Homey</a>,<br>
-  on your own network, without a cloud service.
+  Turn a tablet into a wall panel for your Homey or Home Assistant dashboard, or any web page.<br>
+  Run them all from one page and from <a href="https://homey.app">Homey</a>, on your own network, without a cloud service.
 </p>
 
 <p align="center">
@@ -37,20 +37,21 @@
     </td>
     <td width="50%" valign="top">
       <strong>See and control every tablet</strong><br>
-      What it shows, brightness and a night schedule, battery and Wi-Fi, its screen live, remote
-      touch and keys, its cameras.
+      What it shows, battery and Wi-Fi, its screen live, remote touch and keys, its cameras. The
+      brightness follows the sun, the lamps in the room and your own hours.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <strong>Made for Homey</strong><br>
-      Tablets become Homey devices with Flow cards, camera pictures or live video, and a motion
-      sensor from person detection on the tablet's camera.
+      <a href="homey-app/README.md">The Homey app</a> makes each tablet a device with Flow cards,
+      camera pictures or live video, a dashboard widget, and a motion sensor from person detection on
+      the tablet's camera.
     </td>
     <td valign="top">
       <strong>Signed updates</strong><br>
-      Signed with your own keys, installed from the admin page. Linux tablets undo an update that
-      fails by themselves.
+      One command signs them with your own keys; you install them from the admin page. A Linux tablet
+      goes back by itself when an update fails.
     </td>
   </tr>
 </table>
@@ -121,6 +122,9 @@ reverse proxy of your own, or on a Synology NAS: [deploy/README.md](deploy/READM
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Set it up                                    | [Getting started](docs/getting-started.md)                                                       |
 | Know which tablets work                      | [Hardware](docs/hardware.md)                                                                     |
+| Update the controller and the tablets        | [Getting started → Update it](docs/getting-started.md#update-it), [Updating the tablets](docs/updates.md) |
+| Connect Homey                                | [The Homey app](homey-app/README.md)                                                             |
+| Use your own reverse proxy, or a Synology NAS | [Running the controller](deploy/README.md), [Synology](deploy/synology.md)                      |
 | Fix something that doesn't work              | [Getting started → When something doesn't work](docs/getting-started.md#when-something-doesnt-work) |
 | Script it, or connect something else         | [The REST API](docs/03-controller.md#3-rest-api-apiv1-for-homey-app-and-scripts)                 |
 | Understand how it works                      | The design, below                                                                                |

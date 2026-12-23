@@ -52,7 +52,7 @@ Response `201`:
 ```
 Neither agent uses `artifactPublicKey`: Linux tablets get the key from the installer, Android ones rely on the APK's signature (§7).
 
-Errors: `400 invalid_request` (the body doesn't match the schema), `401 invalid_token` (unknown token, or a token for the other platform), `410 token_expired_or_used`. Every non-2xx HTTP response from the controller has this body:
+Errors: `400 invalid_request` (the body doesn't match the schema), `401 invalid_token` (unknown token, or a token for the other platform), `410 token_expired_or_used`, `409 no_signing_key` (the controller has no update key any more). Every non-2xx HTTP response from the controller has this body:
 <!-- example: http-error -->
 ```json
 { "error": { "code": "token_expired_or_used", "message": "Enrollment token has expired" } }
@@ -99,7 +99,7 @@ For 4003 and 4010 both agents say so on the panel until the controller accepts t
   "cameras": [{ "id": "front", "label": "Integrated Webcam", "maxWidth": 1280 }],
   "display": { "width": 1920, "height": 1080 } }
 ```
-An agent reports only the capabilities that work on this device (no `camera` without a camera). `cameras` is `[]` when there are none; `display` is `null` if unknown.
+An agent reports only the capabilities that work on this device (no `camera` without a camera). `cameras` is `[]` when there are none; `display` is `null` if unknown. The capabilities there are: `KNOWN_CAPABILITIES` in `packages/protocol/src/schemas/common.ts`.
 
 ### `state` (full) and `state.patch` (partial)
 A full `state` on connect and every 5 min; a `state.patch` on any change, debounced 250 ms.
@@ -143,7 +143,7 @@ Known events and their `data`:
 | `touch` | `{}`: someone touched the panel (Homey's "someone is using the panel"). At most one per 10 s |
 | `kiosk.error` | `{ url: string \| null, message }` |
 | `kiosk.loaded` | `{ url, title: string \| null }` |
-| `person` | `{ cameraId, present, score }`: someone came into view of the watched camera (`present: true`), or nobody has been seen for 10 s (`false`). `score` (0–1) is how sure the last sighting was. Only with `camera.detect`, while `detection.cameraId` names a camera |
+| `person` | `{ cameraId, present, score }`: someone came into view of the watched camera (`present: true`), or nobody has been seen for 10 s, or the watching stopped (`false`). `score` (0–1) is how sure the last sighting was. Only with `camera.detect`, while `detection.cameraId` names a camera and `detection.where` isn't `"controller"` |
 | `agent.updating` | `{ version }` |
 | `agent.updateFailed` | `{ version, error }`: an update was refused, or undone after it was installed (§7) |
 | `agent.log` | `{ level: "debug" \| "info" \| "warn" \| "error", message }`. The controller and admin UI handle it, but no agent sends it yet |
@@ -187,7 +187,7 @@ Agents ignore the other platform's section.
 |---|---|---|
 | `name` | The panel's name | see below |
 | `kiosk.url` | The page the kiosk shows: `http:`, `https:` or `about:blank` (Decision 18) | see below |
-| `kiosk.reloadOnErrorS` | Seconds before a page that failed to load is tried again, at most 86400 | `30` |
+| `kiosk.reloadOnErrorS` | Seconds before a page that failed to load is tried again, `0` = never, at most 86400 | `30` |
 | `kiosk.zoom` | Page zoom, 0.25–5 | `1` |
 | `kiosk.userAgentSuffix` | Added to the browser's user agent, after a space | `"Panelkeeper"` |
 | `display.brightness` | Brightness outside the schedule, 0–100; with `display.sun.follow`, the one in daylight | `70` |
@@ -217,7 +217,7 @@ Agents ignore the other platform's section.
 | `linux.chargeLimit` | Battery charge threshold, 50–100 %, written only where the kernel offers `charge_control_end_threshold` | `80` |
 | `telemetryIntervalS` | Seconds between readings of the battery, network and system values, 10–86400 | `300` |
 
-The defaults are `DEFAULT_CONFIG` in `packages/protocol`, except four that enrollment sets: `name` (the name in the request, else the setup code's label, else the device ID), `timezone` (the controller's `PK_TIMEZONE`), `location` (its `PK_LOCATION`, else `null`) and `kiosk.url` (the controller's `<PK_PUBLIC_URL>/welcome` page).
+The defaults are `DEFAULT_CONFIG` in `packages/protocol`, except four that enrollment sets: `name` (the name in the request, else the setup code's label), `timezone` (the controller's `PK_TIMEZONE`), `location` (its `PK_LOCATION`, else `null`) and `kiosk.url` (the controller's `<PK_PUBLIC_URL>/welcome` page).
 
 ### `cmd`
 <!-- example: controller-message -->
@@ -280,7 +280,7 @@ bytes 25–   : payload: a JPEG, or one picture of H.264 in a stream started wit
 
 - Agents drop frames (never queue them) while the socket buffers more than 1 MB: the latest frame wins.
 - H.264 is a byte stream with start codes (Annex B), one picture per frame, without B-frames. The first picture is a keyframe, and there is another at least every 2 s; each comes with its SPS and PPS. The buffer limit is 256 KB instead of 1 MB, and after dropping a picture the agent drops everything up to the next keyframe.
-- Default stream settings: 5 fps, maxWidth 1280, quality 70.
+- Defaults: maxWidth 1280 and quality 70, filled in by the agent. `fps` is required; the controller asks for 5 unless a viewer wants another rate. `maxWidth` is 16–7680.
 
 ## 7. OTA update flow
 

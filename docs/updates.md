@@ -105,9 +105,9 @@ pnpm release:linux
 builds the agent and the tablet's system files from the checked-out commit and writes
 `agent-linux/dist/panelkeeper-linux-<version>.pkupdate`, signed with `secrets/signing.key`
 (`PK_SIGNING_KEY` points elsewhere). It refuses uncommitted changes, unless `--allow-dirty`. The
-version is the agent's version and the commit, such as `0.3.0-1a2b3c4`.
+version is the agent's version and the commit, such as `0.5.0-1a2b3c4`.
 
-Then, in the admin page, open **Updates** and choose the file under **Upload an update**. It
+Then, in the admin page, open **Updates** and choose the file under **Or upload an update you built**. It
 uploads at once, and a dialog asks which panels to install it on (those not already on it are
 ticked): **Install**. Tablets that are offline get it when they come back. An update that is
 already uploaded has an **Install…** button under **Uploaded updates**.

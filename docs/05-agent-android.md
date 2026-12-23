@@ -22,9 +22,11 @@ sequenceDiagram
     T->>T: check the APK's certificate against the checksum, install it
     T->>A: GET_PROVISIONING_MODE, ADMIN_POLICY_COMPLIANCE (admin extras)
     Note over A: device owner now; saves controller URL, setup code, name
+    A->>A: apply the policies that need no config (§2), start the kiosk
     A->>C: enroll with the setup code
     C-->>A: device id and secret
-    A->>A: apply policies (§2), start the kiosk
+    C->>A: config
+    A->>A: apply the rest of §2, show the page
 ```
 
 The payload:
@@ -47,7 +49,7 @@ The payload:
 - `LEAVE_ALL_SYSTEM_APPS_ENABLED: false` makes Android disable the non-essential system apps: the main "strip it down" step.
 - The Wi-Fi fields are left out when no Wi-Fi is given (a wired tablet). Security is `WPA`, `WEP` or `NONE`. The password goes only into the QR code; the controller never stores it.
 - The checksum comes from the last uploaded APK (Decision 11).
-- The tablet downloads the APK before it can reach anything but the QR code's Wi-Fi, so the controller must serve it over HTTPS with a publicly trusted certificate, or provisioning fails (`01-architecture.md` Decisions 1–3). The page warns when the controller's address isn't HTTPS or no APK is uploaded.
+- The tablet downloads the APK before it can reach anything but the QR code's Wi-Fi, so the controller must serve it over HTTPS with a publicly trusted certificate, or provisioning fails (`01-architecture.md` Decisions 1–3). The page warns when the controller's address isn't HTTPS. While no APK is uploaded, it shows the tablet tool's command instead of the form (`03-controller.md` Decision 41).
 - `admin/ProvisioningActivity.kt` answers both steps Android 10 and later ask for; `AdminReceiver.onProfileProvisioningComplete` also saves the extras.
 
 ### ADB (development)
@@ -74,7 +76,7 @@ The step-by-step guide for both ways is [agent-android/README.md](../agent-andro
 | Screen rotation | Kiosk activity's `requestedOrientation` from config `android.rotation`; `auto` leaves it to the tablet's auto-rotate (Decision 17) |
 | Stay awake on charger | `setGlobalSetting(STAY_ON_WHILE_PLUGGED_IN, AC|USB|WIRELESS)` |
 | Auto-grant permissions | `setPermissionGrantState` for CAMERA, POST_NOTIFICATIONS |
-| Hide extra apps | `setApplicationHidden` for `config.android.hiddenPackages` (reversible; Decision 23) |
+| Hide extra apps | `setApplicationHidden` for `config.android.hiddenPackages` (reversible; Decision 23), never Panelkeeper itself, Settings, the system UI or the WebView |
 | OS update window | `setSystemUpdatePolicy(createWindowedInstallPolicy(…))` from `updates.osWindow` |
 | Block tampering | `addUserRestriction` DISALLOW_ADD_USER and DISALLOW_MOUNT_PHYSICAL_MEDIA always; DISALLOW_FACTORY_RESET, DISALLOW_SAFE_BOOT and DISALLOW_DEBUGGING_FEATURES in release builds only (Decision 5) |
 | Time zone | `setTimeZone` from config `timezone`, with `setAutoTimeZoneEnabled(false)` first: Android ignores the one it is given while it finds the time zone itself |
@@ -83,10 +85,10 @@ The step-by-step guide for both ways is [agent-android/README.md](../agent-andro
 
 **Maintenance mode** leaves lock task for a while, so someone can use Android's Settings. Two ways in:
 
-- From the controller: command `kiosk.maintenance { minutes }`. A panel's **More** menu in the admin UI sends it as "Maintenance mode for 10 min".
+- From the controller: command `kiosk.maintenance { minutes }` (1–60). A panel's **More** menu in the admin UI sends it as "Maintenance mode for 10 min".
 - On the tablet: 7 taps in the top-left corner (64 dp square) within 3 s, then the PIN from config `android.maintenancePin` (Decision 6) → 5 min. Without a PIN in the config, the taps do nothing.
 
-Maintenance turns the screen on and opens the status bar (Decision 22).
+Maintenance turns the screen on, and opens the status bar and Android's Settings (Decision 22).
 
 ## 3. App structure
 
@@ -119,7 +121,7 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 
 `core/` (`com.thomassidor.panelkeeper.core`) holds the agent itself: `Agent.kt` (enrolment, WebSocket, commands), `Config.kt`, `Protocol.kt`, `Commands.kt`, `BrightnessFollower.kt`, `Driver.kt` (the interface `AndroidDriver` implements), `H264.kt`, `Words.kt` (plain-words page errors), `PinLockout.kt`, `RunPosted.kt`.
 
-- **Screen capture**: `PixelCopy.request(window, bitmap, …)` on the kiosk activity captures the WebView, hardware-accelerated content included, with no consent dialog. When the kiosk isn't in front (maintenance mode), the command fails with `kiosk_not_foreground`.
+- **Screen capture**: `PixelCopy.request(window, bitmap, …)` on the kiosk activity captures the WebView, hardware-accelerated content included, with no consent dialog. When the kiosk isn't in front (maintenance mode), the command fails (code `failed`, message `kiosk_not_foreground`).
 - **Screen off**: config `display.offMode`. `black` (the default) shows a black overlay at the lowest brightness, so a touch wakes the panel; the touch that wakes it is swallowed. `off` turns the display off with `lockNow()`, which a touch can't wake on most tablets.
 - **Updates**: a `PackageInstaller` session with the downloaded APK, without a prompt as device owner. After `MY_PACKAGE_REPLACED` the app starts the kiosk and service again. If Android refuses the APK (another certificate, an older version), the agent sends `agent.updateFailed` with Android's reason and keeps running (Decisions 14–15).
 
@@ -127,21 +129,21 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 
 - The tablet tool (`03-controller.md` Decision 41) has each release's app unsigned, and signs it with a key it makes in `panelkeeper-keys`. From a checkout:
 - `pnpm android-key` makes the release signing key once: `agent-android/secrets/release.jks` and `agent-android/keystore.properties`, both gitignored (`keystore.properties.example` is committed). Back them up: Android only updates an app with one signed by the same key.
-- `pnpm release:android` builds the release APK, signed with that key, and wraps it in a signed `panelkeeper-android-<version>.pkupdate` (Ed25519, with `secrets/signing.key` from `pnpm signing-key`; `03-controller.md` Decision 19) for upload to the controller.
+- `pnpm release:android` builds the release APK, signed with that key, and wraps it in a signed `panelkeeper-android-<version>.pkupdate` (Ed25519, with `secrets/signing.key` from `pnpm signing-key`; `03-controller.md` Decision 19) for upload to the controller. It refuses uncommitted changes.
 
 ## 5. Tests
 
-- JUnit tests in `core` need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers and state diffs; `H264Test` keyframe handling; `WordsTest` the plain-words page errors; `PinLockoutTest` the PIN lockout; `RunPostedTest` how the app waits for its main thread. CI runs `./gradlew :core:test`, ktlint and a debug build: on every push to main, and on pull requests that change `agent-android/` or something else it is built from (the list is in `.github/workflows/ci.yml`, job `changes`).
+- JUnit tests in `core` need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers, state diffs, the config, the brightness plan and rotation; `H264Test` keyframe handling; `WordsTest` the plain-words page errors; `PinLockoutTest` the PIN lockout; `RunPostedTest` how the app waits for its main thread. CI runs `./gradlew :core:test`, ktlint and a debug build: on every push to main, and on pull requests that change `agent-android/` or something else it is built from (the list is in `.github/workflows/ci.yml`, job `changes`).
 - `agent-android/scripts/emulator-test.ts` drives a debug build on an emulator through a throwaway controller (`pnpm demo`, enrolled by `dev-provision.sh`): config, commands, screenshots, cameras, maintenance, reboot, and with `UPDATE=` an update through the controller (Decisions 12, 15). It runs by hand, not in CI, and never on a real tablet.
 
 ### Decisions
 
 1. **Two Gradle modules.** `core` is the protocol in plain Kotlin, a port of `packages/agent-core`, tested without Android. `app` is everything that touches the tablet.
 2. **Secrets are encrypted with an Android Keystore key directly**, about 25 lines, instead of with EncryptedSharedPreferences, which is deprecated.
-3. **The service type is `systemExempted|camera`**, not `dataSync`. Android 15 stops `dataSync` services after 6 hours a day and doesn't let them start at boot. `systemExempted` is meant for device owners.
+3. **The service type is `systemExempted|camera`**, not `dataSync`. Android 15 stops `dataSync` services after 6 hours a day and doesn't let them start at boot. `systemExempted` is meant for device owners. Android before 14 doesn't have it: there the service runs as `camera`.
 4. **`targetSdk` is 36, not 37.** Android 17 puts the local network, and so the controller, behind a permission for apps that target it.
 5. **Debug builds are `testOnly`** and leave factory reset, safe boot and debugging alone, so a trial on a real tablet can be undone over USB. They may also use a plain-HTTP controller. Release builds do neither.
-6. **`android.maintenancePin` is `pbkdf2:<iterations>:<base64 salt>:<base64 SHA-256 hash>`**, made by `hash-pin`. Five wrong PINs block the prompt for 5 minutes.
+6. **`android.maintenancePin` is `pbkdf2:<iterations>:<base64 salt>:<base64 SHA-256 hash>`**, made in the browser when the PIN is set in the panel's **Settings**, or by `hash-pin`. A PIN has 6 to 12 digits. Five wrong PINs block the prompt for 5 minutes.
 7. **One camera at a time.** Asking for the other one meanwhile answers `busy`.
 8. **`network.ssid` is usually `null`**: Android only tells apps that have location access. `cpuTempC` is always `null`.
 9. **`agent.update` is reported only by a device owner that isn't `testOnly`.** Android installs `testOnly` apps only from adb, so debug builds can't update themselves. `-PtestOnly=false` builds one that can, for the emulator test; its device owner can't be removed without wiping the emulator. Tablets set up with the first 0.1.0 release builds don't report it and need one more factory reset.
