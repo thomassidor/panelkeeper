@@ -12,15 +12,15 @@ const Rotation = [
 export const ScheduleEntry = Type.Object({ from: ClockTime, to: ClockTime, brightness: Percent });
 export type ScheduleEntry = Static<typeof ScheduleEntry>;
 
+/** Timings in seconds stop at a day: Node runs a timer longer than 2^31 ms after 1 ms. */
+const DAY_S = 86_400;
+
 /**
  * Full desired config. The controller always sends the complete merged object (defaults in
  * `DEFAULT_CONFIG`), so every field is required, except ones added later, which are optional so
  * that agents still accept configs from an older controller. Agents ignore sections for other platforms and
  * unknown fields.
  */
-/** Timings in seconds stop at a day: Node runs a timer longer than 2^31 ms after 1 ms. */
-const DAY_S = 86_400;
-
 export const DeviceConfig = Type.Object(
   {
     name: Type.String({ minLength: 1 }),

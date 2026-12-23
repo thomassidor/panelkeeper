@@ -62,7 +62,7 @@ if [ ! -x "$tools/ffmpeg/ffmpeg" ]; then
   echo "installing ffmpeg"
   rm -rf "$tools/ffmpeg" "$tools/ffmpeg.tmp" && mkdir "$tools/ffmpeg.tmp"
   fetch https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz |
-    tar -xJ --strip-components=1 -C "$tools/ffmpeg.tmp" --wildcards '*/ffmpeg' '*/ffprobe'
+    tar -xJ --strip-components=1 -C "$tools/ffmpeg.tmp" --wildcards '*/ffmpeg'
   mv "$tools/ffmpeg.tmp" "$tools/ffmpeg"
 fi
 

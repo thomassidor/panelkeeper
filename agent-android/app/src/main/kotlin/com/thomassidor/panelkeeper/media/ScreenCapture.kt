@@ -17,7 +17,7 @@ class ScreenCapture {
 
     fun capture(options: CaptureOptions): ByteArray {
         val (window, size) = Panel.onMain {
-            val w = checkNotNull(Panel.kiosk.visibleWindow) { "kiosk_not_foreground" }
+            val w = Panel.kiosk.visibleWindow
             w to (w.decorView.width to w.decorView.height)
         }
         check(size.first > 0 && size.second > 0) { "kiosk_not_foreground" }

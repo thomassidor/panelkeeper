@@ -31,6 +31,11 @@ export function localSetting(name: string, flag: string, value?: string): string
   throw new Error(`needs ${flag}, or ${name} in the environment or in ${path}`);
 }
 
+/** The controller's address: the `--controller` flag, or `PK_CONTROLLER_URL`. */
+export function controllerUrl(flag?: string): string {
+  return localSetting('PK_CONTROLLER_URL', '--controller', flag).replace(/\/+$/, '');
+}
+
 /**
  * Where the update signing key is: `PK_SIGNING_KEY`, or `secrets/signing.key` in the repository.
  * The same as agent-linux/scripts/update-key.ts, which this project can't import.

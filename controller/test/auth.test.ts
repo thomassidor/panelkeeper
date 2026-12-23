@@ -15,20 +15,21 @@ let env: TestEnv;
 let clock = Date.now();
 let creds: { deviceId: string; deviceSecret: string; wsUrl: string };
 
-beforeAll(async () => {
-  env = await startEnv({}, { now: () => clock });
-  const token = await env.enrollToken('linux');
-  const res = await fetch(`${env.url}/agent/enroll`, {
+const enroll = (token: string, platform = 'linux') =>
+  fetch(`${env.url}/agent/enroll`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       enrollmentToken: token,
-      platform: 'linux',
-      hardware: { manufacturer: null, model: 'Test', serial: null },
+      platform,
+      hardware: { manufacturer: null, model: null, serial: null },
       agentVersion: '0.0.0',
-      name: 'raw',
     }),
   });
+
+beforeAll(async () => {
+  env = await startEnv({}, { now: () => clock });
+  const res = await enroll(await env.enrollToken());
   expect(res.status).toBe(201);
   creds = (await res.json()) as typeof creds;
 });
@@ -132,18 +133,7 @@ describe('agent websocket', () => {
   });
 
   it('closes with 4003 when the panel was removed before its hello arrived', async () => {
-    const token = await env.enrollToken('linux');
-    const enrolled = await fetch(`${env.url}/agent/enroll`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        enrollmentToken: token,
-        platform: 'linux',
-        hardware: { manufacturer: null, model: 'Test', serial: null },
-        agentVersion: '0.0.0',
-        name: 'removed',
-      }),
-    });
+    const enrolled = await enroll(await env.enrollToken());
     const other = (await enrolled.json()) as typeof creds;
     const admin = await env.admin(); // before connecting: a login takes as long as the hello may
     const ws = new WebSocket(other.wsUrl, {
@@ -181,18 +171,6 @@ describe('agent websocket', () => {
 });
 
 describe('enrollment', () => {
-  const enroll = (token: string, platform = 'linux') =>
-    fetch(`${env.url}/agent/enroll`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        enrollmentToken: token,
-        platform,
-        hardware: { manufacturer: null, model: null, serial: null },
-        agentVersion: '0',
-      }),
-    });
-
   it('refuses unknown tokens, the wrong platform, used tokens and malformed bodies', async () => {
     expect((await enroll('pk_enr_nope')).status).toBe(401);
     const android = await env.enrollToken('android');

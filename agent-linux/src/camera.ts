@@ -335,7 +335,7 @@ const FROM_PIPE = [
  * ffmpeg filters that turn a picture `degrees` clockwise, ahead of the others, so that `maxWidth`
  * is the width of the turned picture (`04-agent-linux.md` Decision 27).
  */
-export function turn(degrees: number): string {
+function turn(degrees: number): string {
   if (degrees === 90) return 'transpose=clock,';
   if (degrees === 180) return 'hflip,vflip,';
   if (degrees === 270) return 'transpose=cclock,';

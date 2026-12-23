@@ -85,10 +85,7 @@ describe('GET /devices/:id', () => {
   });
 
   it('includes the recent events and when someone was last seen', async () => {
-    const agent = env.agent(1, { enrollmentToken: await env.enrollToken() });
-    const config = new Promise((r) => agent.once('config', r));
-    await agent.start();
-    await config;
+    const agent = await env.started();
     const id = agent.deviceId!;
     const seen = env.c.bus.publish(event(id, 'person', { present: true }));
 

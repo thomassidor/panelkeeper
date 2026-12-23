@@ -12,6 +12,7 @@ import {
   decodeMediaFrame,
   envelope,
   formatIssues,
+  messageBytes,
   parseAgentMessage,
   ulid,
   validateCommandResult,
@@ -50,13 +51,10 @@ interface PendingCommand {
 }
 
 export interface StubControllerOptions {
-  port?: number;
-  host?: string;
   /** Override protocol timings (tests use short ones). */
   helloTimeoutMs?: number;
   /** How often to ping agents, as a real controller does; 0 = never. */
   pingIntervalMs?: number;
-  log?: (line: string) => void;
 }
 
 export class StubController extends EventEmitter {
@@ -86,16 +84,12 @@ export class StubController extends EventEmitter {
   }
 
   async listen(): Promise<string> {
-    await new Promise<void>((resolve) =>
-      this.server.listen(this.opts.port ?? 0, this.opts.host ?? '127.0.0.1', resolve),
-    );
+    await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve));
     return this.url;
   }
 
   get url(): string {
-    const addr = this.server.address() as AddressInfo;
-    const host = addr.family === 'IPv6' ? `[${addr.address}]` : addr.address;
-    return `http://${host}:${addr.port}`;
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
   }
 
   async close(): Promise<void> {
@@ -257,7 +251,6 @@ export class StubController extends EventEmitter {
       messages: [],
       frames: [],
     });
-    this.log(`enrolled ${devName} as ${id}`);
     const host = req.headers.host ?? new URL(this.url).host;
     json(res, 201, {
       deviceId: id,
@@ -289,7 +282,7 @@ export class StubController extends EventEmitter {
     const pinger = pingMs > 0 ? setInterval(() => ws.ping(), pingMs) : null;
 
     ws.on('message', (data, isBinary) => {
-      const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
+      const buf = messageBytes(data);
       if (isBinary) {
         try {
           const frame = decodeMediaFrame(buf);
@@ -322,7 +315,6 @@ export class StubController extends EventEmitter {
         if (dev.ws && dev.ws !== ws) dev.ws.close(CloseCode.Replaced, 'replaced');
         dev.ws = ws;
         dev.hello = msg;
-        this.log(`${dev.name} online (agent ${msg.agentVersion})`);
         this.sendTo(dev, { type: 'config', configVersion: dev.configVersion, config: dev.config });
       }
       dev.messages.push(msg);
@@ -333,10 +325,7 @@ export class StubController extends EventEmitter {
     ws.on('close', () => {
       clearTimeout(helloTimer);
       if (pinger) clearInterval(pinger);
-      if (dev.ws === ws) {
-        dev.ws = null;
-        this.log(`${dev.name} offline`);
-      }
+      if (dev.ws === ws) dev.ws = null;
     });
   }
 
@@ -365,10 +354,6 @@ export class StubController extends EventEmitter {
     const dev = this.devices.get(id);
     if (!dev) throw new Error(`unknown device ${id}`);
     return dev;
-  }
-
-  private log(line: string): void {
-    this.opts.log?.(`[stub] ${line}`);
   }
 }
 

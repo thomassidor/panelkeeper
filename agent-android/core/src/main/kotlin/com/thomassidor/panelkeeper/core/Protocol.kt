@@ -204,7 +204,7 @@ private fun askedFor(config: DeviceConfig, at: Instant): Pair<Double, ScheduleEn
  * The brightness the config asks for, averaged over the last [FADE_MINUTES] so that it fades. The
  * same as packages/protocol `brightnessPlan`, which explains it; both pass the same examples.
  */
-fun brightnessPlan(config: DeviceConfig, now: Instant = Instant.now()): BrightnessPlan {
+fun brightnessPlan(config: DeviceConfig, now: Instant): BrightnessPlan {
     fun before(minutes: Int) = askedFor(config, now.minusSeconds(minutes * 60L))
     val (value, window) = before(0)
     val sum = value + (1 until FADE_MINUTES).sumOf { before(it).first }

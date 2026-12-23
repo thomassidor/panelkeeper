@@ -375,7 +375,7 @@ kiosk_ok || die "kiosk not back on its page after the file:// test"
 sleep 30
 screenshot "$work/screen.png" && say "VM display: out/vm/screen.png"
 
-# Rotation: the kiosk must come back turned, not crash (cage did: 04-agent-linux.md Decision 24).
+# Rotation: the kiosk must come back turned, not crash (cage did: 04-agent-linux.md Decision 26).
 kiosk_restarts() { vm_ssh 'systemctl show -P NRestarts panelkeeper-kiosk'; }
 restarts=$(kiosk_restarts)
 api -X PATCH -d '{"linux":{"rotation":"90"}}' "http://127.0.0.1:$port/api/v1/devices/$online/config" >/dev/null

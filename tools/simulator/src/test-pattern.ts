@@ -47,8 +47,8 @@ class Canvas {
     }
   }
 
-  /** Draws text with the 3×5 font, `scale` pixels per font pixel. Returns the width drawn. */
-  text(str: string, x: number, y: number, scale: number, color: Rgb): number {
+  /** Draws text with the 3×5 font, `scale` pixels per font pixel. */
+  text(str: string, x: number, y: number, scale: number, color: Rgb): void {
     let cx = x;
     for (const ch of str.toUpperCase()) {
       const glyph = FONT[ch] ?? FONT[' ']!;
@@ -59,7 +59,6 @@ class Canvas {
       });
       cx += 4 * scale;
     }
-    return cx - x;
   }
 
   /** Multiplies every pixel by `factor` (0–1) to show the simulated brightness. */

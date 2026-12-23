@@ -18,8 +18,8 @@ devices(id PK, name, platform, model, serial, created_at, last_seen_at, revoked_
         secret_hash, agent_version, protocol, capabilities JSON, hello JSON)
 device_state(device_id PK FK, state JSON, updated_at)
 device_config(device_id PK FK, version INT, config JSON, updated_at, applied_version INT, apply_errors JSON)
-enrollment_tokens(token_hash PK, created_at, expires_at, max_uses, use_count, used_at, used_by_device_id, label, platform)
-api_tokens(id PK, name, token_hash, created_at, last_used_at, revoked_at)
+tokens(id PK, kind, name, scope, subject, token_hash, created_at, created_by, expires_at, max_uses, use_count,
+       last_used_at, revoked_at, used_by_device_id)
 artifacts(id PK, platform, version, filename, sha256, signature, size, uploaded_at, deleted_at)
 deployments(id PK, artifact_id FK, device_id FK, status, created_at, finished_at, error)
 audit_log(id PK, ts, actor, device_id, action, params JSON, result JSON)
@@ -33,7 +33,7 @@ Auth: `Authorization: Bearer pk_api_…`, or the admin UI's session cookie. A fe
 
 | Method & path | Purpose |
 |---|---|
-| `GET /info` | `version`, `protocol`, `publicUrl`, `wsUrl`, `defaultTimezone`, `artifactPublicKey`, `androidSignatureChecksum` (empty until an Android app is uploaded), `clock` |
+| `GET /info` | `version`, `protocol`, `publicUrl`, `wsUrl`, `defaultTimezone`, `defaultLocation`, `artifactPublicKey`, `androidSignatureChecksum` (empty until an Android app is uploaded), `clock` |
 | `PATCH /settings` | `{ clock }`: `auto`, `12h` or `24h`, how the admin page writes times (admin session only, Decision 38). Audited |
 | `GET /devices` | List devices with online flag, capabilities, latest state |
 | `GET /devices/:id` | One device incl. config and state, its `recentEvents` (newest first, in the shape `GET /events` sends them plus `type`) and `lastPersonAt` (Decision 32) |
@@ -135,7 +135,7 @@ How an agent works out the brightness is in `02-protocol.md` Decision 21. Every 
 
 ### Decisions
 
-1. **Enrollment tokens can be multi-use.** `maxUses` defaults to 1, so production tokens stay single-use; a multi-use token lets `pnpm sim --count 3 --enroll <token>` enrol several simulated devices. `used_at` / `used_by_device_id` record the most recent use; the audit log records every one.
+1. **Enrollment tokens can be multi-use.** `maxUses` defaults to 1, so production tokens stay single-use; a multi-use token lets `pnpm sim --count 3 --enroll <token>` enrol several simulated devices. `last_used_at` / `used_by_device_id` record the most recent use; the audit log records every one.
 2. **Error bodies** for every non-2xx response, REST and agent endpoints alike, are `{ "error": { "code", "message" } }` (see `02-protocol.md` §1.1).
 3. **Node built-ins instead of native modules**: `node:sqlite` rather than `better-sqlite3`. It is in Node 24, so the image needs no native builds. Passwords are hashed with scrypt, through keeperkit (Decision 39), which is Node's too.
 4. **The controller runs its TypeScript sources directly** (Node type stripping, `--conditions=panelkeeper-source`), in Docker too. There is no build step to forget; `tsc -b` only type-checks.
@@ -152,7 +152,7 @@ How an agent works out the brightness is in `02-protocol.md` Decision 21. Every 
 15. **Backups**: the controller writes a consistent `VACUUM INTO` copy to `/data/backups/` at start-up and daily, and keeps 7, because a file copy of a live WAL database can be torn.
 16. **Releases publish a public image**, `ghcr.io/thomassidor/panelkeeper`, from version tags: a GitHub Actions release workflow builds it for amd64 and arm64. A release moves `:<major>.<minor>` only if it is the highest patch of that minor version, and `:latest` and GitHub's *Latest* mark only if it is the highest version published, so a patch for an older version, or an old release run again, moves nobody back (`.github/scripts/release-tags.sh`). CI builds and smoke-tests the image on every push but doesn't publish it. For those who deploy their own builds, `pnpm deploy:controller` builds an image from any checkout and pushes it to a registry of your own, set in a gitignored `deploy/local.env` (`PK_DEPLOY_IMAGE`, `PK_CONTROLLER_URL`). The controller's host pulls the image itself, so the machine that builds it needs no login there. The command pushes only `:<build>` and points `:latest` at it in the registry, never through a local `:latest` tag: when it uses the host's own Docker, the host's scheduled pull moves that tag back to the old image. `/healthz` reports the `build`, which is how the command knows that the controller runs it.
 17. Withdrawn (it noted a gap in the §7 tests, which `controller/test/updates.test.ts` now covers).
-18. **Enrollment tokens can be deleted**, so a token that leaked can be cancelled before it expires. It is deleted outright, not marked revoked: the audit log keeps the record (`enrollment-token.delete`, with label and use count). Its `id` in the API is the SHA-256 hash it is stored under; the token is 256 random bits, so the hash reveals nothing.
+18. **Enrollment tokens can be deleted**, so a token that leaked can be cancelled before it expires. The API and the admin page no longer show it; its row stays, revoked (Decision 39), and the audit log records it (`enrollment-token.delete`, with label and use count). Its `id` in the API is the row's number.
 19. **An update is uploaded as one file**, `panelkeeper-<platform>-<version>.pkupdate`: one line of JSON (`{ panelkeeper: 1, platform, version, size, sha256, signature }`) and then the artifact. There is no separate signature to lose, and streaming the body to disk needs no multipart parser. `pnpm release:linux` and `pnpm release:android` write it. Only the artifact is kept, in `<data>/artifacts`.
 20. **Every installation has its own update key, and `PK_ARTIFACT_PUBLIC_KEY` is required.** `pnpm signing-key` makes the key pair: the private half stays in `secrets/signing.key` on the machine that builds releases, and the command prints the public half for the controller's settings. The controller doesn't start without a usable key, so an installation can't end up trusting someone else's.
 21. **A deployment is** `pending` (the device is offline), `sent` (installing), `done`, `failed` or `cancelled`. A `hello` with the new version makes it `done`; `agent.updateFailed`, an error, or 15 minutes without either make it `failed`. A newer deployment to the same device replaces one that is still `pending`; one that is `sent` has to end first (409).

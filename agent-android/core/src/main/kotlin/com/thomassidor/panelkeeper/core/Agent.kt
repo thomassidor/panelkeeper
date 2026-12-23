@@ -13,10 +13,9 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -52,18 +51,18 @@ interface AgentListener {
 class AgentOptions(
     val controllerUrl: String,
     val name: String,
-    val enrollmentToken: String? = null,
-    val credentials: Credentials? = null,
+    val enrollmentToken: String?,
+    val credentials: Credentials?,
     /** The last config applied, restored before the controller is reachable. */
-    val config: Pair<JsonObject, Int>? = null,
+    val config: Pair<JsonObject, Int>?,
     val timing: Timing = Timing(),
     /**
      * Talk to a controller over plain HTTP. Only for tests and debug builds: the app allows
      * plain HTTP for kiosk pages, so this is what keeps the controller connection encrypted.
      */
-    val allowPlainHttp: Boolean = false,
-    /** Where updates are downloaded to; null if this agent can't update itself. */
-    val updateDir: File? = null
+    val allowPlainHttp: Boolean,
+    /** Where updates are downloaded to. */
+    val updateDir: File
 )
 
 /**
@@ -512,7 +511,7 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
     }
 
     private fun screenOn(): Boolean? =
-        ((state["screen"] as JsonObject)["on"] as JsonPrimitive).contentOrNull?.toBooleanStrictOrNull()
+        ((state["screen"] as JsonObject)["on"] as JsonPrimitive).booleanOrNull
 
     private fun runCommand(id: String, name: String, params: Params) {
         var install: (() -> Unit)? = null
@@ -597,7 +596,6 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
         if (!SHA256_HEX.matches(sha256)) throw CommandError("invalid_params", "/sha256 is missing or not valid")
         p.string("signature")
         val url = p.string("url").toHttpUrlOrNull() ?: throw CommandError("invalid_params", "/url is missing or not valid")
-        val dir = options.updateDir ?: throw CommandError("not_supported", "this agent can't update itself")
         val creds = synchronized(lock) { credentials } ?: throw CommandError("failed", "not enrolled")
         // The request carries this device's secret, so it only ever goes to its own controller.
         val controller = creds.wsUrl.replaceFirst(Regex("^ws", RegexOption.IGNORE_CASE), "http").toHttpUrlOrNull()
@@ -605,12 +603,12 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
             throw CommandError("invalid_params", "the update is not on this controller")
         }
         if (!updating.compareAndSet(false, true)) throw CommandError("busy", "already updating")
-        val partial = File(dir, "update.apk.partial")
-        val apk = File(dir, "update.apk")
+        val partial = File(options.updateDir, "update.apk.partial")
+        val apk = File(options.updateDir, "update.apk")
         try {
             event("agent.updating", mapOf("version" to version))
             log("downloading $version")
-            dir.mkdirs()
+            options.updateDir.mkdirs()
             val request = Request.Builder().url(url)
                 .header("Authorization", creds.authorization).build()
             val digest = MessageDigest.getInstance("SHA-256")
@@ -798,6 +796,6 @@ class Agent(private val driver: Driver, private val options: AgentOptions, priva
 }
 
 private fun JsonObject.text(key: String): String? =
-    (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull && it.isString }?.content
+    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull

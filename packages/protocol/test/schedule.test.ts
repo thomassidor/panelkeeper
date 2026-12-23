@@ -7,9 +7,10 @@ import {
   localMinutes,
   roomBrightness,
   roomShift,
-  scheduledBrightness,
   sunElevation,
 } from '@panelkeeper/protocol';
+
+const brightness = (...args: Parameters<typeof brightnessPlan>) => brightnessPlan(...args).value;
 
 const BERLIN = { latitude: 52.5, longitude: 13.4 };
 const TROMSO = { latitude: 69.6, longitude: 19 };
@@ -52,8 +53,8 @@ describe('schedule', () => {
         schedule: [{ from: '23:00', to: '06:30', brightness: 5 }],
       },
     };
-    expect(scheduledBrightness(config, now)).toBe(5);
-    expect(scheduledBrightness({ ...config, timezone: 'UTC' }, now)).toBe(70);
+    expect(brightness(config, now)).toBe(5);
+    expect(brightness({ ...config, timezone: 'UTC' }, now)).toBe(70);
   });
 
   it('knows where the sun is', () => {
@@ -107,7 +108,7 @@ describe('schedule', () => {
     const north = { ...noNight, location: TROMSO };
     const all = (day: string) =>
       Array.from({ length: 24 }, (_, h) =>
-        scheduledBrightness(north, new Date(Date.parse(`${day}T00:00:00Z`) + h * 3_600_000)),
+        brightness(north, new Date(Date.parse(`${day}T00:00:00Z`) + h * 3_600_000)),
       );
     // At midsummer it stays 3 degrees up at night, at midwinter 3 degrees down at noon.
     expect(Math.min(...all('2026-06-21'))).toBeGreaterThan(50);
@@ -117,11 +118,11 @@ describe('schedule', () => {
 
   it('follows the sun only when asked to, and when it knows where it is', () => {
     const evening = new Date('2026-12-21T20:00:00+01:00');
-    expect(scheduledBrightness({ ...config, location: null }, evening)).toBe(70);
+    expect(brightness({ ...config, location: null }, evening)).toBe(70);
     const display = { ...config.display, sun: undefined }; // from an older controller
-    expect(scheduledBrightness({ ...config, display }, evening)).toBe(70);
+    expect(brightness({ ...config, display }, evening)).toBe(70);
     const off = { ...config.display, sun: { follow: false, darkBrightness: 30 } };
-    expect(scheduledBrightness({ ...config, display: off }, evening)).toBe(70);
+    expect(brightness({ ...config, display: off }, evening)).toBe(70);
   });
 
   it('leaves the room out of it unless it is on, taught and measured', () => {

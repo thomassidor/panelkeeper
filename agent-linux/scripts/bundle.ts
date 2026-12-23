@@ -11,16 +11,15 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { BASE_VERSION } from '../src/version.ts';
 import { NODE } from './node-pin.ts';
 import { pemOf } from './update-key.ts';
 
-export { NODE };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const repo = join(root, '..');
+const repo = join(root, '..');
 export const dist = join(root, 'dist');
 const stage = join(dist, 'stage');
 export const tarball = join(dist, 'panelkeeper-agent-linux-x64.tar.gz');
@@ -92,12 +91,14 @@ export async function bundle(
     'tar',
     [
       '-czf',
-      '../panelkeeper-agent-linux-x64.tar.gz',
+      `../${basename(tarball)}`,
       'agent.mjs',
       'node',
       'VERSION',
       'rootfs',
-    ].concat(['node_modules', 'model']),
+      'node_modules',
+      'model',
+    ],
     { cwd: stage },
   );
   console.log(`packed ${tarball}`);

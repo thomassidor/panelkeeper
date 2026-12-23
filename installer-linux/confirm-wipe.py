@@ -100,7 +100,7 @@ def target_disk(sys_block="/sys/block", mounts=None):
 
 def pin_disk(autoinstall, name):
     """Makes the installer erase exactly the disk that was shown, not the one it would pick."""
-    import yaml  # the live system has it; imported here so the tests above need none
+    import yaml  # here, so that a system without it says "Not confirmed" instead of crashing
 
     with open(autoinstall) as f:
         doc = yaml.safe_load(f)
@@ -110,16 +110,21 @@ def pin_disk(autoinstall, name):
         yaml.safe_dump(doc, f, sort_keys=False)
 
 
+def countdown(remaining):
+    """Seconds as m:ss, rounded up."""
+    mins, secs = divmod(max(0, int(remaining + 0.999)), 60)
+    return f"{mins}:{secs:02d}"
+
+
 def problem_notice(headline, problem, remaining):
     lines = [textwrap.fill(line.strip(), 74) for line in problem.splitlines()]
     problem = textwrap.indent("\n".join(lines), "  ").strip()
-    mins, secs = divmod(max(0, int(remaining + 0.999)), 60)
     return (
         "\n  PANELKEEPER INSTALLER\n\n"
         f"  {headline}\n\n"
         f"  {problem}\n\n"
         "  Nothing was erased. Fix this, then start from the stick again.\n\n"
-        f"  It powers off in {mins}:{secs:02d}.\n"
+        f"  It powers off in {countdown(remaining)}.\n"
     )
 
 
@@ -183,14 +188,13 @@ def log(line):
 
 
 def notice(disk, hold, remaining, status):
-    mins, secs = divmod(max(0, int(remaining + 0.999)), 60)
     return (
         "\n  PANELKEEPER INSTALLER\n\n"
         f"  This will ERASE EVERYTHING on {disk}\n"
         "  and install the Panelkeeper kiosk.\n\n"
         f"  To go ahead, hold a finger on the screen for {hold:g} seconds\n"
         "  (or hold down any key or mouse button).\n\n"
-        f"  To cancel, do nothing: it powers off in {mins}:{secs:02d}.\n\n"
+        f"  To cancel, do nothing: it powers off in {countdown(remaining)}.\n\n"
         f"  {status}\n"
     )
 

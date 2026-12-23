@@ -1,7 +1,8 @@
 import { FakeAgent, type FakeAgentOptions } from '@panelkeeper/simulator';
 import { buildController, type Controller } from '../src/app.ts';
-import { argon2, randomBytes } from 'node:crypto';
+import { argon2, createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { hashPassword } from 'keeperkit/auth';
+import { encodeUpdateHeader, formatPublicKey, type UpdateHeader } from '@panelkeeper/protocol';
 import type { DetectionOptions } from '../src/detection.ts';
 import type { Settings } from '../src/settings.ts';
 
@@ -20,6 +21,8 @@ export interface TestEnv {
   /** Logs the admin in: pass the result to api() to call as the admin. */
   admin(): Promise<{ token: null; headers: Record<string, string> }>;
   agent(index: number, opts?: Partial<FakeAgentOptions>): FakeAgent;
+  /** An agent that is enrolled, online and has its config. */
+  started(index?: number, opts?: Partial<FakeAgentOptions>): Promise<FakeAgent>;
   close(): Promise<void>;
 }
 
@@ -112,12 +115,50 @@ export async function startEnv(
       agents.push(a);
       return a;
     },
+    async started(index = 1, opts = {}) {
+      const a = env.agent(index, {
+        enrollmentToken: await env.enrollToken(opts.platform),
+        ...opts,
+      });
+      await startAgent(a);
+      return a;
+    },
     async close() {
       await Promise.all(agents.map((a) => a.stop()));
       await c.close();
     },
   };
   return env;
+}
+
+/** Starts an agent and waits until it has its config. */
+export async function startAgent(a: FakeAgent): Promise<void> {
+  const ready = new Promise((r) => a.once('config', r));
+  await a.start();
+  await ready;
+}
+
+const updateKey = generateKeyPairSync('ed25519');
+/** The key {@link signedUpdate} signs with, as `PK_ARTIFACT_PUBLIC_KEY` has it. */
+export const artifactPublicKey = formatPublicKey(updateKey.publicKey);
+
+/** A signed update file; `over` sets the platform, or replaces other header fields afterwards. */
+export function signedUpdate(
+  version: string,
+  over: Partial<UpdateHeader> = {},
+  data: Buffer = Buffer.from(`agent ${version}`),
+): Buffer {
+  const digest = createHash('sha256').update(data).digest();
+  const header = encodeUpdateHeader({
+    panelkeeper: 1,
+    platform: 'linux',
+    version,
+    size: data.length,
+    sha256: digest.toString('hex'),
+    signature: sign(null, digest, updateKey.privateKey).toString('base64'),
+    ...over,
+  });
+  return Buffer.concat([header, data]);
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

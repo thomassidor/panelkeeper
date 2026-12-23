@@ -510,7 +510,7 @@ function cameraName(cameras, i) {
   const same = names.filter((n) => n === names[i]).length > 1;
   return same ? `${names[i]} ${i + 1}` : names[i];
 }
-const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
 
 const ROTATIONS = [
   ['normal', 'Normal'],
@@ -526,14 +526,18 @@ const fmtDuration = (s) =>
       ? `${s / 60} min`
       : `${s} s`;
 const fmtUptime = (s) =>
-  s == null
-    ? '—'
-    : s < 3600
-      ? `${Math.round(s / 60)} min`
-      : s < 172800
-        ? `${Math.round(s / 3600)} h`
-        : `${Math.round(s / 86400)} days`;
-const fmtMb = (mb) => (mb == null ? '—' : mb >= 2048 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+  s < 3600
+    ? `${Math.round(s / 60)} min`
+    : s < 172800
+      ? `${Math.round(s / 3600)} h`
+      : `${Math.round(s / 86400)} days`;
+const fmtMb = (mb) => (mb >= 2048 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+const locationText = (l) => (l ? `${l.latitude}, ${l.longitude}` : '');
+/** The newest update uploaded for a platform, if there is one. */
+const newestFor = (artifacts, platform) =>
+  artifacts
+    .filter((a) => a.platform === platform)
+    .sort((x, y) => Date.parse(y.uploadedAt) - Date.parse(x.uploadedAt))[0];
 /** Wi-Fi signal in words, from its strength in dBm. */
 const signal = (dbm) =>
   dbm == null
@@ -562,8 +566,6 @@ const FIELD_NAMES = {
   'display.light.follow': 'adjusting to the light in the room',
   'display.light.darkLux': 'the room with the lights off',
   'display.light.brightLux': 'the room with the lights on',
-  'location.latitude': 'location',
-  'location.longitude': 'location',
   location: 'location',
   'display.wakeOnTouch': 'wake on touch',
   'display.offMode': 'screen off mode',
@@ -636,7 +638,7 @@ function describeAudit(e) {
   else if (e.action.startsWith('deployment.'))
     what = `Update ${p.version ?? ''} ${DEPLOY_STATUS[e.action.slice(11)] ?? e.action.slice(11)}${p.error ? `: ${p.error}` : ''}`;
   else what = e.action;
-  const failed = e.result && typeof e.result === 'object' && e.result.ok === false;
+  const failed = e.result?.ok === false;
   return failed ? `${what}: failed (${e.result.error?.code ?? 'error'})` : what;
 }
 const actorLabel = (a) =>
@@ -998,7 +1000,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
 
   const reloadBtn = h(
     'button',
-    { onclick: action(() => cmd('kiosk.reload', {}), 'Page reloaded') },
+    { onclick: action(() => cmd('kiosk.reload'), 'Page reloaded') },
     'Reload page',
   );
   // More: actions that are rare, or that interrupt the panel.
@@ -1059,12 +1061,12 @@ async function devicePage(id, { main, onLeave, setTitle }) {
       menuItem(
         'Clear the browser cache',
         null,
-        action(() => cmd('kiosk.clearCache', {}), 'Cache cleared'),
+        action(() => cmd('kiosk.clearCache'), 'Cache cleared'),
       ),
     menuItem(
       'Restart the Panelkeeper app',
       'The page goes blank for a few seconds',
-      action(() => cmd('agent.restart', {}), 'Restarting the app'),
+      action(() => cmd('agent.restart'), 'Restarting the app'),
     ),
     has('device.reboot') && h('hr'),
     has('device.reboot') &&
@@ -1073,7 +1075,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         'Back in about a minute',
         action(async () => {
           if (!confirm(`Reboot ${d.name}? It will be back in about a minute.`)) return;
-          await cmd('device.reboot', {});
+          await cmd('device.reboot');
           toast('Rebooting');
         }),
         true,
@@ -1497,7 +1499,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
   // ------------------------------------------------------------------ overview: screen
   // Nothing here is saved: the saved brightness and schedule are on the Settings tab.
   const screenLine = h('div', { class: 'small muted' });
-  const knob = h('span');
   const powerSwitch = h(
     'button',
     {
@@ -1510,7 +1511,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         toast(on ? 'Screen on' : 'Screen off');
       }),
     },
-    knob,
+    h('span'),
   );
   const nowBrightness = h('input', {
     type: 'range',
@@ -1581,12 +1582,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     );
   };
 
-  /** The newest update uploaded for this panel's platform, or null. */
-  const newestUpdate = () =>
-    artifacts
-      .filter((a) => a.platform === d.platform)
-      .sort((x, y) => Date.parse(y.uploadedAt) - Date.parse(x.uploadedAt))[0] ?? null;
-
   // ------------------------------------------------------------------ the page, from the state
   let bannersKey = null;
   function renderState() {
@@ -1618,7 +1613,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
             'button',
             {
               class: 'small primary',
-              onclick: action(() => cmd('kiosk.reload', {}), 'Page reloaded'),
+              onclick: action(() => cmd('kiosk.reload'), 'Page reloaded'),
             },
             'Reload now',
           ),
@@ -1766,7 +1761,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     // Health: a verdict in words, the number beside it.
     const net = s.network;
     const sys = s.system ?? {};
-    const newest = newestUpdate();
+    const newest = newestFor(artifacts, d.platform);
     const tiles = [];
     if (level != null) {
       const charging = s.battery.charging;
@@ -1912,7 +1907,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     const saved = lastSaved?.path === path && Date.now() - lastSaved.at < 2500;
     const id = `set-${path.replaceAll('.', '-')}`;
     const field = control.matches('.range-row') ? control.querySelector('input') : control;
-    if (!field.id && field.matches('input, select, textarea')) field.id = id;
+    if (!field.id && field.matches('input, select, textarea, .switch')) field.id = id;
     return h(
       'div',
       { class: `set-row ${wide ? 'wide' : ''} ${saved ? 'saved' : ''} ${why ? 'refused' : ''}` },
@@ -1947,7 +1942,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         class: 'switch',
         role: 'switch',
         type: 'button',
-        id: `set-${path.replaceAll('.', '-')}`,
         'aria-checked': String(on),
         'aria-label': label,
         disabled,
@@ -1960,8 +1954,8 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     );
   };
   /** A select over [value, text] options; a saved value that isn't one of them is added. */
-  const selectControl = (path, options, { after, fallback, other } = {}) => {
-    const current = configAt(path) ?? fallback ?? options[0][0];
+  const selectControl = (path, options, { after, other } = {}) => {
+    const current = configAt(path) ?? options[0][0];
     const all = options.some(([v]) => v === current)
       ? options
       : [...options, [current, other?.(current) ?? String(current)]];
@@ -1986,10 +1980,10 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     return h('div', { class: 'range-row' }, input, shown);
   };
   /** A section of the Settings tab; its rows that don't apply are false and left out. */
-  const section = (key, heading, intro, ...rows) =>
+  const section = (heading, intro, ...rows) =>
     h(
       'section',
-      { class: 'card set-section', id: `settings-${key}`, 'data-heading': heading },
+      { class: 'card set-section', 'data-heading': heading },
       h('h2', {}, heading),
       intro && h('p', { class: 'small muted set-intro' }, intro),
       ...rows.filter(Boolean),
@@ -2070,7 +2064,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     );
   };
 
-  const locationText = (l) => (l ? `${l.latitude}, ${l.longitude}` : '');
   const locationControl = () => {
     const input = h('input', {
       id: 'set-location',
@@ -2153,7 +2146,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         class: 'switch',
         role: 'switch',
         type: 'button',
-        id: 'set-display-sun-follow',
         'aria-checked': String(on),
         'aria-label': 'Follow the sun',
         disabled: !has('display.sun'),
@@ -2221,10 +2213,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     const area = h('textarea', { rows: 3, spellcheck: 'false' });
     area.value = (configAt('android.hiddenPackages') ?? []).join('\n');
     area.addEventListener('change', () => {
-      const list = area.value
-        .split(/[\s,]+/)
-        .map((p) => p.trim())
-        .filter(Boolean);
+      const list = area.value.split(/[\s,]+/).filter(Boolean);
       saveConfig({ android: { hiddenPackages: list } }, 'android.hiddenPackages');
     });
     return area;
@@ -2291,15 +2280,10 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     z,
     `${Math.round(z * 100)}%`,
   ]);
-  const retries = [0, 10, 30, 60, 300, 900].map((s) => [
-    s,
-    s === 0 ? 'Never' : `After ${fmtDuration(s)}`,
-  ]);
+  const afterText = (s) => (s === 0 ? 'Never' : `After ${fmtDuration(s)}`);
+  const retries = [0, 10, 30, 60, 300, 900].map((s) => [s, afterText(s)]);
   const intervals = [10, 30, 60, 300, 900, 1800, 3600].map((s) => [s, fmtDuration(s)]);
-  const timeouts = [0, 30, 60, 120, 300, 600, 900, 1800, 3600].map((s) => [
-    s,
-    s === 0 ? 'Never' : `After ${fmtDuration(s)}`,
-  ]);
+  const timeouts = [0, 30, 60, 120, 300, 600, 900, 1800, 3600].map((s) => [s, afterText(s)]);
   const chargeLimits = [100, 90, 85, 80, 75, 70, 60, 50].map((p) => [
     p,
     p === 100 ? 'Charge to 100%' : `Stop at ${p}%`,
@@ -2344,7 +2328,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
   const advancedRows = h('div', {});
   const advanced = h(
     'details',
-    { class: 'card set-section advanced', id: 'settings-advanced', 'data-heading': 'Advanced' },
+    { class: 'card set-section advanced', 'data-heading': 'Advanced' },
     h('summary', {}, h('h2', {}, 'Advanced')),
     advancedRows,
     h(
@@ -2385,7 +2369,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
 
   const removeCard = h(
     'section',
-    { class: 'card set-section danger-zone', id: 'settings-remove', 'data-heading': 'Remove' },
+    { class: 'card set-section danger-zone', 'data-heading': 'Remove' },
     h(
       'div',
       { class: 'set-row' },
@@ -2448,7 +2432,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
     const roomTaught = darkLux != null && brightLux != null && brightLux > darkLux;
     const sections = [
       section(
-        'page',
         'Page',
         null,
         row(
@@ -2467,13 +2450,10 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         row(
           'kiosk.reloadOnErrorS',
           'Retry a page that failed to load',
-          selectControl('kiosk.reloadOnErrorS', retries, {
-            other: (s) => `After ${fmtDuration(s)}`,
-          }),
+          selectControl('kiosk.reloadOnErrorS', retries, { other: afterText }),
         ),
       ),
       section(
-        'screen',
         'Screen',
         null,
         row(
@@ -2485,9 +2465,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         row(
           'display.screenTimeoutS',
           'Turn the screen off',
-          selectControl('display.screenTimeoutS', timeouts, {
-            other: (s) => `After ${fmtDuration(s)}`,
-          }),
+          selectControl('display.screenTimeoutS', timeouts, { other: afterText }),
           'After this long without a touch.',
         ),
         row(
@@ -2506,7 +2484,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         ),
       ),
       section(
-        'brightness',
         'Brightness',
         null,
         row(
@@ -2576,7 +2553,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
       ),
       has('camera') &&
         section(
-          'people',
           'People and camera',
           null,
           row(
@@ -2611,7 +2587,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
           ),
         ),
       section(
-        'time',
         'Time and updates',
         null,
         row(
@@ -2634,7 +2609,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
       ),
       d.platform === 'android' &&
         section(
-          'tablet',
           'Android tablet',
           null,
           row(
@@ -2659,7 +2633,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         ),
       d.platform === 'linux' &&
         section(
-          'tablet',
           'Linux tablet',
           null,
           row(
@@ -2671,7 +2644,6 @@ async function devicePage(id, { main, onLeave, setTitle }) {
         ),
       d.platform === 'linux' &&
         section(
-          'commands',
           'Remote commands',
           'Lets the admin run any command on this tablet through the API (system.exec). Leave it off unless you need it.',
           row(
@@ -2915,7 +2887,7 @@ async function devicePage(id, { main, onLeave, setTitle }) {
       text: describeAudit(e),
       who: actorLabel(e.actor),
       routine: LOOKING.has(e.action),
-      tone: e.result && typeof e.result === 'object' && e.result.ok === false ? 'error' : 'accent',
+      tone: e.result?.ok === false ? 'error' : 'accent',
     }));
     renderTimeline();
   };
@@ -3458,9 +3430,7 @@ async function updatesPage({ main, onLeave }) {
   /** A line for each platform whose panels don't all run its newest upload. */
   const drawOutdated = () => {
     const lines = ['android', 'linux'].flatMap((platform) => {
-      const newest = artifacts
-        .filter((a) => a.platform === platform)
-        .sort((x, y) => Date.parse(y.uploadedAt) - Date.parse(x.uploadedAt))[0];
+      const newest = newestFor(artifacts, platform);
       if (!newest) return [];
       const behind = devices.filter(
         (d) => d.platform === platform && d.agentVersion !== newest.version,
@@ -3885,9 +3855,7 @@ async function settingsPage({ main }) {
           fact('Time zone for new panels', info.defaultTimezone),
           fact(
             'Location for new panels',
-            info.defaultLocation
-              ? `${info.defaultLocation.latitude}, ${info.defaultLocation.longitude}`
-              : 'Not set (PK_LOCATION)',
+            locationText(info.defaultLocation) || 'Not set (PK_LOCATION)',
           ),
           fact('Updates must be signed by', info.artifactPublicKey, { mono: true }),
           fact(

@@ -1,16 +1,12 @@
 package com.thomassidor.panelkeeper.kiosk
 
 import android.content.Context
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.thomassidor.panelkeeper.R
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** How long the pad waits for the next key before it closes: it covers the page. */
@@ -27,7 +23,7 @@ internal const val PIN_MAINTENANCE_MINUTES = 5
 class PinPad(context: Context, private val onSubmit: (String) -> Unit, private val onCancel: () -> Unit) :
     LinearLayout(context) {
     private val digits = StringBuilder()
-    private val m = min(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels).toFloat()
+    private val m = resources.shortSide()
     private val title = label("Maintenance", R.color.pk_text, m * 0.06f, bold = true)
     private val message = label(DEFAULT_MESSAGE, R.color.pk_muted, m * 0.03f)
     private val dots = label("", R.color.pk_glow, m * 0.05f)
@@ -79,12 +75,9 @@ class PinPad(context: Context, private val onSubmit: (String) -> Unit, private v
         showDots()
     }
 
-    private fun label(text: String, color: Int, px: Float, bold: Boolean = false) = TextView(context).apply {
+    private fun label(text: String, color: Int, px: Float, bold: Boolean = false) = context.panelText(color, bold).apply {
         this.text = text
-        setTextColor(context.getColor(color))
         setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
-        gravity = Gravity.CENTER
-        if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
     override fun onAttachedToWindow() {
@@ -130,8 +123,7 @@ class PinPad(context: Context, private val onSubmit: (String) -> Unit, private v
     private fun showDots() {
         dots.text = if (digits.isEmpty()) "○" else "●".repeat(digits.length)
         dots.alpha = if (digits.isEmpty()) 0.4f else 1f
-        if (!busy && digits.isNotEmpty()) message.text = DEFAULT_MESSAGE
-        dots.visibility = View.VISIBLE
+        if (digits.isNotEmpty()) message.text = DEFAULT_MESSAGE
     }
 
     private companion object {

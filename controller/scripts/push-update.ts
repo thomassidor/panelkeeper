@@ -1,8 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { UPDATE_HEADER_MAX_BYTES, decodeUpdateHeader, type Platform } from '@panelkeeper/protocol';
 
-export type { Platform };
-
 interface Device {
   id: string;
   name: string;
@@ -127,7 +125,7 @@ export async function pushUpdate(opts: {
     (await api<{ artifacts: Artifact[] }>('GET', '/artifacts')).artifacts;
 
   // Which tablets, before the slow part.
-  const all = (await api<{ devices: Device[] }>('GET', '/devices')).devices.filter(
+  const all = (await listDevices(opts.controller, opts.token)).filter(
     (d) => d.platform === header.platform,
   );
   let targets = all.filter((d) => d.online);

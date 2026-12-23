@@ -79,7 +79,7 @@ const html = (body: string) =>
 /** Still on its way (starting, connecting, waiting for the page), rather than stuck. */
 const waiting = (s: LocalStatus) => /^(Starting|Connecting|Connected)/.test(s.status);
 
-export function statusPage(s: LocalStatus): string {
+function statusPage(s: LocalStatus): string {
   return html(`<main id="main" class="${waiting(s) ? 'pulse' : ''}">
 <span id="mark">${markSvg(waiting(s))}</span>
 <h1 id="name">${esc(s.name)}</h1>
@@ -102,7 +102,7 @@ setInterval(async () => {
 }
 
 /** The page Chrome shows when the kiosk's page doesn't load; *Try now* asks the agent to load it again. */
-export function errorPage(q: URLSearchParams): string {
+function errorPage(q: URLSearchParams): string {
   const url = q.get('url') ?? '';
   const retry = Number(q.get('retry') ?? 30);
   return html(`<main>

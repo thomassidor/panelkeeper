@@ -28,9 +28,6 @@ class VideoEncoder(
     private var parameters = ByteArray(0)
     private var closed = false
 
-    /** When the pictures inside the codec were taken, by the time they are known to it. */
-    private val takenAt = HashMap<Long, Long>()
-
     fun encode(image: ImageProxy, now: Long) {
         if (closed) return
         val size = scale
@@ -40,10 +37,8 @@ class VideoEncoder(
         if (index >= 0) {
             val input = checkNotNull(codec.getInputImage(index)) { "the encoder takes no pictures" }
             copy(image, input)
-            val time = now * 1000
-            takenAt[time] = now
             val bytes = scale!!.run { width * height * 3 / 2 }
-            codec.queueInputBuffer(index, 0, bytes, time, 0)
+            codec.queueInputBuffer(index, 0, bytes, now * 1000, 0)
         }
         drain(codec)
     }
@@ -81,7 +76,6 @@ class VideoEncoder(
         codec = null
         scale = null
         parameters = ByteArray(0)
-        takenAt.clear()
         runCatching { old.stop() }
         old.release()
     }
@@ -102,8 +96,7 @@ class VideoEncoder(
                 continue
             }
             wait = 0
-            val at = takenAt.remove(info.presentationTimeUs) ?: (info.presentationTimeUs / 1000)
-            if (data.isNotEmpty()) onPicture(withParameters(data), at)
+            if (data.isNotEmpty()) onPicture(withParameters(data), info.presentationTimeUs / 1000)
         }
     }
 

@@ -332,7 +332,7 @@ interface Source {
 /** What a source tells its feed. */
 interface Sink {
   packet(packet: Buffer): void;
-  ended(why: string): void;
+  ended(): void;
   /** Aborted when nobody is watching any more. */
   signal: AbortSignal;
 }
@@ -414,14 +414,9 @@ async function fromTablet(
   const packetizer = new Packetizer();
   let heardAt = Date.now();
   let started = false;
-  let onStart: (p: Parameters) => void = () => undefined;
-  let onFail: (err: Error) => void = () => undefined;
-  const first = new Promise<Parameters>((resolve, reject) => {
-    onStart = resolve;
-    onFail = reject;
-  });
+  const { promise: first, resolve: onStart, reject: onFail } = Promise.withResolvers<Parameters>();
   first.catch(() => undefined); // may fail while the camera starts
-  const fail = (why: string) => (started ? sink.ended(why) : onFail(new Error(why)));
+  const fail = (why: string) => (started ? sink.ended() : onFail(new Error(why)));
 
   const unwatch = await relay.watch(
     t.deviceId,
@@ -483,7 +478,7 @@ async function fromController(relay: MediaRelay, t: Ticket, sink: Sink): Promise
       const ended = (why: string) => {
         if (stopped) return;
         reject(new Error(why));
-        sink.ended(why);
+        sink.ended();
       };
       sink.signal.addEventListener('abort', () => reject(new Error('nobody is watching')));
       if (sink.signal.aborted) return reject(new Error('nobody is watching'));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, scheduledBrightness, type DeviceConfig } from '@panelkeeper/protocol';
+import { DEFAULT_CONFIG, brightnessPlan, type DeviceConfig } from '@panelkeeper/protocol';
 import { BrightnessFollower } from '../src/brightness.ts';
 
 const config: DeviceConfig = {
@@ -78,7 +78,7 @@ describe('following the brightness plan', () => {
     expect(f.configured(brighter, config, at('12:03'))).toBe(75);
     f.reset();
     expect(f.configured(config, config, at('20:00'))).toBe(
-      scheduledBrightness(config, at('20:00')),
+      brightnessPlan(config, at('20:00')).value,
     );
   });
 });

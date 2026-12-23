@@ -276,10 +276,6 @@ h2 {
 .notice.warn {
   border-left-color: var(--warn);
 }
-.notice.error {
-  border-left-color: var(--danger);
-  color: inherit;
-}
 .notice.ok {
   border-left-color: var(--ok);
 }
@@ -500,7 +496,7 @@ textarea {
 }
 /* Nothing a control holds may make it wider than its column, on a phone least of all. */
 select,
-input:not([type='checkbox'], [type='radio']) {
+input:not([type='checkbox']) {
   max-width: 100%;
   min-width: 0;
 }
@@ -549,15 +545,12 @@ a.button:hover {
   text-decoration: none;
   border-color: var(--muted);
 }
-a.button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
+a.button.small,
 button.small {
   min-height: 34px;
   padding: 0.25rem 0.75rem;
 }
+a.button.primary,
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -582,9 +575,6 @@ label > span {
   font-weight: 500;
   color: var(--muted);
   margin-bottom: 0.25rem;
-}
-label.check {
-  display: block;
 }
 label.check > span {
   display: inline;
@@ -628,9 +618,8 @@ td {
 .nowrap {
   white-space: nowrap;
 }
-/* Event payloads are unbroken JSON and URLs; without this they widen the table past its card. */
-td.wrap,
-dd.wrap {
+/* Unbroken text, such as a version, would widen the table past its card. */
+td.wrap {
   overflow-wrap: anywhere;
 }
 th {
@@ -733,13 +722,11 @@ body.plain.night .login h1 img {
 }
 .login h1 {
   font-size: 1.25rem;
-  gap: 0.6rem;
 }
 .login h1 img {
   width: 34px;
   height: 34px;
 }
-.login input,
 .login button.primary {
   width: 100%;
 }
@@ -770,7 +757,7 @@ body.plain.night .login h1 img {
   width: auto;
   padding-inline: 0.5rem 0.25rem;
 }
-/* Controls: one label column, so the controls line up; stacked on phones. */
+/* An address to open, and its button. */
 .url-row {
   display: flex;
   flex-wrap: wrap;
@@ -780,12 +767,8 @@ body.plain.night .login h1 img {
 .url-row > input {
   flex: 1 1 16rem;
 }
-.url-row > label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 44px;
-  cursor: pointer;
+.url-row > button {
+  flex: none;
 }
 fieldset.wifi {
   border: 1px solid var(--line);
@@ -801,7 +784,6 @@ fieldset.wifi {
   touch-action: none;
   user-select: none;
 }
-.screen.remote:focus-visible,
 .screen.remote:focus {
   outline: 2px solid var(--glow);
   outline-offset: 2px;
@@ -827,7 +809,6 @@ fieldset.wifi {
   justify-content: center;
 }
 .screen-box.large .screen {
-  width: 100%;
   height: 100%;
   max-height: none;
   aspect-ratio: auto !important;
@@ -893,9 +874,6 @@ h3 {
   font-weight: 600;
   margin: 0;
 }
-.url-row > button {
-  flex: none;
-}
 
 /* Get started: the checklist on the Panels page. */
 .setup {
@@ -936,7 +914,7 @@ ol.checklist li.done strong {
 .outdated {
   margin-bottom: 1rem;
 }
-/* A dialog over the page: the update installer's choice of panels. */
+/* A dialog over the page: the update installer's choice of panels, and the map. */
 dialog.modal {
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100vh - 2rem);
@@ -955,9 +933,6 @@ dialog.modal::backdrop {
 /* A panel's Overview: is it all right, what it shows, what its screen does, how it is. */
 .device-head > .grow {
   min-width: 0;
-}
-.device-head h1 {
-  gap: 0.6rem;
 }
 .status-line {
   display: flex;
@@ -1000,15 +975,10 @@ button.link {
   border: 0;
   background: none;
   color: var(--accent);
-  font: inherit;
   font-weight: 400;
 }
 button.link:hover {
   text-decoration: underline;
-}
-a.button.small {
-  min-height: 34px;
-  padding: 0.25rem 0.75rem;
 }
 .break {
   overflow-wrap: anywhere;
@@ -1152,7 +1122,6 @@ button.seg {
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-weight: 500;
 }
 button.seg[aria-pressed='true'] {
   background: var(--card);
@@ -1380,19 +1349,14 @@ label.bright {
 .vital.error .meter b {
   background: var(--danger);
 }
-.vitals.stale .vital-value,
-.vitals.stale .meter b {
-  color: var(--muted);
-  background-color: var(--muted);
-}
 .vitals.stale .vital-value {
-  background: none;
+  color: var(--muted);
+}
+.vitals.stale .meter b {
+  background: var(--muted);
 }
 details.more-details {
   margin-top: 0.75rem;
-}
-details.more-details dl {
-  margin-top: 0.5rem;
 }
 
 /* Touch: off until asked for; on, it glows like the lit pane. */
@@ -1588,9 +1552,6 @@ button.touch-toggle[aria-pressed='true'] {
 details.advanced > summary {
   list-style: none;
 }
-details.advanced > summary h2 {
-  display: inline;
-}
 details.advanced > summary::after {
   content: ' …';
   color: var(--muted);
@@ -1684,9 +1645,6 @@ pre.log {
 }
 pre.log .warn {
   color: var(--warn);
-}
-pre.log .error {
-  color: var(--danger);
 }
 @media (max-width: 560px) {
   .timeline li {

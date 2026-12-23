@@ -1,15 +1,11 @@
 // OTA updates: upload, deployments to online and offline devices, and how they end.
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { encodeUpdateHeader, type CmdMessage, type UpdateHeader } from '@panelkeeper/protocol';
-import type { FakeAgent } from '@panelkeeper/simulator';
-import { ADMIN_PASSWORD, startEnv, until, type TestEnv } from './helpers.ts';
-
-const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-const artifactPublicKey = `ed25519:${publicKey.export({ format: 'der', type: 'spki' }).toString('base64')}`;
+import type { CmdMessage } from '@panelkeeper/protocol';
+import { artifactPublicKey, signedUpdate, startEnv, until, type TestEnv } from './helpers.ts';
 
 const json = async <T = Record<string, unknown>>(res: Response) => (await res.json()) as T;
 interface DeploymentJson {
@@ -18,26 +14,6 @@ interface DeploymentJson {
   version: string;
   status: string;
   error: string | null;
-}
-
-/** A signed update file; `over` replaces header fields afterwards. */
-function updateFile(
-  version: string,
-  over: Partial<UpdateHeader> = {},
-  content = `agent ${version}`,
-) {
-  const data = Buffer.from(content);
-  const digest = createHash('sha256').update(data).digest();
-  const header = encodeUpdateHeader({
-    panelkeeper: 1,
-    platform: 'linux',
-    version,
-    size: data.length,
-    sha256: digest.toString('hex'),
-    signature: sign(null, digest, privateKey).toString('base64'),
-    ...over,
-  });
-  return Buffer.concat([header, data]);
 }
 
 let env: TestEnv;
@@ -59,7 +35,7 @@ const upload = (body: Buffer) =>
     body: new Uint8Array(body),
   });
 const uploaded = async (version: string) => {
-  const res = await upload(updateFile(version));
+  const res = await upload(signedUpdate(version));
   expect(res.status).toBe(201);
   return (await json<{ id: string }>(res)).id;
 };
@@ -68,13 +44,8 @@ const deploy = (artifactId: string, deviceIds: string[] | string) =>
 const deployments = async () =>
   (await json<{ deployments: DeploymentJson[] }>(await env.api('/api/v1/deployments'))).deployments;
 const status = async (id: string) => (await deployments()).find((d) => d.id === id)!;
-const started = async (index = 1, platform: 'linux' | 'android' = 'linux'): Promise<FakeAgent> => {
-  const a = env.agent(index, { enrollmentToken: await env.enrollToken(platform), platform });
-  const ready = new Promise((r) => a.once('config', r));
-  await a.start();
-  await ready;
-  return a;
-};
+const started = (index = 1, platform: 'linux' | 'android' = 'linux') =>
+  env.started(index, { platform });
 const deployedTo = async (artifactId: string, deviceIds: string[] | string) => {
   const res = await deploy(artifactId, deviceIds);
   expect(res.status).toBe(201);
@@ -101,14 +72,14 @@ describe('uploads', () => {
     ['nothing', () => Buffer.alloc(0), 400, 'invalid_update'],
     [
       'a damaged file',
-      () => updateFile('0.2.0', { sha256: 'a'.repeat(64) }),
+      () => signedUpdate('0.2.0', { sha256: 'a'.repeat(64) }),
       400,
       'invalid_update',
     ],
-    ['half a file', () => updateFile('0.2.0').subarray(0, -3), 400, 'invalid_update'],
+    ['half a file', () => signedUpdate('0.2.0').subarray(0, -3), 400, 'invalid_update'],
     [
       'another signature',
-      () => updateFile('0.2.0', { signature: Buffer.alloc(64).toString('base64') }),
+      () => signedUpdate('0.2.0', { signature: Buffer.alloc(64).toString('base64') }),
       400,
       'bad_signature',
     ],
@@ -121,25 +92,19 @@ describe('uploads', () => {
 
   it('refuses the same version twice', async () => {
     await uploaded('0.2.0');
-    const res = await upload(updateFile('0.2.0'));
+    const res = await upload(signedUpdate('0.2.0'));
     expect(res.status).toBe(409);
     expect(readdirSync(join(dataDir, 'artifacts'))).toHaveLength(1);
   });
 
   it('needs credentials, and a same-origin request from a browser', async () => {
     expect((await env.api('/api/v1/artifacts', { method: 'POST', token: null })).status).toBe(401);
-    const login = await fetch(`${env.url}/login`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ password: ADMIN_PASSWORD }),
-    });
-    const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+    const { headers } = await env.admin();
     const post = (origin: string) =>
       fetch(`${env.url}/api/v1/artifacts`, {
         method: 'POST',
-        headers: { cookie, origin, 'content-type': 'application/octet-stream' },
-        body: new Uint8Array(updateFile('0.2.0')),
+        headers: { ...headers, origin, 'content-type': 'application/octet-stream' },
+        body: new Uint8Array(signedUpdate('0.2.0')),
       });
     expect((await post('https://evil.example')).status).toBe(403);
     expect((await post(env.url)).status).toBe(201);
@@ -299,13 +264,9 @@ describe('deployments', () => {
   });
 
   it('fails for a device whose software has no updater', async () => {
-    const conn = env.agent(9, {
-      enrollmentToken: await env.enrollToken(),
+    const conn = await env.started(9, {
       capabilities: (caps) => caps.filter((c) => c !== 'agent.update'),
     });
-    const ready = new Promise((r) => conn.once('config', r));
-    await conn.start();
-    await ready;
     const [d] = await deployedTo(await uploaded('0.2.0'), [conn.deviceId!]);
     await until(async () => (await status(d!.id)).status === 'failed', 3000, 'failed');
     expect((await status(d!.id)).error).toMatch(/can’t update itself/);

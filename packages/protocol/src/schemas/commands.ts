@@ -160,7 +160,6 @@ export const Commands = {
 
 export type CommandName = keyof typeof Commands;
 export type CommandParams<N extends CommandName> = Static<(typeof Commands)[N]['params']>;
-export type CommandResult<N extends CommandName> = Static<(typeof Commands)[N]['result']>;
 
 export const COMMAND_NAMES = Object.keys(Commands) as CommandName[];
 

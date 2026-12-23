@@ -296,10 +296,7 @@ describe('media', () => {
   });
 
   it('ends streams of a connection that a newer one replaces', async () => {
-    const old = env.agent(5, { enrollmentToken: await env.enrollToken('linux') });
-    const ready = new Promise((r) => old.once('config', r));
-    await old.start();
-    await ready;
+    const old = await env.started(5);
     const id = old.deviceId!;
     const ctl = new AbortController();
     const view = await env.api(`/api/v1/devices/${id}/screen.mjpeg?fps=10&maxWidth=160`, {

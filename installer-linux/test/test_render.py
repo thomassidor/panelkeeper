@@ -46,7 +46,7 @@ class YamlStrings(unittest.TestCase):
                 self.assertEqual(yaml.load(f"k: {text}\n", Loader=loader), {"k": value}, loader)
 
     def test_an_emoji_is_one_escape_not_a_surrogate_pair(self):
-        # json.dumps wrote "😀", which YAML reads as two lone surrogates.
+        # json.dumps writes "\ud83d\ude00", which YAML reads as two lone surrogates.
         self.assertEqual(render.yaml_str("😀"), '"\\U0001f600"')
 
 

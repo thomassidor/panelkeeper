@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NODE, nodeArchive, nodeFromSums } from '../scripts/bundle.ts';
+import { nodeArchive, nodeFromSums } from '../scripts/bundle.ts';
+import { NODE } from '../scripts/node-pin.ts';
 
 describe('the bundled Node.js', () => {
   it('is pinned to one Node 24 release and its SHA-256', () => {

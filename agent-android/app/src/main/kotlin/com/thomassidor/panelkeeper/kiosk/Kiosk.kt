@@ -35,8 +35,8 @@ class Kiosk {
     /** Any thread. */
     val inMaintenance: Boolean get() = System.currentTimeMillis() < maintenanceUntil
 
-    /** The kiosk's window, if it is what the screen shows. */
-    val visibleWindow: Window? get() = activity?.takeIf { it.isShowing }?.window
+    /** The kiosk's window; an error unless it is what the screen shows. */
+    val visibleWindow: Window get() = showing().window
 
     fun attach(a: KioskActivity) {
         activity = a
@@ -89,10 +89,10 @@ class Kiosk {
         activity?.setBlack(black)
     }
 
-    /** A message instead of the page; a null title removes it. Any thread. */
-    fun showStatus(title: String?, detail: String) {
+    /** A message (title and detail) instead of the page; null removes it. Any thread. */
+    fun showStatus(message: Pair<String, String>?) {
         Panel.main.post {
-            status = title?.let { it to detail }
+            status = message
             activity?.showStatus(status)
         }
     }

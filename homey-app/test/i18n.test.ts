@@ -45,10 +45,9 @@ describe('translations', () => {
     const en = read('locales/en.json') as Record<string, Record<string, string>>;
     const other = read(`locales/${lang}.json`) as Record<string, Record<string, string>>;
     for (const [group, keys] of Object.entries(en))
-      for (const [key, text] of Object.entries(keys))
-        expect(tags(other[group]?.[key] ?? ''), `${group}.${key}`).toEqual(tags(text));
-    for (const [group, keys] of Object.entries(en))
-      for (const key of Object.keys(keys))
+      for (const [key, text] of Object.entries(keys)) {
         expect(other[group]?.[key], `${group}.${key}`).toBeTruthy();
+        expect(tags(other[group]![key]!), `${group}.${key}`).toEqual(tags(text));
+      }
   });
 });

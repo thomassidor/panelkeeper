@@ -14,13 +14,6 @@ import { isPlainObject, mergePatch } from './merge-patch.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
 
-const usedUp = () =>
-  new HttpError(
-    410,
-    EnrollErrorCode.TokenExpiredOrUsed,
-    'Enrollment token has expired or been used',
-  );
-
 /**
  * Fills every field missing in `value` from `defaults`, recursively (arrays are values). Something
  * else where an object belongs stays, for the validation to refuse.
@@ -28,9 +21,8 @@ const usedUp = () =>
 export function withDefaults<T>(value: unknown, defaults: T): T {
   if (value === undefined) return structuredClone(defaults);
   if (!isPlainObject(defaults) || !isPlainObject(value)) return value as T;
-  const src = value;
-  const out: Record<string, unknown> = { ...src };
-  for (const [key, def] of Object.entries(defaults)) out[key] = withDefaults(src[key], def);
+  const out: Record<string, unknown> = { ...value };
+  for (const [key, def] of Object.entries(defaults)) out[key] = withDefaults(value[key], def);
   return out as T;
 }
 
@@ -97,7 +89,7 @@ export class DeviceService {
         scope: req.platform,
       });
       if (!token) throw this.refusal(req);
-      const name = req.name ?? token.name ?? deviceId;
+      const name = req.name ?? token.name;
       this.store.insertDevice({
         id: deviceId,
         name,
@@ -134,10 +126,7 @@ export class DeviceService {
 
   /** Why an enrollment token was refused: unknown (or deleted), for another platform, or used up. */
   private refusal(req: EnrollRequest): HttpError {
-    const known =
-      typeof req.enrollmentToken === 'string'
-        ? this.store.enrollmentTokenByHash(this.store.tokens.hashOf(req.enrollmentToken))
-        : null;
+    const known = this.store.enrollmentTokenByHash(this.store.tokens.hashOf(req.enrollmentToken));
     if (!known || known.revoked)
       return new HttpError(401, EnrollErrorCode.InvalidToken, 'Unknown enrollment token');
     if (known.platform !== req.platform) {
@@ -147,7 +136,11 @@ export class DeviceService {
         `This token is for ${known.platform} devices`,
       );
     }
-    return usedUp();
+    return new HttpError(
+      410,
+      EnrollErrorCode.TokenExpiredOrUsed,
+      'Enrollment token has expired or been used',
+    );
   }
 
   createApiToken(name: string): { id: string; token: string } {

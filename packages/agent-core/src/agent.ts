@@ -21,6 +21,7 @@ import {
   frameKindOf,
   isKnownCommand,
   mediaId,
+  messageBytes,
   parseControllerMessage,
   lightChanged,
   roundLux,
@@ -92,15 +93,6 @@ interface ActiveStream {
   watchdog: NodeJS.Timeout;
 }
 
-/**
- * The protocol half of an agent (docs/02-protocol.md): enrollment, connection with backoff and
- * close-code handling, state with debounced patches, config, the command queue, media frames and
- * streams, plus the local schedules (brightness, screen timeout, telemetry).
- *
- * Events: `enrolled` (Credentials), `connected`, `accepted` (the controller let us in: its first
- * message arrived), `disconnected` (code, reason), `command`
- * (CmdMessage), `config` (DeviceConfig, version), `streamStopped` (streamId, why).
- */
 /** A capture's or a stream's size, quality and camera, with the protocol's defaults. */
 function captureOptions(p: Record<string, unknown>): CaptureOptions {
   return {
@@ -110,6 +102,15 @@ function captureOptions(p: Record<string, unknown>): CaptureOptions {
   };
 }
 
+/**
+ * The protocol half of an agent (docs/02-protocol.md): enrollment, connection with backoff and
+ * close-code handling, state with debounced patches, config, the command queue, media frames and
+ * streams, plus the local schedules (brightness, screen timeout, telemetry).
+ *
+ * Events: `enrolled` (Credentials), `connected`, `accepted` (the controller let us in: its first
+ * message arrived), `disconnected` (code, reason), `command`
+ * (CmdMessage), `config` (DeviceConfig, version), `streamStopped` (streamId, why).
+ */
 export class AgentCore extends EventEmitter {
   credentials: Credentials | undefined;
   config: DeviceConfig | null = null;
@@ -181,8 +182,8 @@ export class AgentCore extends EventEmitter {
     return [...this.streams.keys()];
   }
 
-  /** The last `lines` log lines (also served by `logs.tail`). */
-  recentLog(lines = 200): string[] {
+  /** The last `lines` log lines, for `logs.tail`. */
+  private recentLog(lines: number): string[] {
     return this.logLines.slice(-lines);
   }
 
@@ -326,11 +327,6 @@ export class AgentCore extends EventEmitter {
     ws.on('message', (data, isBinary) => {
       heard();
       if (isBinary) return;
-      const buf = Array.isArray(data)
-        ? Buffer.concat(data)
-        : Buffer.isBuffer(data)
-          ? data
-          : Buffer.from(data);
       if (!accepted) {
         // Being connected proves nothing: a refused device is told so by closing the socket,
         // a busy controller with 1013, so the backoff only starts over once it has spoken.
@@ -338,7 +334,7 @@ export class AgentCore extends EventEmitter {
         this.attempt = 0;
         this.emit('accepted');
       }
-      this.onText(buf.toString('utf8'));
+      this.onText(messageBytes(data).toString('utf8'));
     });
     ws.on('error', (err) => this.log(`socket error: ${err.message}`));
     ws.on('close', (code, reasonBuf) => {

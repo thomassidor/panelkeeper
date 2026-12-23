@@ -26,7 +26,6 @@ __pycache__/
 
 # Per-tablet installer settings (Wi-Fi key, enrollment token)
 installer-linux/*.env
-!installer-linux/.env.example
 
 # Local Claude Code settings
 .claude/

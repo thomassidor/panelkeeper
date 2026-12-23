@@ -54,13 +54,12 @@ describe('SseParser', () => {
 const info = (over: Partial<PanelInfo> = {}): PanelInfo => ({
   id: 'dev_1',
   name: 'Hallway',
-  platform: 'linux',
   online: true,
   capabilities: ['display.brightness', 'display.power', 'kiosk', 'screen.capture'],
   cameras: [],
   state: {
     screen: { on: true, brightness: 40 },
-    kiosk: { url: 'http://x/', title: 'X', loaded: true, lastError: null },
+    kiosk: { url: 'http://x/', loaded: true, lastError: null },
     battery: { level: 78, charging: true, temperatureC: null },
   },
   ...over,

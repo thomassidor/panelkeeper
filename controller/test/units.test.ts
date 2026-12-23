@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, type DeviceConfig } from '@panelkeeper/protocol';
+import { DEFAULT_CONFIG, formatPublicKey, type DeviceConfig } from '@panelkeeper/protocol';
 import { digestMatches, secretDigest, verifyArgon2 } from '../src/crypto.ts';
 import { isOlderVersion } from '../src/deployments.ts';
 import { DeviceService, patchConfig, withDefaults } from '../src/devices.ts';
@@ -14,7 +14,7 @@ import { settingsFromEnv } from '../src/settings.ts';
 import { MIGRATIONS, Store } from '../src/store.ts';
 import { argon2Hash } from './helpers.ts';
 
-const KEY = `ed25519:${generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64')}`;
+const KEY = formatPublicKey(generateKeyPairSync('ed25519').publicKey);
 
 describe('config merge', () => {
   it('follows RFC 7396: objects merge, arrays and scalars replace, null deletes', () => {

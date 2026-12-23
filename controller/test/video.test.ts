@@ -13,13 +13,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.close());
 
-const started = async (opts: Partial<FakeAgentOptions> = {}) => {
-  const a = env.agent(1, { enrollmentToken: await env.enrollToken(), ...opts });
-  const ready = new Promise((r) => a.once('config', r));
-  await a.start();
-  await ready;
-  return a;
-};
+const started = (opts: Partial<FakeAgentOptions> = {}) => env.started(1, opts);
 const ask = (id: string, json: object = {}) =>
   env.api(`/api/v1/devices/${id}/video`, { method: 'POST', json });
 const urlFor = async (id: string) => ((await (await ask(id)).json()) as { url: string }).url;

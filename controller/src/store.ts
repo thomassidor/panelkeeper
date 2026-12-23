@@ -129,7 +129,7 @@ export const MIGRATIONS: string[] = [
 ];
 
 /** The kinds of keeperkit tokens: API tokens, and the setup codes (enrollment tokens) panels enroll with. */
-export const TOKEN_KINDS = {
+const TOKEN_KINDS = {
   api: { prefix: 'pk_api_' },
   enroll: { prefix: 'pk_enr_', scopes: ['linux', 'android'] },
 };
@@ -142,8 +142,6 @@ export interface DeviceRow {
   name: string;
   platform: Platform;
   model: string | null;
-  serial: string | null;
-  createdAt: string;
   lastSeenAt: string | null;
   revokedAt: string | null;
   secretHash: string;
@@ -282,15 +280,10 @@ export class Store {
   private migrate(): void {
     const current = Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version);
     for (let v = current; v < MIGRATIONS.length; v++) {
-      this.db.exec('BEGIN');
-      try {
+      this.transaction(() => {
         this.db.exec(MIGRATIONS[v]!);
         this.db.exec(`PRAGMA user_version = ${v + 1}`);
-        this.db.exec('COMMIT');
-      } catch (err) {
-        this.db.exec('ROLLBACK');
-        throw err;
-      }
+      });
     }
   }
 
@@ -330,13 +323,11 @@ export class Store {
       id: str(r.id),
       name: str(r.name),
       platform: r.platform as Platform,
-      model: (r.model as string | null) ?? null,
-      serial: (r.serial as string | null) ?? null,
-      createdAt: str(r.created_at),
-      lastSeenAt: (r.last_seen_at as string | null) ?? null,
-      revokedAt: (r.revoked_at as string | null) ?? null,
+      model: r.model as string | null,
+      lastSeenAt: r.last_seen_at as string | null,
+      revokedAt: r.revoked_at as string | null,
       secretHash: str(r.secret_hash),
-      agentVersion: (r.agent_version as string | null) ?? null,
+      agentVersion: r.agent_version as string | null,
       protocol: r.protocol === null ? null : Number(r.protocol),
       capabilities: parse<string[]>(r.capabilities) ?? [],
       hello: parse<HelloMessage | null>(r.hello),
@@ -568,9 +559,9 @@ export class Store {
     return r ? this.toDeployment(r) : null;
   }
 
-  /** Newest first. */
-  listDeployments(limit = 200): DeploymentRow[] {
-    const rows = this.db.prepare(`${DEPLOYMENTS} ORDER BY d.rowid DESC LIMIT ?`).all(limit);
+  /** The last 200, newest first. */
+  listDeployments(): DeploymentRow[] {
+    const rows = this.db.prepare(`${DEPLOYMENTS} ORDER BY d.rowid DESC LIMIT 200`).all();
     return (rows as Row[]).map((r) => this.toDeployment(r));
   }
 
@@ -590,8 +581,8 @@ export class Store {
       deviceId: str(r.device_id),
       status: r.status as DeploymentStatus,
       createdAt: str(r.created_at),
-      finishedAt: (r.finished_at as string | null) ?? null,
-      error: (r.error as string | null) ?? null,
+      finishedAt: r.finished_at as string | null,
+      error: r.error as string | null,
     };
   }
 
@@ -664,7 +655,7 @@ export class Store {
       id: Number(r.id),
       ts: str(r.ts),
       actor: str(r.actor),
-      deviceId: (r.device_id as string | null) ?? null,
+      deviceId: r.device_id as string | null,
       action: str(r.action),
       params: parse(r.params),
       result: parse(r.result),

@@ -4,13 +4,13 @@ import { CLOCKS, type DeviceRow } from '../store.ts';
 import { isOlderVersion } from '../deployments.ts';
 import { patchConfig } from '../devices.ts';
 import { HttpError } from '../errors.ts';
-import type { MediaSource } from '@panelkeeper/protocol';
 import { isPlainObject } from '../merge-patch.ts';
 import { androidProvisioningQr, linuxInstallerValues, wifiSecurity } from '../provisioning.ts';
-import { PROTOCOL_VERSION } from '@panelkeeper/protocol';
+import { PROTOCOL_VERSION, type MediaSource } from '@panelkeeper/protocol';
 import type { Controller } from '../app.ts';
 import { CONTROLLER_VERSION } from '../version.ts';
 import { agentWsUrl } from '../settings.ts';
+import type { StoredEvent } from '../events.ts';
 import { actorName, type Actor } from './auth.ts';
 
 /** Bytes an event stream may have waiting for its reader before the controller hangs up. */
@@ -231,19 +231,16 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
   const cameraId = (req: Req, d: DeviceRow, source: MediaSource) =>
     source === 'camera' ? req.query.cameraId || d.hello?.cameras[0]?.id : undefined;
 
+  const pictureOptions = (req: Req, d: DeviceRow, source: MediaSource) => ({
+    maxWidth: intParam(req.query.maxWidth, 'maxWidth', 16, 7680),
+    quality: intParam(req.query.quality, 'quality', 1, 100),
+    cameraId: cameraId(req, d, source),
+  });
+
   const snapshot = async (req: Req, reply: FastifyReply, source: MediaSource) => {
-    const actor = auth(req);
+    auth(req);
     const d = deviceOr404(req.params.id!);
-    const shot = await c.relay.snapshot(
-      d.id,
-      source,
-      {
-        maxWidth: intParam(req.query.maxWidth, 'maxWidth', 16, 7680),
-        quality: intParam(req.query.quality, 'quality', 1, 100),
-        cameraId: cameraId(req, d, source),
-      },
-      actorName(actor),
-    );
+    const shot = await c.relay.snapshot(d.id, source, pictureOptions(req, d, source));
     return reply
       .header('content-type', 'image/jpeg')
       .header('cache-control', 'no-store')
@@ -259,9 +256,7 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     const d = deviceOr404(req.params.id!);
     const opts = {
       fps: intParam(req.query.fps, 'fps', 1, 15),
-      maxWidth: intParam(req.query.maxWidth, 'maxWidth', 16, 7680),
-      quality: intParam(req.query.quality, 'quality', 1, 100),
-      cameraId: cameraId(req, d, source),
+      ...pictureOptions(req, d, source),
     };
     const res = reply.raw;
     const boundary = 'pkframe';
@@ -355,27 +350,24 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     });
-    const write = (id: string, type: string, data: unknown) => {
+    const write = ({ id, ts, event }: StoredEvent) => {
+      const data = { deviceId: event.deviceId, ts, ...event.data };
       // A reader that stopped reading would make us hold every event for it. Hang up instead:
       // it reconnects with Last-Event-ID and catches up from the bus's history, or resyncs.
       if (res.writableLength > SSE_MAX_BACKLOG) res.destroy();
-      else res.write(`id: ${id}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+      else res.write(`id: ${id}\nevent: ${event.type}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
     const lastId = req.headers['last-event-id'];
     if (typeof lastId === 'string' && lastId) {
       const missed = c.bus.since(lastId);
       if (missed === null) res.write(`id: ${c.bus.lastId}\nevent: resync\ndata: {}\n\n`);
-      else
-        for (const e of missed)
-          write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data });
+      else for (const e of missed) write(e);
     } else {
       // The id alone is no event, but a client that drops before the first one resumes from it.
       res.write(`: connected\nid: ${c.bus.lastId}\n\n`);
     }
-    const unsubscribe = c.bus.subscribe((e) =>
-      write(e.id, e.event.type, { deviceId: e.event.deviceId, ts: e.ts, ...e.event.data }),
-    );
+    const unsubscribe = c.bus.subscribe(write);
     const heartbeat = setInterval(() => res.write(': ping\n\n'), 25_000);
     c.streams.set(res, actor);
     res.on('close', () => {
@@ -412,21 +404,12 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     if (body.platform === 'android' && wifi.ssid && !wifiSecurity(wifi))
       throw new HttpError(400, 'invalid_request', 'wifi.security must be WPA, WEP or NONE');
     const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
-    const created = c.devices.createEnrollmentToken({
-      label,
-      platform: body.platform,
-      ttlHours: num(body.ttlHours),
-      maxUses: num(body.maxUses),
-    });
+    const limits = { ttlHours: num(body.ttlHours), maxUses: num(body.maxUses) };
+    const created = c.devices.createEnrollmentToken({ label, platform: body.platform, ...limits });
     c.store.audit({
       actor: actorName(actor),
       action: 'enrollment-token.create',
-      params: {
-        label,
-        platform: body.platform,
-        ttlHours: num(body.ttlHours),
-        maxUses: num(body.maxUses),
-      },
+      params: { label, platform: body.platform, ...limits },
     });
     const result: Record<string, unknown> = {
       id: created.id,

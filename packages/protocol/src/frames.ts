@@ -22,6 +22,12 @@ export interface MediaFrame {
   payload: Uint8Array;
 }
 
+/** The bytes of a WebSocket message, in whichever of its forms `ws` hands it over. */
+export function messageBytes(data: Buffer | ArrayBuffer | Buffer[]): Buffer {
+  if (Array.isArray(data)) return Buffer.concat(data);
+  return Buffer.isBuffer(data) ? data : Buffer.from(data);
+}
+
 export function encodeMediaFrame(frame: MediaFrame): Buffer {
   const idBytes = Buffer.from(frame.id, 'ascii');
   if (idBytes.length === 0 || idBytes.length > MEDIA_ID_MAX_LENGTH) {

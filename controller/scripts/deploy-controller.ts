@@ -17,7 +17,7 @@ import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { formatPublicKey } from '@panelkeeper/protocol';
-import { localSetting, repo } from './local-config.ts';
+import { controllerUrl, localSetting, repo } from './local-config.ts';
 
 const DOCKER_DESKTOP = 'C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe';
 
@@ -95,10 +95,10 @@ function newBuild(): string {
   return `${time.slice(0, 8)}-${time.slice(8, 14)}-${commit}${dirty}`;
 }
 
-async function health(url: string): Promise<{ ok?: boolean; build?: string | null } | undefined> {
+async function health(url: string): Promise<{ build?: string | null } | undefined> {
   try {
     const res = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(5000) });
-    return res.ok ? ((await res.json()) as { ok?: boolean; build?: string | null }) : undefined;
+    return res.ok ? ((await res.json()) as { build?: string | null }) : undefined;
   } catch {
     return undefined;
   }
@@ -140,10 +140,7 @@ async function tryOut(image: string): Promise<void> {
     for (let i = 0; i < 30 && !ended; i++) {
       await sleep(1000);
       // Asked from inside the container, so it also works when Docker runs on another machine.
-      if (
-        spawnSync('docker', ['exec', name, 'node', '-e', PROBE], { stdio: 'ignore' }).status === 0
-      )
-        return;
+      if (succeeds('docker', 'exec', name, 'node', '-e', PROBE)) return;
     }
     console.error(output.split('\n').slice(-30).join('\n'));
     throw new Error('the new image does not start, so it was not published');
@@ -176,10 +173,7 @@ async function waitForController(controller: string, build: string): Promise<voi
 const start = Date.now();
 try {
   const IMAGE = localSetting('PK_DEPLOY_IMAGE', '--image', values.image);
-  const controller = localSetting('PK_CONTROLLER_URL', '--controller', values.controller).replace(
-    /\/+$/,
-    '',
-  );
+  const controller = controllerUrl(values.controller);
   const dryRun = values['dry-run'];
   if (!dryRun) signIn(IMAGE);
   await startDocker();

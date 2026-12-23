@@ -19,9 +19,9 @@ import { fitWidth } from './test-pattern.ts';
 
 export type { Credentials } from '@panelkeeper/agent-core';
 
-export const SIM_AGENT_VERSION = '0.2.0-sim';
+const SIM_AGENT_VERSION = '0.2.0-sim';
 
-export type SimTiming = AgentTiming & {
+type SimTiming = AgentTiming & {
   /** How long a simulated reboot keeps the device offline. */
   rebootDowntimeMs: number;
 };

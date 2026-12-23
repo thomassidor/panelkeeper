@@ -121,10 +121,6 @@ export function brightnessPlan(config: BrightnessConfig, now: Date = new Date())
   };
 }
 
-/** The brightness to show now, see `brightnessPlan`. */
-export const scheduledBrightness = (config: BrightnessConfig, now: Date = new Date()): number =>
-  brightnessPlan(config, now).value;
-
 /** The most the light in the room takes from the brightness, or adds to it, in points. */
 export const ROOM_POINTS = 20;
 
