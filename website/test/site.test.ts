@@ -66,6 +66,19 @@ describe('the website', () => {
     }
   });
 
+  it('names the version of this checkout, as the README and the Compose files do', async () => {
+    const read = (path: string) => readFile(join(repoRoot, path), 'utf8');
+    const source = await read('controller/src/version.ts');
+    const minor = /CONTROLLER_VERSION = '(\d+\.\d+)\./.exec(source)?.[1];
+    expect(minor).toBeDefined();
+    expect(html).toContain(`Version ${minor} ·`);
+    expect(html).toContain(`<span class="badge">${minor}</span>`);
+    expect(await read('README.md')).toContain(`**Status: ${minor}.**`);
+    for (const file of ['deploy/docker-compose.yml', 'deploy/https/docker-compose.yml'])
+      for (const [, tag] of (await read(file)).matchAll(/image: ghcr\.io\/\S+:(\S+)/g))
+        expect(tag, file).toBe(minor);
+  });
+
   it('says panel, not device, to people (docs/design.md §7)', () => {
     const text = html.replace(/<[^>]+>/g, ' ');
     expect(text).not.toMatch(/\bdevices? (token|enrol)|enrollment token|\brevoke\b/i);
