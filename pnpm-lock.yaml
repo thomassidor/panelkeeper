@@ -243,6 +243,9 @@ importers:
       '@panelkeeper/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
+      '@panelkeeper/simulator':
+        specifier: workspace:*
+        version: link:../tools/simulator
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
@@ -256,9 +259,6 @@ importers:
         specifier: ^8.23.2
         version: 8.23.2
     devDependencies:
-      '@panelkeeper/simulator':
-        specifier: workspace:*
-        version: link:../tools/simulator
       '@types/qrcode':
         specifier: ^1.5.6
         version: 1.5.6
@@ -325,6 +325,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+
+  tools/tablets:
+    dependencies:
+      '@panelkeeper/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
 
 packages:
 
