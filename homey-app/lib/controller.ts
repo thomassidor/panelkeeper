@@ -4,7 +4,6 @@ import type { Translate } from './i18n.ts';
 export interface PanelInfo {
   id: string;
   name: string;
-  platform: string;
   online: boolean;
   capabilities: string[];
   cameras: { id: string; label: string }[];
@@ -22,7 +21,6 @@ export interface PanelState {
   screen?: { on?: boolean | null; brightness?: number | null; lightLux?: number | null };
   kiosk?: {
     url?: string | null;
-    title?: string | null;
     loaded?: boolean | null;
     lastError?: string | null;
   };

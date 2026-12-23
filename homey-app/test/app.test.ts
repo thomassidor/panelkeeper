@@ -2,7 +2,7 @@
 import { PassThrough } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startEnv, until, type TestEnv } from '../../controller/test/helpers.ts';
+import { sleep, startEnv, until, type TestEnv } from '../../controller/test/helpers.ts';
 import api from '../api.ts';
 import PanelkeeperApp from '../app.ts';
 import PanelDevice from '../drivers/panel/device.ts';
@@ -39,13 +39,19 @@ afterEach(async () => {
   await env.close();
 });
 
-const started = async (index = 1, platform: 'linux' | 'android' = 'linux'): Promise<FakeAgent> => {
-  const a = env.agent(index, { platform, enrollmentToken: await env.enrollToken(platform) });
-  const ready = new Promise((r) => a.once('config', r));
-  await a.start();
-  await ready;
-  return a;
-};
+/** An event as the panel's agent sends it. */
+const publishEvent = (a: FakeAgent, name: string, data: object) =>
+  env.c.bus.publish({
+    type: 'device.event',
+    deviceId: a.deviceId!,
+    data: { event: name, data },
+  });
+/** A change of the panel's state. */
+const publishPatch = (a: FakeAgent, patch: object) =>
+  env.c.bus.publish({ type: 'device.state', deviceId: a.deviceId!, data: { patch } });
+
+const started = (index = 1, platform: 'linux' | 'android' = 'linux') =>
+  env.started(index, { platform });
 /** Pairs a tablet: what Homey does with an entry of the pairing list. */
 const paired = async (a: FakeAgent): Promise<Panel> => {
   const listed = (await driver.onPairListDevices()) as {
@@ -120,12 +126,7 @@ describe('a paired tablet', () => {
     const a = await started();
     const d = await paired(a);
     expect(d.hasCapability('measure_luminance')).toBe(false);
-    const light = (lightLux: number) =>
-      env.c.bus.publish({
-        type: 'device.state',
-        deviceId: a.deviceId!,
-        data: { patch: { screen: { lightLux } } },
-      });
+    const light = (lightLux: number) => publishPatch(a, { screen: { lightLux } });
     light(140);
     await until(() => d.values.get('measure_luminance') === 140, 3000, 'light');
     light(0);
@@ -220,7 +221,7 @@ describe('a paired tablet', () => {
     // Homey can't take a picture away again, so adding the video would list the camera twice.
     app.panels.get(a.deviceId!)!.video = true;
     app.panels.emit('change', a.deviceId!);
-    await new Promise((r) => setTimeout(r, 100));
+    await sleep(100);
     expect(d.liveVideos.size).toBe(0);
   });
 
@@ -229,13 +230,13 @@ describe('a paired tablet', () => {
     await paired(one);
     const two = await started(2);
     await paired(two);
-    await new Promise((r) => setTimeout(r, 100));
+    await sleep(100);
     const config = vi.spyOn(app.panels.client!, 'config');
     try {
       await one.stop();
       await one.start();
       await until(() => config.mock.calls.some(([id]) => id === one.deviceId), 3000, 'config');
-      await new Promise((r) => setTimeout(r, 100));
+      await sleep(100);
       expect(config.mock.calls.filter(([id]) => id === two.deviceId)).toEqual([]);
     } finally {
       vi.restoreAllMocks();
@@ -310,7 +311,7 @@ describe('a paired tablet', () => {
       d.settings = newSettings;
     };
     /** Long enough for the app to hear of a change and read the settings again. */
-    const settle = () => new Promise((r) => setTimeout(r, 200));
+    const settle = () => sleep(200);
 
     it('stays off with several windows, and gives them all back', async () => {
       const a = await started();
@@ -370,11 +371,7 @@ describe('person detection', () => {
     const d = await paired(a);
     await until(() => d.hasCapability('alarm_motion'), 3000, 'motion sensor');
     const person = (present: boolean) =>
-      env.c.bus.publish({
-        type: 'device.event',
-        deviceId: a.deviceId!,
-        data: { event: 'person', data: { cameraId: 'front', present, score: 0.87 } },
-      });
+      publishEvent(a, 'person', { cameraId: 'front', present, score: 0.87 });
     person(true);
     await until(() => d.values.get('alarm_motion') === true, 3000, 'motion');
     expect(triggered('person_seen')).toEqual([
@@ -391,12 +388,7 @@ describe('person detection', () => {
     const a = await started();
     const d = await paired(a);
     await until(() => d.hasCapability('alarm_motion'), 3000, 'motion sensor');
-    const seen = () =>
-      env.c.bus.publish({
-        type: 'device.event',
-        deviceId: a.deviceId!,
-        data: { event: 'person', data: { cameraId: 'front', present: true, score: 0.9 } },
-      });
+    const seen = () => publishEvent(a, 'person', { cameraId: 'front', present: true, score: 0.9 });
 
     // The panel restarts, quicker than the grace before it counts as offline.
     seen();
@@ -419,7 +411,7 @@ describe('person detection', () => {
     await until(() => d.values.get('alarm_motion') === true, 3000, 'motion a third time');
     for (const res of env.c.streams.keys()) res.destroy();
     await until(() => env.c.streams.size > 0, 3000, 'reconnected');
-    await new Promise((r) => setTimeout(r, 200));
+    await sleep(200);
     expect(d.values.get('alarm_motion')).toBe(true);
     await back.stop();
   });
@@ -561,31 +553,21 @@ describe('Flow triggers', () => {
   it('a page that does not load, but not one from long ago', async () => {
     const a = await started();
     await paired(a);
-    const publish = () =>
-      env.c.bus.publish({
-        type: 'device.event',
-        deviceId: a.deviceId!,
-        data: { event: 'kiosk.error', data: { url: 'http://x/', message: 'refused' } },
-      });
+    const publish = () => publishEvent(a, 'kiosk.error', { url: 'http://x/', message: 'refused' });
     publish();
     await until(() => triggered('page_failed').length === 1, 3000, 'page_failed');
     expect(triggered('page_failed')[0]!.tokens).toEqual({ url: 'http://x/', error: 'refused' });
     app.panels.timing.staleMs = -1;
     publish();
     a.touch();
-    await new Promise((r) => setTimeout(r, 150));
+    await sleep(150);
     expect(triggeredBut()).toHaveLength(1);
   });
 
   it('the battery dropping below a level', async () => {
     const a = await started();
     const d = await paired(a);
-    const level = (n: number) =>
-      env.c.bus.publish({
-        type: 'device.state',
-        deviceId: a.deviceId!,
-        data: { patch: { battery: { level: n } } },
-      });
+    const level = (n: number) => publishPatch(a, { battery: { level: n } });
     level(30);
     level(19);
     await until(() => triggered('battery_below').length > 0, 3000, 'battery');
@@ -637,7 +619,7 @@ describe('Flow conditions and actions', () => {
     await until(() => d.values.get('onoff') === false, 3000, 'off');
     await Promise.all([d.wake(0.3), d.wake(1)]);
     await until(() => state(a).screen.on === true, 3000, 'woken');
-    await new Promise((r) => setTimeout(r, 600));
+    await sleep(600);
     expect(state(a).screen.on).toBe(true);
     await until(() => state(a).screen.on === false, 3000, 'off again');
   });
@@ -648,9 +630,9 @@ describe('Flow conditions and actions', () => {
     await d.use('onoff', false);
     await until(() => d.values.get('onoff') === false);
     await run('wake_screen', d, { seconds: 0.4 });
-    await new Promise((r) => setTimeout(r, 250));
+    await sleep(250);
     a.touch();
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
     expect(state(a).screen.on).toBe(true);
     await until(() => state(a).screen.on === false, 3000, 'off again');
   });
@@ -665,16 +647,11 @@ describe('Flow conditions and actions', () => {
     const sent = vi.spyOn(env.c.hub, 'command');
     try {
       // As the admin page would: off, then on again.
-      const screen = (on: boolean) =>
-        env.c.bus.publish({
-          type: 'device.state',
-          deviceId: a.deviceId!,
-          data: { patch: { screen: { on } } },
-        });
+      const screen = (on: boolean) => publishPatch(a, { screen: { on } });
       screen(false);
       await until(() => d.values.get('onoff') === false, 3000, 'off');
       screen(true);
-      await new Promise((r) => setTimeout(r, 500));
+      await sleep(500);
       expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([]);
     } finally {
       vi.restoreAllMocks();
@@ -684,16 +661,12 @@ describe('Flow conditions and actions', () => {
   it('leaves the screen on if it was not known to be off', async () => {
     const a = await started();
     const d = await paired(a);
-    env.c.bus.publish({
-      type: 'device.state',
-      deviceId: a.deviceId!,
-      data: { patch: { screen: { on: null } } },
-    });
+    publishPatch(a, { screen: { on: null } });
     await until(() => app.panels.get(a.deviceId!)?.state?.screen?.on === null, 3000, 'unknown');
     const sent = vi.spyOn(env.c.hub, 'command');
     try {
       await run('wake_screen', d, { seconds: 0.2 });
-      await new Promise((r) => setTimeout(r, 400));
+      await sleep(400);
       expect(sent.mock.calls.map(([, name, params]) => [name, params])).toEqual([
         ['display.setPower', { on: true }],
       ]);
@@ -709,7 +682,7 @@ describe('Flow conditions and actions', () => {
     await until(() => d.values.get('onoff') === false);
     await run('wake_screen', d, { seconds: 0.2 });
     await d.use('onoff', true);
-    await new Promise((r) => setTimeout(r, 400));
+    await sleep(400);
     expect(state(a).screen.on).toBe(true);
   });
 
@@ -759,7 +732,7 @@ describe('the settings page', () => {
     const d = await paired(await started());
     await api.test({ homey, body: { url: env.url, token: '' } } as never);
     expect(app.panels.connected).toBe(true);
-    await new Promise((r) => setTimeout(r, 50));
+    await sleep(50);
     expect(d.unavailable).toBeNull();
   });
 
@@ -831,12 +804,7 @@ describe('the Panels widget', () => {
     const a = await started();
     const d = await paired(a);
     const low = async () => (await status(d.getId())).panels[0]!.batteryLow;
-    const patch = (battery: object) =>
-      env.c.bus.publish({
-        type: 'device.state',
-        deviceId: a.deviceId!,
-        data: { patch: { battery } },
-      });
+    const patch = (battery: object) => publishPatch(a, { battery });
     patch({ level: 14, charging: false });
     await until(async () => (await low()) === true, 3000, 'low');
     expect(d.values.get('alarm_battery')).toBe(true);
@@ -886,29 +854,16 @@ describe('the Panels widget', () => {
     const a = await started();
     await paired(a);
     homey.realtime.length = 0;
-    env.c.bus.publish({
-      type: 'device.state',
-      deviceId: a.deviceId!,
-      data: { patch: { screen: { brightness: 12 } } },
-    });
+    publishPatch(a, { screen: { brightness: 12 } });
     await until(() => homey.realtime.some((r) => r.event === 'panels'), 3000, 'realtime');
   });
 });
 
 describe('more Flow cards', () => {
-  const event = (a: FakeAgent, name: string, data: object) =>
-    env.c.bus.publish({
-      type: 'device.event',
-      deviceId: a.deviceId!,
-      data: { event: name, data },
-    });
-  const patch = (a: FakeAgent, p: object) =>
-    env.c.bus.publish({ type: 'device.state', deviceId: a.deviceId!, data: { patch: p } });
-
   it('a page that loaded, with its title', async () => {
     const a = await started();
     await paired(a);
-    event(a, 'kiosk.loaded', { url: 'http://x/', title: 'Kitchen' });
+    publishEvent(a, 'kiosk.loaded', { url: 'http://x/', title: 'Kitchen' });
     const loaded = () => triggered('page_loaded').map((t) => t.tokens);
     await until(
       () => loaded().some((t) => JSON.stringify(t) === '{"url":"http://x/","title":"Kitchen"}'),
@@ -920,7 +875,7 @@ describe('more Flow cards', () => {
   it('someone who left', async () => {
     const a = await started();
     await paired(a);
-    event(a, 'person', { cameraId: 'front', present: false });
+    publishEvent(a, 'person', { cameraId: 'front', present: false });
     await until(() => triggered('person_left').length === 1, 3000, 'person_left');
     expect(triggered('person_left')[0]!.tokens).toEqual({ camera: expect.any(String) as string });
     expect(triggered('person_seen')).toEqual([]);
@@ -930,7 +885,7 @@ describe('more Flow cards', () => {
     const a = await started();
     const d = await paired(a);
     expect(d.values.get('alarm_generic')).toBe(false);
-    event(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
+    publishEvent(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
     await until(() => triggered('update_failed').length === 1, 3000, 'update_failed');
     expect(triggered('update_failed')[0]!.tokens).toEqual({
       version: '9.9.9',
@@ -940,27 +895,27 @@ describe('more Flow cards', () => {
     await a.stop();
     await a.start(); // the same version again: still needs attention
     await until(() => d.unavailable === null, 3000, 'back');
-    await new Promise((r) => setTimeout(r, 100));
+    await sleep(100);
     expect(d.values.get('alarm_generic')).toBe(true);
-    event(a, 'agent.updating', { version: '9.9.10' });
+    publishEvent(a, 'agent.updating', { version: '9.9.10' });
     await until(() => d.values.get('alarm_generic') === false, 3000, 'alarm off');
   });
 
   it('a page that fails needs attention until it loads', async () => {
     const a = await started();
     const d = await paired(a);
-    patch(a, { kiosk: { loaded: false, lastError: 'refused' } });
+    publishPatch(a, { kiosk: { loaded: false, lastError: 'refused' } });
     await until(() => d.values.get('alarm_generic') === true, 3000, 'alarm on');
-    patch(a, { kiosk: { loaded: true, lastError: null } });
+    publishPatch(a, { kiosk: { loaded: true, lastError: null } });
     await until(() => d.values.get('alarm_generic') === false, 3000, 'alarm off');
   });
 
   it('whether it is charging', async () => {
     const a = await started();
     const d = await paired(a);
-    patch(a, { battery: { charging: true } });
+    publishPatch(a, { battery: { charging: true } });
     await until(() => run('is_charging', d), 3000, 'charging');
-    patch(a, { battery: { charging: false } });
+    publishPatch(a, { battery: { charging: false } });
     await until(async () => !(await run('is_charging', d)), 3000, 'not charging');
   });
 
@@ -991,7 +946,7 @@ describe('more Flow cards', () => {
     // Another page shown meanwhile stays.
     await run('show_url_for', d, { url: 'http://127.0.0.1/doorbell', minutes: 2 });
     await run('show_url', d, { url: 'http://127.0.0.1/other' });
-    await new Promise((r) => setTimeout(r, 200));
+    await sleep(200);
     expect(state(a).kiosk.url).toBe('http://127.0.0.1/other');
   });
 
@@ -1039,8 +994,8 @@ describe('more Flow cards', () => {
     const d = await paired(a);
     await until(() => d.hasCapability('alarm_motion'), 3000, 'motion sensor');
     app.panels.timing.staleMs = -1;
-    event(a, 'person', { cameraId: 'front', present: true, score: 0.9 });
-    event(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
+    publishEvent(a, 'person', { cameraId: 'front', present: true, score: 0.9 });
+    publishEvent(a, 'agent.updateFailed', { version: '9.9.9', error: 'bad signature' });
     await until(() => d.values.get('alarm_motion') === true, 3000, 'motion');
     await until(() => d.values.get('alarm_generic') === true, 3000, 'needs attention');
     expect(triggeredBut()).toEqual([]);

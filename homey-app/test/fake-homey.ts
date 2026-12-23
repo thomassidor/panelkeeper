@@ -6,14 +6,12 @@ import type { Writable } from 'node:stream';
 type Run = (args: Record<string, unknown>, state?: Record<string, unknown>) => unknown;
 
 export class FakeImage {
-  updates = 0;
   unregistered = false;
   private source: (s: Writable) => unknown = () => undefined;
   setStream(source: (s: Writable) => unknown): void {
     this.source = source;
   }
   update(): Promise<void> {
-    this.updates += 1;
     return Promise.resolve();
   }
   unregister(): Promise<void> {
@@ -25,7 +23,7 @@ export class FakeImage {
   }
 }
 
-export class FakeVideo {
+class FakeVideo {
   /** What Homey does when someone starts to watch. */
   watch: () => Promise<{ url: string }> = () => Promise.reject(new Error('no listener'));
   registerVideoUrlListener(listener: () => Promise<{ url: string }>): this {
@@ -50,7 +48,7 @@ const english = JSON.parse(
 ) as Record<string, unknown>;
 
 /** Homey's `__` in English: `key` is a path in locales/en.json, `__tag__`s filled in. */
-export function translate(key: string, tags: Record<string, unknown> = {}): string {
+function translate(key: string, tags: Record<string, unknown> = {}): string {
   const text = key
     .split('.')
     .reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], english);
@@ -99,25 +97,17 @@ export class FakeHomey {
 
 class Base {
   homey!: FakeHomey;
-  errors: unknown[] = [];
   log(): void {}
-  error(...args: unknown[]): void {
-    this.errors.push(args);
-  }
+  error(): void {}
 }
 
 class App extends Base {}
 
-class Driver extends Base {
-  getDevices(): Device[] {
-    return this.homey.devices;
-  }
-}
+class Driver extends Base {}
 
 let deviceCount = 0;
 
 class Device extends Base {
-  driver!: Driver;
   /** Homey's own id for the device, as a widget's device picker gives it. */
   id = `homey-device-${++deviceCount}`;
   name = '';
@@ -139,9 +129,6 @@ class Device extends Base {
   }
   getName() {
     return this.name;
-  }
-  getCapabilities() {
-    return this.capabilities;
   }
   hasCapability(id: string) {
     return this.capabilities.includes(id);

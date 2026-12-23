@@ -471,17 +471,14 @@ export default class PanelDevice extends Homey.Device {
     if (url) await this.command('kiosk.loadUrl', { url });
   }
 
-  /**
-   * Goes back to the panel's own page at `until` (ms since 1970, as in the store), or now if that
-   * has passed; `at` is later than that when it is tried again.
-   */
-  private goBackAt(until: number, at = until): void {
+  /** Goes back to the panel's own page at `at` (ms since 1970), or now if that has passed. */
+  private goBackAt(at: number): void {
     this.clearShowTimer();
     // `showTimer` stays set while it goes back, so `update` doesn't start it a second time.
-    this.showTimer = setTimeout(() => void this.goBack(until), Math.max(0, at - Date.now()));
+    this.showTimer = setTimeout(() => void this.goBack(), Math.max(0, at - Date.now()));
   }
 
-  private async goBack(until: number): Promise<void> {
+  private async goBack(): Promise<void> {
     const timer = this.showTimer;
     let error: unknown = null;
     try {
@@ -491,7 +488,7 @@ export default class PanelDevice extends Homey.Device {
       this.error(err);
     }
     if (this.showTimer !== timer) return; // another page was shown, or the app stopped
-    if (error) this.goBackAt(until, Date.now() + this.minuteMs);
+    if (error) this.goBackAt(Date.now() + this.minuteMs);
     else await this.stopShowing();
   }
 
