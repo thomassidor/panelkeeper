@@ -2,7 +2,7 @@
 # Starts deploy/https with an image you built, and goes through the first visit: the proxy, the
 # one-time code, the password, a tablet's WebSocket. Without a certificate from Let's Encrypt (that
 # needs a real name and DNS token): Traefik falls back to its own, self-signed one.
-# Usage: deploy/https/test.sh <image>. CI runs it. Needs port 443 free.
+# Usage: deploy/https/test.sh <image>. CI runs it. Needs port 443 free on 127.0.0.1.
 set -euo pipefail
 image=${1:?usage: test.sh <image>}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,11 +19,19 @@ grep -E 'put .* in \.env' <<<"$said" || fail "it doesn't say what is missing: $s
 
 sed -i -e "s/^PANELKEEPER_NAME=.*/PANELKEEPER_NAME=$name/" -e 's/^DUCKDNS_TOKEN=.*/DUCKDNS_TOKEN=x/' \
   -e 's/^ACME_EMAIL=.*/ACME_EMAIL=you@example.com/' .env
-# Never ask Let's Encrypt for this made-up name.
+
+# Everyone's browsers and tablets come in on port 443, on every address of the machine.
+ports=$(docker compose config proxy | sed -n '/^    ports:/,/^    [a-z]/p')
+{ grep -q 'target: 443' <<<"$ports" && grep -q 'published: "443"' <<<"$ports" && ! grep -q host_ip <<<"$ports"; } ||
+  fail "the proxy isn't on port 443 of every address: $ports"
+
+# Never ask Let's Encrypt for this made-up name. And open the port on 127.0.0.1 only: some of
+# GitHub's runners have a proxy of their own on 127.0.0.2:443, which rules out every address.
 cat > docker-compose.override.yml <<'YML'
 services:
   proxy:
     extra_hosts: ['acme-v02.api.letsencrypt.org:127.0.0.1']
+    ports: !override ['127.0.0.1:443:443']
 YML
 docker tag "$image" "$(docker compose config --images | grep panelkeeper | head -1)"
 cleanup() {
