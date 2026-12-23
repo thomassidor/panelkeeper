@@ -46,12 +46,6 @@ The **Get started** list on the **Panels** page checks the whole way a tablet co
 certificate, the proxy and its WebSockets. Then go on with
 [step 4 of Getting started](../docs/getting-started.md#4-prepare-the-tablets-software).
 
-To try the controller without a tablet: **Panels → Add a panel → Linux tablet**, a name, set
-**Tablets that may use it** to `3` under **More options**, **Show the command**, and under **Building
-the installer from a checkout instead?** copy the `PK_ENROLLMENT_TOKEN`. In a checkout of the repo,
-`pnpm sim --controller <PK_PUBLIC_URL> --count 3 --platform linux --enroll <token>` starts three
-simulated tablets.
-
 ## HTTPS
 
 Tablets, browsers and Homey reach the controller at `PK_PUBLIC_URL`. A reverse proxy serves that

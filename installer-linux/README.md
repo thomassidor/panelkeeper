@@ -65,7 +65,8 @@ all). **Run the [VM test](#test-in-a-vm) before the first stick with a changed b
 - Your update signing key: `pnpm signing-key`, once, before building anything for a tablet
   ([docs/updates.md](../docs/updates.md)). Tablets installed from this stick only take updates
   signed with it. If you used the Docker command before, the key is `panelkeeper-keys/signing.key`:
-  set `PK_SIGNING_KEY` to its path.
+  set `PK_SIGNING_KEY` to its path. If you didn't, put the `PK_ARTIFACT_PUBLIC_KEY` line that
+  `pnpm signing-key` prints in the controller's settings: it makes no setup codes before it has a key.
 - The Ubuntu Server 24.04 ISO (`ubuntu-24.04.x-live-server-amd64.iso`) from
   <https://releases.ubuntu.com/24.04/>
 - A USB stick of 4 GB or more, and balenaEtcher or Rufus
