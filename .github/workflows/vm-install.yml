@@ -19,6 +19,7 @@ jobs:
         include:
           - { name: cable and updates, args: --update }
           - { name: Wi-Fi, args: --wifi }
+          - { name: no SSH key, args: --no-ssh }
           - { name: nobody confirms, args: --cancel }
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest

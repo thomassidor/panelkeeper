@@ -122,6 +122,7 @@ sudo usermod -aG kvm $USER        # then restart WSL: wsl --shutdown
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --wifi   # over simulated Wi-Fi
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --update # then updates it, also with broken updates
+./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --no-ssh # without an SSH key, as the Docker command makes it by default
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --cancel # nobody confirms: it must power off, disk untouched
 ```
 
