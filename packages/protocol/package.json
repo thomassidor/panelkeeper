@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/protocol",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Panelkeeper wire protocol: TypeScript types, JSON Schemas, validators and media frame codec",

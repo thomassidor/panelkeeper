@@ -1,6 +1,6 @@
 {
   "id": "com.thomassidor.panelkeeper",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "runtime": "nodejs",
