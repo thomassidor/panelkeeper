@@ -10,7 +10,7 @@ body:
     id: model
     attributes:
       label: Tablet
-      placeholder: Lenovo Tab M10 (TB-X605F), Android 10 / Dell Venue 11 Pro 7130
+      placeholder: Samsung Galaxy Tab A7 10.4 (SM-T500), Android 12 / Dell Venue 11 Pro 7130
     validations:
       required: true
   - type: dropdown
