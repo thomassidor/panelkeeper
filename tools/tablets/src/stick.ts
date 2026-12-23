@@ -103,7 +103,7 @@ export async function ubuntuIso(
   if (existsSync(file)) {
     console.log(`Checking ${name}…`);
     if ((await sha256(file)) === wanted) return file;
-    throw new Problem(`${name} is damaged: delete it, and get a new command to try again.`);
+    throw new Problem(`${name} is damaged: delete it, and run the command again.`);
   }
   const { bavail, bsize } = statfsSync(work);
   if (bavail * bsize < NEEDS_BYTES)
@@ -132,7 +132,7 @@ export async function ubuntuIso(
   try {
     await pipeline(Readable.fromWeb(res.body), watch, createWriteStream(partial));
     if (hash.digest('hex') !== wanted)
-      throw new Problem('The download is damaged. Get a new command and try again.');
+      throw new Problem('The download is damaged. Run the command again.');
     await rename(partial, file);
   } finally {
     await rm(partial, { force: true });
