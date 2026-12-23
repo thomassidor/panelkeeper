@@ -68,6 +68,11 @@ the rule above). Rules apply top to bottom:
 
 DSM doesn't accept `all` as a source; an empty field means everything.
 
+If you run `pnpm deploy:controller` ([Your own builds](README.md#your-own-builds)) in a container on
+the NAS itself, allow that container's Docker network too (`docker network inspect <network>` shows its
+subnet, such as `172.20.0.0/16`). Otherwise the proxy answers its last check, whether the new build
+runs, with 403.
+
 With DSM's reverse proxy in front, `PK_TRUST_PROXY=true` must be set; `controller.env.example` has it.
 
 ## 4. Certificate
