@@ -74,6 +74,8 @@ The certificate takes a minute or two the first time; until then the browser war
 Open the address, enter the code and choose a password. Only someone who can read the log can do
 this, so nobody else on your network can take the controller before you do.
 
+<img src="images/first-visit.png" alt="Welcome to Panelkeeper: the one-time code from the controller's log, a new password twice, and Save and log in" width="480">
+
 You are now on the **Panels** page. Its **Get started** list first checks that tablets can reach the
 controller. When it says *Tablets can reach Panelkeeper at …*, go on; otherwise it says what is wrong
 ([what to do](#when-something-doesnt-work)).
@@ -91,6 +93,8 @@ tablets will only ever take software signed with them.
 > **Back up `panelkeeper-keys` now**, somewhere private; a password manager is fine. The keys are not
 > on the controller, and without them you can't update your tablets. Run later commands in the same
 > folder.
+
+<img src="images/add-panel-linux.png" alt="Add a panel, for a Linux tablet: the name, Show the command, and below it the command to copy and the three steps that follow" width="720">
 
 - **Android:** it signs the app and uploads it to your controller. That takes a minute, and you need
   it only once, not for each tablet. The page then goes on by itself.
@@ -185,7 +189,7 @@ run it in the folder with `panelkeeper-keys`. It uploads what belongs to your co
 choose **Install** there and pick the panels. More about it, and what happens when an update goes
 wrong: [updates.md](updates.md).
 
-<img src="images/updates.png" alt="The Updates page: Get the tablet software with its command, uploaded updates with Install and Delete, and recent installs" width="720">
+<img src="images/updates.png" alt="The Updates page: a notice that one panel doesn't run the newest update, Get the tablet software with Show the command, uploaded updates with Install and Delete, and recent installs" width="720">
 
 ## Back it up, and restore it
 

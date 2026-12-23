@@ -21,7 +21,7 @@ flowchart LR
 
 Tablets that are offline get it when they come back.
 
-<img src="images/updates.png" alt="The Updates page: Get the tablet software with its command, uploaded updates with Install and Delete, and recent installs" width="720">
+<img src="images/updates.png" alt="The Updates page: a notice that one panel doesn't run the newest update, Get the tablet software with Show the command, uploaded updates with Install and Delete, and recent installs" width="720">
 
 ## What happens on a Linux tablet
 
