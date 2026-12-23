@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "dist/ts",
+    "rewriteRelativeImportExtensions": false,
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": true
+  },
+  "include": ["src", "test"],
+  "references": [
+    { "path": "../../packages/protocol" },
+    { "path": "../../agent-linux" },
+    { "path": "../../agent-android" },
+    { "path": "../../controller" }
+  ]
+}

@@ -23,6 +23,9 @@
       "path": "agent-android"
     },
     {
+      "path": "tools/tablets"
+    },
+    {
       "path": "website"
     }
   ]
