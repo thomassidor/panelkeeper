@@ -61,8 +61,6 @@ export interface LinuxDriverOptions {
     restartAgent(): Promise<void>;
     restartKiosk(): Promise<void>;
   };
-  /** Display size for `hello` if the browser can't tell yet. */
-  fallbackDisplay?: { width: number; height: number };
   /** Replaced in tests, which have neither cameras nor a video encoder. */
   video?: { inputs: (device: string) => string[][]; encoder: Encoder | null };
   /** Replaced in tests with a stand-in for the model. */
@@ -234,7 +232,7 @@ export class LinuxDriver implements AgentDriver {
       os: this.os,
       capabilities: caps,
       cameras: this.cameras.map((c) => ({ id: c.id, label: c.label, maxWidth: 1280 })),
-      display: this.screenSize ?? this.opts.fallbackDisplay ?? null,
+      display: this.screenSize,
       hardware: {
         manufacturer: await readAttr(sys, 'class/dmi/id/sys_vendor'),
         model: await readAttr(sys, 'class/dmi/id/product_name'),

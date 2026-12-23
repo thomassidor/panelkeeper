@@ -6,11 +6,13 @@ import { DETECTION_PICTURES, PersonDetector, PersonWatch } from '@panelkeeper/de
 import { cameraRotation, type DeviceConfig } from '@panelkeeper/protocol';
 import { stream, type SharedCamera } from './camera.ts';
 
+/** How long after the camera stopped by itself to try it again. */
+const RETRY_MS = 10_000;
+
 export interface DetectionOptions {
   /** Tests give a stand-in; otherwise the model that came with the agent. */
   load?: () => Promise<PersonDetector>;
   goneAfterMs?: number;
-  retryAfterMs?: number;
 }
 
 /** The model next to agent.mjs in a release; in a checkout, the package finds its own. */
@@ -107,7 +109,7 @@ export class TabletDetection {
     this.retry = setTimeout(() => {
       this.retry = null;
       void this.apply(this.ctx.config);
-    }, this.opts.retryAfterMs ?? 10_000);
+    }, RETRY_MS);
     this.retry.unref();
   }
 

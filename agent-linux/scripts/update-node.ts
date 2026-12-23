@@ -5,7 +5,8 @@
  *   pnpm --filter @panelkeeper/agent-linux update-node
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { NODE, nodeFromSums } from './bundle.ts';
+import { nodeFromSums } from './bundle.ts';
+import { NODE } from './node-pin.ts';
 
 const res = await fetch('https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt');
 if (!res.ok) throw new Error(`fetching SHASUMS256.txt failed: ${res.status}`);
