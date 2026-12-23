@@ -111,6 +111,10 @@ const stream = async (kind: string, query = '') => {
 };
 const brightness = () => Number(shell('settings get system screen_brightness'));
 const locked = () => /mLockTaskModeState=LOCKED/.test(shell('dumpsys activity activities'));
+const kioskOnTop = () =>
+  /topResumedActivity=.*KioskActivity/.test(shell('dumpsys activity activities'));
+const oneKiosk = () =>
+  shell('dumpsys activity activities').match(/Hist .*KioskActivity/g)?.length === 1;
 const awake = () => /mWakefulness=Awake/.test(shell('dumpsys power'));
 const cameraOpen = () => !/Active Camera Clients:\s*\[\]/.test(shell('dumpsys media.camera'));
 const tap = () => shell('input tap 1000 600');
@@ -149,11 +153,7 @@ await test('home and recents stay in the kiosk', async () => {
     'input keyevent KEYCODE_HOME; input keyevent KEYCODE_APP_SWITCH; input keyevent KEYCODE_BACK',
   );
   await sleep(1500);
-  equal(
-    /topResumedActivity=.*KioskActivity/.test(shell('dumpsys activity activities')),
-    true,
-    'kiosk on top',
-  );
+  equal(kioskOnTop(), true, 'kiosk on top');
 });
 const focused = () => /mCurrentFocus=.*/.exec(shell('dumpsys window'))?.[0] ?? '';
 await test('the status bar shows when asked to, and cannot be pulled down', async () => {
@@ -276,9 +276,7 @@ await test('panel off and on', async () => {
   await until('asleep', () => !awake());
   await mustWork('display.setPower', { on: true });
   await until('awake', () => awake());
-  await until('kiosk on top', () =>
-    /topResumedActivity=.*KioskActivity/.test(shell('dumpsys activity activities')),
-  );
+  await until('kiosk on top', kioskOnTop);
   await sleep(1000);
   await picture('screen', 'after-wake.jpg', '?maxWidth=801');
   await config({ display: { offMode: 'black' } });
@@ -317,7 +315,7 @@ await test('a crashed page comes back', async () => {
     /(\d+) \S*sandboxed_process/.exec(shell('ps -A -o PID,NAME'))?.[1];
   const first = renderer();
   if (!first) throw new Error('found no page process');
-  execFileSync(process.env.ADB ?? 'adb', ['-s', SERIAL, 'shell', 'su', '0', 'kill', '-9', first]);
+  shell('su', '0', 'kill', '-9', first);
   await until('a new page process', () => ![undefined, first].includes(renderer()));
   await until('loaded', async () => (await device()).state.kiosk.loaded);
   equal(shell('pidof com.thomassidor.panelkeeper'), pid, 'app process');
@@ -331,18 +329,12 @@ await test('maintenance opens settings, and the kiosk returns', async () => {
   const shot = await cmd('screen.capture');
   equal(shot.error?.message, 'kiosk_not_foreground', 'capture outside the kiosk');
   await until('locked again', () => locked(), 75_000);
-  await until('kiosk on top', () =>
-    /topResumedActivity=.*KioskActivity/.test(shell('dumpsys activity activities')),
-  );
+  await until('kiosk on top', kioskOnTop);
 });
-await test('there is one kiosk', () =>
-  until(
-    'one kiosk',
-    () => shell('dumpsys activity activities').match(/Hist .*KioskActivity/g)?.length === 1,
-  ));
+await test('there is one kiosk', () => until('one kiosk', oneKiosk));
 await test('a killed app comes back to the kiosk, not to Settings', async () => {
   const pid = shell('pidof com.thomassidor.panelkeeper');
-  execFileSync(process.env.ADB ?? 'adb', ['-s', SERIAL, 'shell', 'su', '0', 'kill', '-9', pid]);
+  shell('su', '0', 'kill', '-9', pid);
   await sleep(2000);
   await until('locked', () => locked(), 30_000);
 });
@@ -430,10 +422,7 @@ if (update) {
       180_000,
     );
     await until('locked', () => locked(), 30_000);
-    await until(
-      'one kiosk',
-      () => shell('dumpsys activity activities').match(/Hist .*KioskActivity/g)?.length === 1,
-    );
+    await until('one kiosk', oneKiosk);
     await until('loaded', async () => (await device()).state.kiosk.loaded, 60_000);
     const { deployments } = (await (await api('/api/v1/deployments')).json()) as {
       deployments: { artifactId: string; status: string; error: string | null }[];
