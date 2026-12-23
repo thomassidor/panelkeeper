@@ -1,0 +1,26 @@
+name: Tablets' software
+
+# Builds the Linux agent and the Android app, signed by nobody, for the tablet tool's image
+# (tools/tablets/software.sh). Once, for both architectures of the image. For ci.yml and release.yml.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/android-sdk
+      - run: tools/tablets/software.sh
+      - name: Pack it (an artifact on its own keeps no file modes)
+        run: tar -C tools/tablets/dist -cf software.tar software
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tablet-software
+          path: software.tar
+          retention-days: 1
