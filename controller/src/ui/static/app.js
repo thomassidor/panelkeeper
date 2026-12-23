@@ -305,25 +305,79 @@ function debounce(fn, ms) {
 // --------------------------------------------------------------------------- devices list
 
 const SETUP_HIDDEN = 'panelkeeper.setupHidden';
+/** Whether a step after the address is still to do: with a panel on it, the address works. */
+const setupListNeeded = (devices, tokens) =>
+  !localStorage.getItem(SETUP_HIDDEN) &&
+  !(
+    devices.some((d) => d.state?.kiosk?.url && !/\/welcome$/.test(d.state.kiosk.url)) &&
+    tokens.some((t) => !t.revokedAt)
+  );
+
+const REPO = 'https://github.com/thomassidor/panelkeeper/blob/main';
+const docLink = (path, text) =>
+  h('a', { href: `${REPO}/${path}`, target: '_blank', rel: 'noopener' }, text);
+
+/**
+ * Whether tablets will reach the controller, in words (docs/03-controller.md Decision 42): `ok`, and
+ * `text` with what to do if not. `opened` is the origin this page was opened at.
+ */
+function addressWords({ result, detail, untrustedProxy }, publicUrl, opened) {
+  const why = detail ? ` (${detail})` : '';
+  if (result === 'ok' && untrustedProxy)
+    return {
+      ok: false,
+      text: 'Tablets can reach it, but Panelkeeper sees the reverse proxy’s address instead of theirs. Add PK_TRUST_PROXY=true to its settings.',
+    };
+  if (result === 'ok') return { ok: true, text: `Tablets can reach Panelkeeper at ${publicUrl}.` };
+  const text = {
+    certificate: `Tablets won’t trust the certificate of ${publicUrl}${why}. They need one from a public authority, such as Let’s Encrypt.`,
+    websocket: `${publicUrl} answers, but the reverse proxy doesn’t pass WebSockets on${why}. Tablets could be added, but would never come online.`,
+    other: `Something else than Panelkeeper answers at ${publicUrl}${why}. Check where the reverse proxy sends that name.`,
+    unreachable: `Panelkeeper can’t reach its own address ${publicUrl}${why}. Check that the name leads to the reverse proxy, also from where the controller runs.`,
+  }[result];
+  const elsewhere =
+    opened === new URL(publicUrl).origin
+      ? ''
+      : ` You opened this page at ${opened}; the address tablets use is PK_PUBLIC_URL in the settings.`;
+  return { ok: false, text: text + elsewhere };
+}
+
+/** Whether this browser gets a tablet's WebSocket through to the controller. */
+function browserReaches(wsUrl) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(wsUrl);
+    // The controller's answer to a tablet without credentials.
+    ws.onclose = (ev) => resolve(ev.code === 4003);
+  });
+}
+
+async function checkAddress(info) {
+  const found = await api('/address-check');
+  // A container may not know a name that the rest of the network does: then ask from here.
+  const opened = location.origin;
+  if (found.result === 'unreachable' && opened === new URL(info.publicUrl).origin)
+    if (await browserReaches(info.wsUrl)) found.result = 'ok';
+  return addressWords(found, info.publicUrl, opened);
+}
 
 /**
  * The steps from nothing to a panel showing a dashboard in Homey, each ticked off from what the
- * controller already knows. Shown on the Panels page until they are done or hidden.
+ * controller already knows. Shown on the Panels page until they are done or hidden. `address` is
+ * what checkAddress found (null while it looks), and `recheck` looks again.
  */
-function setupChecklist(devices, info, tokens, drawn) {
+function setupChecklist(devices, tokens, address, recheck, drawn) {
   const first = devices[0];
   const steps = [
     {
-      done: Boolean(info.androidSignatureChecksum),
-      title: 'Upload the Android app',
-      text: 'Only for Android tablets: they download it from here while they set up.',
-      href: '/updates',
-      link: 'Go to Updates',
+      done: address?.ok ?? false,
+      title: 'Check the address',
+      text: address?.text ?? 'Looking whether tablets can reach Panelkeeper…',
+      problem: address?.ok === false,
     },
     {
       done: devices.length > 0,
       title: 'Add your first panel',
-      text: 'Create a setup code and follow the steps for your tablet.',
+      text: 'An Android tablet, or an x86-64 one that becomes a Linux kiosk.',
       href: '/enroll',
       link: 'Add a panel',
     },
@@ -342,9 +396,9 @@ function setupChecklist(devices, info, tokens, drawn) {
       link: 'Go to Settings',
     },
   ];
-  if (localStorage.getItem(SETUP_HIDDEN) || steps.slice(1).every((s) => s.done)) return null;
+  if (!setupListNeeded(devices, tokens)) return null;
   // Panels report every few seconds: keep the drawn list, and a click on it, unless a step changed.
-  const key = JSON.stringify(steps.map((s) => [s.done, s.href]));
+  const key = JSON.stringify(steps.map((s) => [s.done, s.href, s.text]));
   if (drawn?.dataset.key === key) return drawn;
   const box = h(
     'section',
@@ -379,9 +433,15 @@ function setupChecklist(devices, info, tokens, drawn) {
             h('strong', {}, s.title),
             h(
               'div',
-              { class: 'small muted' },
+              { class: s.problem ? 'small error' : 'small muted' },
               s.text,
               !s.done && s.href ? [' ', h('a', { href: s.href }, `${s.link} →`)] : null,
+              s.problem && [
+                ' ',
+                docLink('docs/getting-started.md#when-something-doesnt-work', 'How to fix it'),
+                ' ',
+                h('button', { class: 'small', onclick: recheck }, 'Check again'),
+              ],
             ),
           ),
         ),
@@ -461,9 +521,16 @@ async function devicesPage({ main, onLeave }) {
   // What the checklist needs besides the panels; it changes on other pages, so once is enough.
   const [info, { tokens }] = await Promise.all([api('/info'), api('/api-tokens')]);
 
+  let address = null;
+  const recheck = async () => {
+    address = null;
+    await render();
+    address = await checkAddress(info).catch((err) => ({ ok: false, text: err.message }));
+    await render();
+  };
   const render = async () => {
     const { devices } = await api('/devices');
-    const list = setupChecklist(devices, info, tokens, setup.firstElementChild);
+    const list = setupChecklist(devices, tokens, address, recheck, setup.firstElementChild);
     if (list !== setup.firstElementChild) setup.replaceChildren(list ?? '');
     const online = devices.filter((d) => d.online).length;
     summary.textContent = devices.length
@@ -494,6 +561,7 @@ async function devicesPage({ main, onLeave }) {
   };
 
   await render();
+  if (setup.firstElementChild) void recheck().catch(() => {});
   const timer = setInterval(() => {
     if (document.visibilityState === 'visible') for (const c of cards.values()) c.refreshThumb();
   }, 10_000);
@@ -646,7 +714,12 @@ const actorLabel = (a) =>
     ? 'Admin'
     : a.startsWith('api:')
       ? `Token “${a.slice(4)}”`
-      : ({ enrollment: 'Setup', controller: 'Controller', detection: 'Person detection' }[a] ?? a);
+      : ({
+          enrollment: 'Setup',
+          controller: 'Controller',
+          detection: 'Person detection',
+          tool: 'Tablet tool',
+        }[a] ?? a);
 
 /** A live event in words, and whether it is a routine status report (hidden unless asked for). */
 function describeEvent(type, data) {
@@ -3094,11 +3167,35 @@ async function hashPin(pin) {
 
 // --------------------------------------------------------------------------- enroll
 
-const REPO = 'https://github.com/thomassidor/panelkeeper/blob/main';
+/**
+ * The tablet tool's command for a job (docs/03-controller.md Decision 41), with what to know before
+ * running it. The code in it is made now, works once and for a day.
+ */
+async function toolCommand(body) {
+  const { command, expiresAt } = await api('/tool-codes', { method: 'POST', body });
+  return h(
+    'div',
+    { class: 'stack' },
+    h(
+      'p',
+      {},
+      'Run this in a terminal on a computer with ',
+      docLink('docs/getting-started.md#docker-on-your-computer', 'Docker'),
+      ', in a folder you keep:',
+    ),
+    h('pre', { class: 'command' }, command),
+    h('div', {}, copyButton(command)),
+    h(
+      'p',
+      { class: 'small muted' },
+      `Your keys go in the folder panelkeeper-keys there. Back it up, and run every later command in the same folder: without the keys you can’t update your tablets. This command works once, until ${fmtTime(expiresAt)}.`,
+    ),
+  );
+}
 
 async function enrollPage({ main, onLeave }) {
   document.title = 'Add a panel · Panelkeeper';
-  const [info, { devices: known }] = await Promise.all([api('/info'), api('/devices')]);
+  let [info, { devices: known }] = await Promise.all([api('/info'), api('/devices')]);
   const knownIds = new Set(known.map((d) => d.id));
   const platform = h(
     'select',
@@ -3147,13 +3244,51 @@ async function enrollPage({ main, onLeave }) {
     autocapitalize: 'off',
   });
   // The QR code makes the tablet download the app from here, so it needs an uploaded one.
+  const appCommand = h('div', {});
   const needsApp = h(
-    'p',
-    { class: 'notice warn' },
-    'Upload the Android app first: new Android tablets download it from Panelkeeper while they set up. ',
-    h('a', { href: '/updates' }, 'Go to Updates'),
-    '.',
+    'div',
+    { class: 'notice stack' },
+    h(
+      'p',
+      { style: 'margin:0' },
+      h('strong', {}, 'First, once: the Android app. '),
+      'New tablets download it from here while they set up. One command signs it with a key of your own and uploads it.',
+    ),
+    appCommand,
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'primary',
+        style: 'justify-self:start',
+        onclick: action(async (ev) => {
+          const button = ev.currentTarget;
+          appCommand.replaceChildren(
+            await toolCommand({ job: 'software', platforms: ['android'] }),
+            h('p', { class: 'small muted' }, 'This page goes on by itself when the app is here.'),
+          );
+          button.hidden = true;
+        }),
+      },
+      'Show the command',
+    ),
+    h(
+      'p',
+      { class: 'small muted', style: 'margin:0' },
+      'Built it yourself? Upload it on ',
+      h('a', { href: '/updates' }, 'Updates'),
+      '.',
+    ),
   );
+  const appTimer = setInterval(async () => {
+    if (needsApp.hidden || document.hidden) return;
+    const now = await api('/info').catch(() => info);
+    if (!now.androidSignatureChecksum) return;
+    info = now;
+    syncPlatform();
+    toast('The Android app is here');
+  }, 3000);
+  onLeave(() => clearInterval(appTimer));
   const wifi = h(
     'fieldset',
     { class: 'wifi' },
@@ -3169,16 +3304,17 @@ async function enrollPage({ main, onLeave }) {
   const linuxWifi = h(
     'p',
     { class: 'small muted' },
-    'A Linux tablet’s Wi-Fi goes in the installer, with the values you get in the next step.',
+    'The command in the next step asks for the tablet’s Wi-Fi.',
   );
   const syncPlatform = () => {
     const android = platform.value === 'android';
     wifi.hidden = !android;
     linuxWifi.hidden = android;
     needsApp.hidden = !android || Boolean(info.androidSignatureChecksum);
+    details.hidden = !needsApp.hidden;
+    label.disabled = details.hidden;
+    submit.textContent = android ? 'Create setup code' : 'Show the command';
   };
-  platform.addEventListener('change', syncPlatform);
-  syncPlatform();
   const result = h('div', { class: 'stack' });
   const tokens = h('tbody');
   const showOld = h('input', { type: 'checkbox' });
@@ -3243,6 +3379,8 @@ async function enrollPage({ main, onLeave }) {
   };
   showOld.addEventListener('change', () => loadTokens().catch((err) => toast(err.message, true)));
 
+  const details = h('div', { class: 'fields' });
+  const submit = h('button', { class: 'primary', type: 'submit' });
   const form = h(
     'form',
     {
@@ -3255,8 +3393,11 @@ async function enrollPage({ main, onLeave }) {
           ttlHours: Number(ttl.value),
           maxUses: Number(uses.value),
         };
-        if (platform.value === 'android' && ssid.value)
-          body.wifi = { ssid: ssid.value, password: password.value || undefined };
+        if (platform.value === 'linux') {
+          await showStick(body);
+          return;
+        }
+        if (ssid.value) body.wifi = { ssid: ssid.value, password: password.value || undefined };
         const r = await api('/enrollment-tokens', { method: 'POST', body });
         password.value = '';
         showResult(r, body);
@@ -3266,6 +3407,9 @@ async function enrollPage({ main, onLeave }) {
     },
     h('label', {}, h('span', {}, 'Type of tablet'), platform),
     needsApp,
+    details,
+  );
+  details.append(
     h(
       'label',
       {},
@@ -3291,13 +3435,92 @@ async function enrollPage({ main, onLeave }) {
         'More than one sets up several tablets with the same code; rename them afterwards.',
       ),
     ),
-    h('div', {}, h('button', { class: 'primary', type: 'submit' }, 'Create setup code')),
+    h('div', {}, submit),
   );
+  platform.addEventListener('change', syncPlatform);
+  syncPlatform();
 
   /** Numbered steps; each item may be a string or a list of nodes. */
   const steps = (...items) => h('ol', { class: 'steps' }, ...items.map((i) => h('li', {}, i)));
-  const docLink = (path, text) =>
-    h('a', { href: `${REPO}/${path}`, target: '_blank', rel: 'noopener' }, text);
+  const show = (...parts) => {
+    result.replaceChildren(h('div', { class: 'card stack' }, ...parts));
+    result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+
+  /** A Linux tablet: the command that builds its USB stick, and what to do with it. */
+  async function showStick(body) {
+    const { label, ttlHours, maxUses } = body;
+    const command = await toolCommand({ job: 'stick', label, ttlHours, maxUses });
+    const byHand = h('div', { class: 'stack' });
+    show(
+      h('h2', {}, `Set up “${label}”`),
+      command,
+      h(
+        'p',
+        {},
+        'It asks for the tablet’s Wi-Fi, downloads Ubuntu (about 3 GB) and makes ',
+        h('code', {}, 'panelkeeper-installer.iso'),
+        '. Then:',
+      ),
+      steps(
+        [
+          'Write that file to a USB stick of 4 GB or more, with ',
+          h(
+            'a',
+            { href: 'https://etcher.balena.io/', target: '_blank', rel: 'noopener' },
+            'balenaEtcher',
+          ),
+          '.',
+        ],
+        [
+          'Start the tablet from the stick (',
+          docLink('installer-linux/README.md#start-the-tablet-from-the-stick', 'how'),
+          '), and hold a finger on the screen to confirm that it may ',
+          h('strong', {}, 'erase the tablet’s disk'),
+          '. It powers off when it is done, after 10 to 20 minutes.',
+        ],
+        'Take the stick out and turn the tablet on. It shows up on the Panels page.',
+      ),
+      h(
+        'details',
+        {},
+        h('summary', {}, 'Building the installer from a checkout instead?'),
+        byHand,
+        h(
+          'button',
+          {
+            class: 'small',
+            onclick: action(async (ev) => {
+              const button = ev.currentTarget;
+              const r = await api('/enrollment-tokens', { method: 'POST', body });
+              const env = Object.entries(r.linux)
+                // Quoted: build.sh ends an unquoted value at " #".
+                .map(([k, v]) => `${k}="${v}"`)
+                .join('\n');
+              byHand.replaceChildren(
+                h(
+                  'p',
+                  {},
+                  'Put these values in the Linux installer’s ',
+                  h('code', {}, '.env'),
+                  ' (',
+                  docLink('installer-linux/README.md#from-a-checkout', 'how'),
+                  '). They are shown only now, and work until ',
+                  `${fmtTime(r.expiresAt)}.`,
+                ),
+                h('pre', {}, env),
+                h('div', {}, copyButton(env)),
+              );
+              button.hidden = true;
+              shownTokenId = r.id;
+              await loadTokens();
+            }),
+          },
+          'Show the values for .env',
+        ),
+      ),
+    );
+  }
 
   function showResult(r, body) {
     const parts = [
@@ -3308,28 +3531,6 @@ async function enrollPage({ main, onLeave }) {
         `This code works until ${fmtTime(r.expiresAt)}${body.maxUses > 1 ? ` for ${body.maxUses} tablets` : ''}. It is shown only now.`,
       ),
     ];
-    if (r.linux) {
-      const env = Object.entries(r.linux)
-        // Quoted: build.sh ends an unquoted value at " #".
-        .map(([k, v]) => `${k}="${v}"`)
-        .join('\n');
-      parts.push(
-        steps(
-          [
-            'Put these values, and the tablet’s Wi-Fi, in the Linux installer’s ',
-            h('code', {}, '.env'),
-            ' (',
-            docLink('installer-linux/README.md', 'how'),
-            '):',
-          ],
-          ['Build the installer with ', h('code', {}, 'build.sh'), ' and write it to a USB stick.'],
-          'Boot the tablet from the stick, hold a finger on the screen to confirm that it may erase the disk, and wait until it powers off.',
-          'Turn the tablet on. It shows up on the Panels page.',
-        ),
-        h('pre', {}, env),
-        h('div', {}, copyButton(env)),
-      );
-    }
     if (r.androidQr) {
       const img = h('img', {
         class: 'qr',
@@ -3362,8 +3563,7 @@ async function enrollPage({ main, onLeave }) {
         ),
       );
     }
-    result.replaceChildren(h('div', { class: 'card stack' }, ...parts));
-    result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    show(...parts);
   }
 
   // A tablet that connects for the first time while this page is open: offer to open it.
@@ -3384,6 +3584,9 @@ async function enrollPage({ main, onLeave }) {
     await loadTokens().catch(() => {});
   };
   onLeave(onEvent(onNewPanel));
+  // The tablet tool makes its setup code while this page is open.
+  const tokenTimer = setInterval(() => document.hidden || loadTokens().catch(() => {}), 10_000);
+  onLeave(() => clearInterval(tokenTimer));
 
   main.replaceChildren(
     h('p', { class: 'crumb' }, h('a', { href: '/' }, '← Panels')),
@@ -3412,6 +3615,26 @@ async function updatesPage({ main, onLeave }) {
   let artifacts = [];
   const file = h('input', { type: 'file', accept: '.pkupdate', 'aria-label': 'Update file' });
   const uploadStatus = h('p', { class: 'small muted' });
+  const info = await api('/info');
+  const toolBox = h('div', {});
+  let uploadTimer;
+  const getSoftware = h(
+    'button',
+    {
+      class: 'primary',
+      style: 'justify-self:start',
+      onclick: action(async () => {
+        const mine = ['android', 'linux'].filter((p) => devices.some((d) => d.platform === p));
+        const platforms = mine.length ? mine : ['android', 'linux'];
+        toolBox.replaceChildren(await toolCommand({ job: 'software', platforms }));
+        getSoftware.hidden = true;
+        // It shows up below when the command has uploaded it.
+        uploadTimer ??= setInterval(() => document.hidden || loadArtifacts().catch(() => {}), 5000);
+      }),
+    },
+    'Show the command',
+  );
+  onLeave(() => clearInterval(uploadTimer));
   const updates = h('tbody');
   const installs = h('tbody');
   // Which panels to install an update on: a dialog over the page.
@@ -3635,7 +3858,19 @@ async function updatesPage({ main, onLeave }) {
       h(
         'div',
         { class: 'card stack' },
-        h('h2', {}, 'Upload an update'),
+        h('h2', {}, 'Get the tablet software'),
+        h(
+          'p',
+          { class: 'small muted' },
+          `One command signs the tablets’ software of this version (${info.version}) with your keys and uploads it. Then install it on your panels below.`,
+        ),
+        toolBox,
+        getSoftware,
+      ),
+      h(
+        'div',
+        { class: 'card stack' },
+        h('h2', {}, 'Or upload an update you built'),
         h(
           'p',
           { class: 'small muted' },
@@ -3758,6 +3993,43 @@ async function settingsPage({ main }) {
   };
   showRevoked.addEventListener('change', () => load().catch((err) => toast(err.message, true)));
 
+  const secret = (autocomplete, attrs = {}) =>
+    h('input', { type: 'password', autocomplete, required: true, ...attrs });
+  const current = secret('current-password');
+  const fresh = secret('new-password', { minlength: 10 });
+  const again = secret('new-password');
+  const passwordCard = h(
+    'form',
+    {
+      class: 'card fields',
+      onsubmit: action(async (ev) => {
+        ev.preventDefault();
+        if (fresh.value !== again.value) throw new Error('The two new passwords differ.');
+        await api('/admin-password', {
+          method: 'POST',
+          body: { current: current.value, password: fresh.value },
+        });
+        for (const input of [current, fresh, again]) input.value = '';
+      }, 'Password changed'),
+    },
+    h('h2', {}, 'Admin password'),
+    ...(info.passwordInSettings
+      ? [
+          h(
+            'p',
+            { class: 'small muted' },
+            'It is set with PK_ADMIN_PASSWORD_HASH in the controller’s settings. Remove that line to choose it in the browser instead.',
+          ),
+        ]
+      : [
+          h('label', {}, h('span', {}, 'Current password'), current),
+          h('label', {}, h('span', {}, 'New password (at least 10 characters)'), fresh),
+          h('label', {}, h('span', {}, 'The new password again'), again),
+          h('p', { class: 'small muted' }, 'Every other browser is logged out.'),
+          h('div', {}, h('button', { class: 'primary', type: 'submit' }, 'Change password')),
+        ]),
+  );
+
   const fact = (label, value, { mono = false, hint } = {}) => [
     h('dt', {}, label),
     h(
@@ -3842,6 +4114,7 @@ async function settingsPage({ main }) {
           '.',
         ),
       ),
+      passwordCard,
       h(
         'div',
         { class: 'card' },
@@ -3857,10 +4130,14 @@ async function settingsPage({ main }) {
             'Location for new panels',
             locationText(info.defaultLocation) || 'Not set (PK_LOCATION)',
           ),
-          fact('Updates must be signed by', info.artifactPublicKey, { mono: true }),
+          fact(
+            'Updates must be signed by',
+            info.artifactPublicKey ?? 'No key yet: the first tablet command sets it',
+            { mono: Boolean(info.artifactPublicKey) },
+          ),
           fact(
             'Android app signature',
-            info.androidSignatureChecksum || 'Not yet: upload the Android app on Updates',
+            info.androidSignatureChecksum || 'Not yet: Add a panel makes the Android app',
             { mono: Boolean(info.androidSignatureChecksum) },
           ),
           fact('Protocol version', String(info.protocol)),
@@ -3868,7 +4145,7 @@ async function settingsPage({ main }) {
         h(
           'p',
           { class: 'small muted' },
-          'To change these, edit the controller’s env file (deploy/controller.env) and restart it.',
+          'To change these, edit the controller’s settings file (.env or controller.env) and run docker compose up -d.',
         ),
       ),
     ),

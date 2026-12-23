@@ -113,12 +113,10 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     auth(req, true);
     if (c.auth.passwordInSettings)
       throw new HttpError(409, 'in_settings', 'the password is set in PK_ADMIN_PASSWORD_HASH');
-    const body = (req.body ?? {}) as { current?: unknown; password?: unknown };
-    const result = await c.auth.changePassword(
-      req,
-      String(body.current ?? ''),
-      String(body.password ?? ''),
-    );
+    const { current, password } = (req.body ?? {}) as { current?: unknown; password?: unknown };
+    if (typeof current !== 'string' || typeof password !== 'string')
+      throw new HttpError(400, 'invalid_request', 'current and password must be text');
+    const result = await c.auth.changePassword(req, current, password);
     if ('failed' in result) {
       if (result.failed === 'wait')
         throw new HttpError(429, 'wait', `too many wrong passwords; wait ${result.seconds} s`);
