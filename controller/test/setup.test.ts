@@ -60,7 +60,8 @@ describe('the first admin password (Decision 40)', () => {
     env = await startEnv({ adminPasswordHash: '', dataDir });
     expect(env.c.auth.setupCode).toBeNull();
     expect((await post('/login', { password: PASSWORD })).headers.get('location')).toBe('/');
-  });
+    // Several password hashes, which are slow on purpose.
+  }, 20_000);
 
   it('is not given to someone without the code, who must wait longer each time', async () => {
     env = await startEnv({ adminPasswordHash: '' });

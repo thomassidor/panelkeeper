@@ -29,3 +29,6 @@ installer-linux/*.env
 
 # Local Claude Code settings
 .claude/
+
+# deploy/https: the certificate and its key
+certificates/
