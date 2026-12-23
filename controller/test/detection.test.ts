@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PersonDetector } from '@panelkeeper/detect';
 import type { FakeAgentOptions } from '@panelkeeper/simulator';
-import { startEnv, until, type TestEnv } from './helpers.ts';
+import { startAgent, startEnv, until, type TestEnv } from './helpers.ts';
 
 let env: TestEnv;
 afterEach(() => env.close());
@@ -29,13 +29,7 @@ const start = async () => {
   );
 };
 
-const tablet = async (opts: Partial<FakeAgentOptions> = {}) => {
-  const a = env.agent(1, { enrollmentToken: await env.enrollToken(), ...opts });
-  const ready = new Promise((r) => a.once('config', r));
-  await a.start();
-  await ready;
-  return a;
-};
+const tablet = (opts: Partial<FakeAgentOptions> = {}) => env.started(1, opts);
 
 const detect = (deviceId: string, detection: object) =>
   env.api(`/api/v1/devices/${deviceId}/config`, { method: 'PATCH', json: { detection } });
@@ -111,9 +105,7 @@ describe('person detection on the controller', () => {
     expect(env.c.detection.active()).toHaveLength(1);
     await a.stop();
     await until(() => env.c.detection.active().length === 0, 3000, 'stopped');
-    const ready = new Promise((r) => a.once('config', r));
-    await a.start();
-    await ready;
+    await startAgent(a);
     await until(() => env.c.detection.active().length === 1, 3000, 'started again');
   });
 });

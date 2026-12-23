@@ -1,12 +1,11 @@
 // Hosting the Android app, and the checksum that provisioning QR codes carry.
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { encodeUpdateHeader } from '@panelkeeper/protocol';
 import { apkSignatureChecksum } from '../src/apk.ts';
-import { startEnv, type TestEnv } from './helpers.ts';
+import { artifactPublicKey, signedUpdate, startEnv, type TestEnv } from './helpers.ts';
 
 const u32 = (n: number) => {
   const b = Buffer.alloc(4);
@@ -85,30 +84,18 @@ describe('apkSignatureChecksum', () => {
 });
 
 describe('hosting the app', () => {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const spki = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
   let env: TestEnv;
   beforeEach(async () => {
-    env = await startEnv({ artifactPublicKey: `ed25519:${spki}`, dataDir: dir });
+    env = await startEnv({ artifactPublicKey, dataDir: dir });
   });
   afterEach(() => env.close());
 
-  const upload = (version: string, data: Buffer, platform: 'linux' | 'android' = 'android') => {
-    const digest = createHash('sha256').update(data).digest();
-    const header = encodeUpdateHeader({
-      panelkeeper: 1,
-      platform,
-      version,
-      size: data.length,
-      sha256: digest.toString('hex'),
-      signature: sign(null, digest, privateKey).toString('base64'),
-    });
-    return env.api('/api/v1/artifacts', {
+  const upload = (version: string, data: Buffer, platform: 'linux' | 'android' = 'android') =>
+    env.api('/api/v1/artifacts', {
       method: 'POST',
       headers: { 'content-type': 'application/octet-stream' },
-      body: new Uint8Array(Buffer.concat([header, data])),
+      body: new Uint8Array(signedUpdate(version, { platform }, data)),
     });
-  };
   const download = () => fetch(`${env.url}/agent/android/provision.apk`);
   const qr = async () => {
     const res = await env.api('/api/v1/enrollment-tokens', {
