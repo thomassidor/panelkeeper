@@ -6,22 +6,15 @@
 //
 // The public half goes to the controller (PK_ARTIFACT_PUBLIC_KEY) and, by way of every Linux agent
 // build, to the tablets. Run it again at any time to print it.
-import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync } from 'node:fs';
 import { formatPublicKey } from '@panelkeeper/protocol';
+import { makeSigningKey } from './new-key.ts';
 import { publicKeyOf, signingKeyFile } from './update-key.ts';
 
 const file = signingKeyFile();
 
 if (!existsSync(file)) {
-  mkdirSync(dirname(file), { recursive: true });
-  const { privateKey } = generateKeyPairSync('ed25519');
-  // `wx`: never replace a key that tablets already trust.
-  writeFileSync(file, privateKey.export({ format: 'pem', type: 'pkcs8' }), {
-    mode: 0o600,
-    flag: 'wx',
-  });
+  makeSigningKey(file);
   console.log(
     `made ${file}. Back it up somewhere private; never commit it or copy it to the controller.\n`,
   );

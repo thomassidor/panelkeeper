@@ -12,24 +12,21 @@ A worked example of [README.md](README.md) on a Synology NAS with DSM 7 and Cont
 You need SSH for a few one-time steps: **Control Panel → Terminal & SNMP → Enable SSH service**,
 then `ssh <your-dsm-user>@<nas>`. You can turn SSH off again afterwards.
 
-## 1. Folder, password and settings
+## 1. Folder and settings
 
 ```sh
 sudo mkdir -p /volume1/docker/panelkeeper/data
 sudo chown 1000:1000 /volume1/docker/panelkeeper/data   # the container runs as uid 1000
-cd /volume1/docker/panelkeeper
-sudo docker run --rm -it ghcr.io/thomassidor/panelkeeper:0.4 \
-  node --conditions=panelkeeper-source scripts/hash-password.ts
 ```
 
 Make `data/` and give it to uid 1000 _before_ the first start. If Docker makes the folder itself,
-root owns it and the controller stops with `unable to open database file`. If it still fails after
+root owns it and the controller stops and says that it can't write there. If it still does after
 the `chown`, the folder's Synology ACL (the `+` in `ls -l`) is in the way: `sudo synoacltool -del
 data`, then `chown` again.
 
 Copy [`docker-compose.yml`](docker-compose.yml) and [`controller.env.example`](controller.env.example)
-to `/volume1/docker/panelkeeper/` (File Station works), rename the second to `controller.env`, and
-fill it in ([README.md](README.md#1-settings)). In the compose file, change the volume to
+to `/volume1/docker/panelkeeper/` (File Station works) and rename the second to `controller.env`. In
+it, set `PK_PUBLIC_URL=https://<name>` and your time zone. In the compose file, change the volume to
 `/volume1/docker/panelkeeper/data:/data`.
 
 ## 2. Start it
@@ -39,6 +36,10 @@ _Use existing docker-compose.yml_. Skip the Web Station page. The container is _
 ten seconds. If Container Manager says it _stopped unexpectedly_, read the log
 (`sudo docker logs --tail 50 panelkeeper`): `Failed to load …/controller.env` means the file is
 missing or has a hidden `.txt` extension.
+
+The same log has the one-time code to choose your password with. Open `https://<name>` for that once
+steps 3 to 5 are done; then the **Get started** list there checks them, and
+[Getting started](../docs/getting-started.md#4-prepare-the-tablets-software) goes on with the tablet.
 
 ## 3. Reverse proxy
 
@@ -67,7 +68,7 @@ the rule above). Rules apply top to bottom:
 
 DSM doesn't accept `all` as a source; an empty field means everything.
 
-With DSM's reverse proxy in front, set `PK_TRUST_PROXY=true`.
+With DSM's reverse proxy in front, `PK_TRUST_PROXY=true` must be set; `controller.env.example` has it.
 
 ## 4. Certificate
 

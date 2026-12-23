@@ -6,6 +6,31 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+Setting Panelkeeper up takes about half the steps it did, and no developer tools. Existing
+installations keep working without a change: a password hash and an update key in the settings stay in
+force.
+
+- New: **one Docker command for the tablets' software**, shown under *Add a panel* and *Updates*. It
+  makes your signing keys, signs the released Android app or Linux software with them and uploads it,
+  or builds the USB installer for a Linux tablet. No Node.js, Android SDK or checkout needed; your keys
+  stay in the folder you run it in. Building it all yourself still works.
+- New: the **admin password is chosen in the browser**, with a one-time code from the controller's log.
+  Change it under *Settings*; `forget-password` in the container is for a forgotten one.
+- New: a **Compose file with HTTPS included** (`deploy/https`), which gets and renews a certificate for a
+  free DuckDNS name or your own domain.
+- New: the *Get started* list **checks the controller's address** as a tablet would, and says what is
+  wrong and how to fix it.
+- New: the demo runs with Docker only: `docker run --rm -it -p 127.0.0.1:8470:8470
+  ghcr.io/thomassidor/panelkeeper demo`.
+- The controller names every missing or wrong setting at once, in words. Only `PK_PUBLIC_URL` is
+  required.
+- The Linux installer refuses settings that are still the example's, and needs no SSH key when SSH is
+  off.
+- Every release's Linux installer is installed in a virtual machine before the release is published.
+- The guides are one path from nothing to a tablet on the wall, then updating, backups and restoring.
+
 ## [0.4.4] - 2026-12-22
 
 - Fixed: `deploy:controller` could publish the old image as `latest`, when it used the Docker of the
@@ -303,6 +328,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.0
 [0.4.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.4
 [0.4.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.3
 [0.4.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.4.2

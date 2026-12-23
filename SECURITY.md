@@ -30,7 +30,10 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 | **API token** (Homey, scripts) | Read devices and their state, change their config, send commands, watch screens and cameras, send touches and keys, enroll and remove devices, make and delete setup codes, upload, deploy and delete signed updates, read the audit log. Not: manage API tokens, turn on remote commands, send `system.exec` (`docs/03-controller.md`, Decision 26), or install an older version than a tablet runs (Decision 29) |
 | **Device** (its own secret, from enrollment) | Report its own state and events, and take its own config, commands and updates |
 
-- The admin password is stored as a scrypt hash (`PK_ADMIN_PASSWORD_HASH`). Only a few logins
+- There is no default password. A new controller shows a one-time code in its log, and only who has it
+  can choose the admin password (`docs/03-controller.md`, Decision 40). The code lasts until the
+  controller restarts, and wrong ones are limited like wrong passwords.
+- The admin password is stored as a scrypt hash, in the database or in `PK_ADMIN_PASSWORD_HASH`. Only a few logins
   are checked at once, and every wrong password makes that address wait longer. Guesses from many
   addresses together are slowed to one every 30 seconds, without holding up a browser that has
   logged in before (Decision 25). Sessions are kept in
@@ -38,28 +41,33 @@ Panelkeeper runs wall tablets in a home or a small office. It assumes:
 - API tokens and device secrets are stored as hashes. Treat an API token like the admin password
   minus remote commands: whoever has it can see your cameras and use your tablets' screens.
 - Enrollment tokens expire after 24 hours (or a time you choose) and after their number of uses.
-  An installer USB stick holds one, and your Wi-Fi key: keep the stick safe, and wipe it once
-  the tablet is set up.
+  An installer USB stick, and `panelkeeper-installer.iso`, hold one, and your Wi-Fi key: keep them
+  safe, and wipe them once the tablet is set up.
+- The code in a tablet command from the admin page works once, for a day, and only for what the command
+  does: upload signed updates, set the update key if there is none, and make the one setup code
+  (Decision 41). It can't read or change panels.
 
 ## Updates
 
-Updates are signed with **your own** Ed25519 key (`pnpm signing-key`, `docs/updates.md`):
+Updates are signed with **your own** Ed25519 key, which the first tablet command makes in the folder it
+runs in (`docs/updates.md`). The released software is signed by nobody, so no tablet takes it as it is.
 
-- The controller only accepts an update signed with the key in `PK_ARTIFACT_PUBLIC_KEY`.
+- The controller only accepts an update signed with the key in `PK_ARTIFACT_PUBLIC_KEY`, or without
+  that setting the one the first tablet command set. An API token can't set or change it.
 - Linux tablets check the signature again, with the public key they got when they were
   installed (`/opt/panelkeeper/update-key.pem`), before they install anything.
 - Android only installs an update signed with the same certificate as the installed app
-  (`agent-android/secrets/release.jks`).
+  (`release.jks`).
 
-Keep `secrets/signing.key`, `agent-android/secrets/release.jks` and
-`agent-android/keystore.properties` safe, and back them up: they are gitignored. Without them you
+Keep the folder `panelkeeper-keys` safe, and back it up (in a checkout: `secrets/signing.key`,
+`agent-android/secrets/release.jks` and `agent-android/keystore.properties`). Without the keys you
 can't update your tablets; anyone who has them, and can reach your controller with an API token,
 can install software on them.
 
 ## The tablets
 
 - **Linux:** the kiosk runs as its own unprivileged user. The admin account set at install logs
-  in over SSH with your key only (no password); `PK_SSH=lan` at install limits that to private
+  in over SSH with your key only (no password; without a key SSH is off); `PK_SSH=lan` at install limits that to private
   addresses, and `off` turns SSH off. Remote commands are off unless the device's config turns
   them on, and running them as root also needs a sudoers file you install by hand
   (`docs/04-agent-linux.md`, Decision 36).

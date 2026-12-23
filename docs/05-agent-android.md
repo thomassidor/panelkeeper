@@ -125,6 +125,7 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 
 ## 4. Build and signing
 
+- The tablet tool (`03-controller.md` Decision 41) has each release's app unsigned, and signs it with a key it makes in `panelkeeper-keys`. From a checkout:
 - `pnpm android-key` makes the release signing key once: `agent-android/secrets/release.jks` and `agent-android/keystore.properties`, both gitignored (`keystore.properties.example` is committed). Back them up: Android only updates an app with one signed by the same key.
 - `pnpm release:android` builds the release APK, signed with that key, and wraps it in a signed `panelkeeper-android-<version>.pkupdate` (Ed25519, with `secrets/signing.key` from `pnpm signing-key`; `03-controller.md` Decision 19) for upload to the controller.
 

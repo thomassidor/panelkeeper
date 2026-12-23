@@ -580,7 +580,8 @@ label.check > span {
   display: inline;
   margin: 0;
 }
-form.fields {
+form.fields,
+form.fields > .fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
@@ -595,6 +596,11 @@ pre {
   font-size: 0.82rem;
   max-height: 24rem;
   margin: 0;
+}
+/* A command to copy: all of it in sight. */
+pre.command {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 table {
   border-collapse: collapse;

@@ -5,7 +5,8 @@
 
 The values come from PKR_<KEY> environment variables, the admin password's hash from
 PK_RENDER_ADMIN_HASH, so no secret is ever on a command line. Without PKR_PK_WIFI_SSID the
-template's `wifis:` block is left out, and the tablet uses a network cable only.
+template's `wifis:` block is left out, and the tablet uses a network cable only; without
+PKR_PK_ADMIN_SSH_PUBKEY (with PK_SSH=off) its `authorized-keys:` block is.
 """
 
 import hashlib
@@ -50,14 +51,14 @@ def values(environ):
     return v
 
 
-def without_wifi(template):
-    """The template without its `wifis:` block: that line and the more indented ones under it."""
+def without(template, block):
+    """The template without a block: the line that is `block`, and the more indented ones under it."""
     out, depth = [], None
     for line in template.splitlines(keepends=True):
         indent = len(line) - len(line.lstrip(" "))
         if depth is not None and (not line.strip() or indent > depth):
             continue
-        depth = indent if line.strip() == "wifis:" else None
+        depth = indent if line.strip() == block else None
         if depth is None:
             out.append(line)
     return "".join(out)
@@ -65,7 +66,9 @@ def without_wifi(template):
 
 def render(template, v):
     if not v.get("PK_WIFI_SSID"):
-        template = without_wifi(template)
+        template = without(template, "wifis:")
+    if not v.get("PK_ADMIN_SSH_PUBKEY"):
+        template = without(template, "authorized-keys:")
 
     def fill(m):
         key = m.group(1)

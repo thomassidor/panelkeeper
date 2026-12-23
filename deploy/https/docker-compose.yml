@@ -1,0 +1,89 @@
+# Panelkeeper with HTTPS included, for a machine on your network that has nothing on port 443 yet.
+# docs/getting-started.md is the guide. In short: put example.env next to this file as .env, fill it
+# in, then
+#   docker compose up -d
+#   docker compose logs panelkeeper     # the one-time code for the first visit
+# With a reverse proxy of your own, use ../docker-compose.yml instead.
+services:
+  panelkeeper:
+    # 0.5 follows the 0.5.x releases. A new minor version may need changes (CHANGELOG.md).
+    image: ghcr.io/thomassidor/panelkeeper:0.5
+    container_name: panelkeeper
+    restart: unless-stopped
+    depends_on:
+      data-folder:
+        condition: service_completed_successfully
+    environment:
+      PK_PUBLIC_URL: https://${PANELKEEPER_NAME:?put the name of your controller in .env}
+      PK_TIMEZONE: ${PK_TIMEZONE:-UTC}
+      PK_LOCATION: ${PK_LOCATION:-}
+      PK_RTSP_PORT: '8554'
+      PK_RTSP_ALLOW: ${PK_RTSP_ALLOW:-}
+      # The proxy below is the only way in, and it says who is calling.
+      PK_TRUST_PROXY: 'true'
+    ports:
+      # Live video: Homey connects to this port directly. It isn't encrypted: never forward it
+      # from the internet.
+      - '8554:8554'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      # The database, uploaded updates and daily backups.
+      - ./data:/data
+
+  # Gives the data folder to the controller, which runs as uid 1000. Runs once at each start.
+  data-folder:
+    image: ghcr.io/thomassidor/panelkeeper:0.5
+    user: root
+    network_mode: none
+    entrypoint: [chown, -R, '1000:1000', /data]
+    healthcheck:
+      disable: true
+    volumes:
+      - ./data:/data
+
+  # HTTPS: gets a certificate from Let's Encrypt and renews it. It proves that the name is yours
+  # through your DNS provider, so nothing has to be reachable from the internet.
+  proxy:
+    image: traefik:v3.8
+    container_name: panelkeeper-proxy
+    restart: unless-stopped
+    # Your DNS provider's token, under the name Traefik knows it by.
+    env_file: .env
+    command:
+      - --entrypoints.https.address=:443
+      # Uploads of tablet software may take a while on slow Wi-Fi.
+      - --entrypoints.https.transport.respondingtimeouts.readtimeout=15m
+      - --providers.file.filename=/etc/traefik/routes.yml
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?put your email address in .env}
+      - --certificatesresolvers.letsencrypt.acme.storage=/certificates/acme.json
+      - --certificatesresolvers.letsencrypt.acme.dnschallenge.provider=${DNS_PROVIDER:?put your DNS provider in .env}
+      # Ask the internet about the name, not a DNS server at home that answers for it.
+      - --certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    configs:
+      - source: routes
+        target: /etc/traefik/routes.yml
+    ports:
+      - '443:443'
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./certificates:/certificates
+
+configs:
+  routes:
+    content: |
+      http:
+        routers:
+          panelkeeper:
+            rule: Host(`${PANELKEEPER_NAME}`)
+            entryPoints: [https]
+            service: panelkeeper
+            tls:
+              certResolver: letsencrypt
+        services:
+          panelkeeper:
+            loadBalancer:
+              servers:
+                - url: http://panelkeeper:8470

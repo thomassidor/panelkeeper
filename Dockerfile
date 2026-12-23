@@ -9,6 +9,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/protocol/package.json packages/protocol/
 COPY packages/detect/package.json packages/detect/
+COPY packages/agent-core/package.json packages/agent-core/
 COPY tools/simulator/package.json tools/simulator/
 COPY controller/package.json controller/
 RUN pnpm install --frozen-lockfile --prod --filter @panelkeeper/controller... \
@@ -34,7 +35,13 @@ COPY packages/protocol/src packages/protocol/src
 COPY packages/detect/src packages/detect/src
 COPY packages/detect/model packages/detect/model
 COPY controller/src controller/src
-COPY controller/scripts/hash-password.ts controller/scripts/local-config.ts controller/scripts/
+# The commands hash-password, forget-password, forget-update-key and demo. The demo needs the simulated tablets.
+COPY controller/bin /usr/local/bin
+COPY controller/scripts/hash-password.ts controller/scripts/forget-password.ts \
+  controller/scripts/forget-update-key.ts controller/scripts/demo.ts controller/scripts/local-config.ts controller/scripts/
+COPY packages/agent-core/src packages/agent-core/src
+COPY tools/simulator/src tools/simulator/src
+COPY tools/simulator/screens tools/simulator/screens
 RUN mkdir -p /data && chown node:node /data
 # Which build this is, for /healthz.
 ARG PK_BUILD=

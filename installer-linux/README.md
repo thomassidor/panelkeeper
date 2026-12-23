@@ -17,30 +17,65 @@ When it's done the tablet **powers off**. Pull out the stick and turn it on: it 
 and shows up online in the controller. Powering off, rather than rebooting, means a stick left in
 can't start the install (and the wipe) again.
 
-## What you need
+## Make a stick
+
+[Getting started](../docs/getting-started.md) has the short way: one Docker command from the admin page
+makes `panelkeeper-installer.iso`. Everyone who runs a released version can use that. Each release's
+installer has passed the [VM test](#test-in-a-vm) before it is published.
+
+## Start the tablet from the stick
+
+Put the stick in, plug in a USB keyboard if the tablet has no keys of its own (a hub helps when there
+is one port), and turn the tablet on while you press the key for its **boot menu**, again and again:
+
+| Maker | Key |
+| --- | --- |
+| Dell, Lenovo, Toshiba | F12 |
+| HP | Esc, then F9 |
+| Acer | F12 (turn it on in the BIOS first: F2) |
+| Asus | Esc or F8 |
+| Microsoft Surface | no menu: hold **volume down** while you press the power button |
+
+Choose the USB stick (**UEFI: …**). If it isn't there, or the tablet starts Windows:
+
+- in Windows, hold **Shift** while you choose **Restart**, then **Use a device**;
+- turn off **Fast Boot** in the BIOS, and allow starting from USB;
+- write the stick again, or try another one.
+
+Leave **Secure Boot** on: Ubuntu starts with it.
+
+After a minute or two a screen names the disk and asks to confirm: hold a finger on it for 3 seconds.
+If it can't get online or finds no internal disk, the screen says why instead, nothing is erased, and
+it powers off after 5 minutes. After you confirm, leave it alone until it powers off (10 to 20
+minutes), take the stick out and turn it on.
+
+The install needs the internet: `archive.ubuntu.com` (port 80) and `dl.google.com`. A network that
+only allows a proxy won't do. Wi-Fi works if Ubuntu has a driver for the tablet's card; a USB network
+adapter always works. If the installer finds no Wi-Fi card at all, it leaves Wi-Fi out of the
+installed system too.
+
+## From a checkout
+
+For an installer you changed, or with settings the command doesn't ask for (`.env.example` has them
+all). **Run the [VM test](#test-in-a-vm) before the first stick with a changed build.** You need:
 
 - A Linux machine or WSL2 (Ubuntu) with `python3`, `openssl` and `xorriso`:
   `sudo apt install xorriso`
 - A checkout of this repo with Node.js 24 and pnpm (`corepack enable`, `pnpm install`)
 - Your update signing key: `pnpm signing-key`, once, before building anything for a tablet
   ([docs/updates.md](../docs/updates.md)). Tablets installed from this stick only take updates
-  signed with it.
+  signed with it. If you used the Docker command before, the key is `panelkeeper-keys/signing.key`:
+  set `PK_SIGNING_KEY` to its path. If you didn't, put the `PK_ARTIFACT_PUBLIC_KEY` line that
+  `pnpm signing-key` prints in the controller's settings: it makes no setup codes before it has a key.
 - The Ubuntu Server 24.04 ISO (`ubuntu-24.04.x-live-server-amd64.iso`) from
   <https://releases.ubuntu.com/24.04/>
 - A USB stick of 4 GB or more, and balenaEtcher or Rufus
-- Network during the install: it downloads packages and Google Chrome, and checks that
-  `archive.ubuntu.com` (port 80) answers before it erases anything; it also needs `dl.google.com`.
-  A network that only allows a proxy won't do. Wi-Fi from `.env` works if the installer has a
-  driver for the tablet's card; a USB Ethernet adapter always works. If the installer finds no
-  Wi-Fi card at all, it leaves Wi-Fi out of the installed system too.
 
-## Build a stick (method A, the default)
+Then (method A, the default):
 
-1. In the admin page: **Panels → Add a panel**, type **Linux tablet**, a name, **Create setup
-   code**. Copy the four `PK_…` values it shows (the setup code is single use and works for 24
-   hours; it is shown only once).
-
-   <img src="../docs/images/add-panel-linux.png" alt="Add a panel for a Linux tablet, with the four PK_ values to copy" width="640">
+1. In the admin page: **Panels → Add a panel**, type **Linux tablet**, a name, **Show the command**,
+   and open **Building the installer from a checkout instead?** below it. Copy the four `PK_…` values
+   (the setup code is single use and works for 24 hours; it is shown only once).
 
 2. Build the agent with its Node runtime (downloads the pinned Node 24 release from nodejs.org once,
    checks its SHA-256):
@@ -49,7 +84,7 @@ can't start the install (and the wipe) again.
    ```
 3. `cp installer-linux/.env.example installer-linux/.env` and fill it in: the four values from
    step 1, the tablet's Wi-Fi (leave it out for a tablet on a network cable only), a host name, and
-   your SSH public key for the admin account. One
+   your SSH public key for the admin account (not needed with `PK_SSH=off`). One
    `.env` per tablet (`--env <file>` picks another). `build.sh` checks the values and says which
    one is wrong.
 4. Build the ISO:
@@ -59,16 +94,11 @@ can't start the install (and the wipe) again.
    ```
    This writes `out/panelkeeper-installer.iso`. It contains the enrollment token and the Wi-Fi
    key, if any, so keep it private and delete it when the tablet is enrolled.
-5. Before the first stick with a new build, run the VM test (below).
+5. Before the first stick with a changed build, run the [VM test](#test-in-a-vm).
 6. Flash `out/panelkeeper-installer.iso` with balenaEtcher or Rufus (DD mode).
-7. Boot the tablet from the stick, from its firmware's boot menu (F12 on Dell tablets, with a USB
-   keyboard).
-   After a minute or two a screen asks to confirm: hold a finger on it for 3 seconds. (If it
-   can't get online or finds no internal disk, the screen says why instead, nothing is erased,
-   and it powers off after 5 minutes.) Then leave it alone until it powers off (10–20 minutes),
-   remove the stick, power on.
+7. [Start the tablet from the stick](#start-the-tablet-from-the-stick).
 
-## Method B: stock ISO plus a CIDATA partition
+### Method B: stock ISO plus a CIDATA partition
 
 If remastering the ISO fails:
 
@@ -80,7 +110,11 @@ If remastering the ISO fails:
 4. Boot the tablet from the stick. The installer finds the config, asks
    *"Continue with autoinstall?"*: type `yes`. Then confirm the wipe as in method A.
 
-## Test in a VM first (mandatory)
+## Test in a VM
+
+Mandatory for a changed installer or agent, before it goes on a stick: the installer erases a disk. An
+unchanged release has passed it (the same runs, on GitHub:
+[vm-install.yml](../.github/workflows/vm-install.yml)).
 
 ```sh
 sudo apt install qemu-system-x86 qemu-utils ovmf xorriso curl openssh-client python3-yaml
@@ -88,6 +122,7 @@ sudo usermod -aG kvm $USER        # then restart WSL: wsl --shutdown
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --wifi   # over simulated Wi-Fi
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --update # then updates it, also with broken updates
+./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --no-ssh # without an SSH key, as the Docker command makes it by default
 ./test-vm.sh --iso ~/Downloads/ubuntu-24.04.5-live-server-amd64.iso --cancel # nobody confirms: it must power off, disk untouched
 ```
 
@@ -101,7 +136,7 @@ rotated, all within 20 minutes of starting. It ends with `PASS` and a screenshot
 Each full run keeps the system it installed. `--saved` (instead of `--iso`) boots a copy of it and
 enrolls it with the new controller, which skips building and installing: minutes faster when you
 work on what comes after the install, such as `./test-vm.sh --saved --update`. It doesn't test
-the installer, so a full run must still pass before an installer goes on a USB stick.
+the installer, so a full run must still pass before a changed installer goes on a USB stick.
 
 ## The installed system
 

@@ -106,6 +106,15 @@ class Settings(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.assertIn("PK_SSH", self.build(PK_SSH=f'"{mode}"'))
 
+    def test_no_key_is_needed_with_ssh_off(self):
+        self.assertIn("no agent tarball", self.build(PK_SSH="off", PK_ADMIN_SSH_PUBKEY=None))
+        self.assertIn("PK_ADMIN_SSH_PUBKEY", self.build(PK_ADMIN_SSH_PUBKEY=None))
+
+    def test_refuses_what_the_example_file_has(self):
+        # A stick made with them would erase a tablet that could then never join.
+        self.assertIn("PK_ENROLLMENT_TOKEN", self.build(PK_ENROLLMENT_TOKEN="pk_enr_…"))
+        self.assertIn("PK_ADMIN_SSH_PUBKEY", self.build(PK_ADMIN_SSH_PUBKEY='"ssh-ed25519 AAAA… you@laptop"'))
+
 
 if __name__ == "__main__":
     unittest.main()

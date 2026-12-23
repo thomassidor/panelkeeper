@@ -45,6 +45,7 @@ export async function startEnv(
     defaultTimezone: 'Europe/Berlin',
     defaultLocation: { latitude: 52.5, longitude: 13.4 },
     artifactPublicKey: 'ed25519:' + Buffer.alloc(32).toString('base64'),
+    tabletToolImage: 'panelkeeper:tablets',
     timing: {
       pingIntervalMs: 100,
       offlineAfterMs: 400,

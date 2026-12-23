@@ -42,6 +42,7 @@ export default tseslint.config(
           'navigator',
           'fetch',
           'EventSource',
+          'WebSocket',
           'localStorage',
           'Element',
           'confirm',

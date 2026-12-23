@@ -128,10 +128,14 @@ export const MIGRATIONS: string[] = [
   `,
 ];
 
-/** The kinds of keeperkit tokens: API tokens, and the setup codes (enrollment tokens) panels enroll with. */
+/**
+ * The kinds of keeperkit tokens: API tokens, the setup codes (enrollment tokens) panels enroll with,
+ * and the one-time codes of the tablet tool (Decision 41), whose subject is its job as JSON.
+ */
 const TOKEN_KINDS = {
   api: { prefix: 'pk_api_' },
   enroll: { prefix: 'pk_enr_', scopes: ['linux', 'android'] },
+  tool: { prefix: 'pk_tool_', hours: 24, maxUses: 1 },
 };
 
 export const CLOCKS = ['auto', '12h', '24h'] as const;
@@ -588,15 +592,24 @@ export class Store {
 
   // ------------------------------------------------------------------ settings
 
+  private setting(key: string): string | null {
+    const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
+      Row | undefined;
+    return typeof row?.value === 'string' ? row.value : null;
+  }
+
+  private saveSetting(key: string, value: string): void {
+    this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
+  }
+
   /** How the admin page writes times; `auto` is as the browser does. */
   get clock(): Clock {
-    const row = this.db.prepare("SELECT value FROM settings WHERE key = 'clock'").get() as
-      Row | undefined;
-    return CLOCKS.find((c) => c === row?.value) ?? 'auto';
+    const value = this.setting('clock');
+    return CLOCKS.find((c) => c === value) ?? 'auto';
   }
 
   set clock(value: Clock) {
-    this.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('clock', ?)").run(value);
+    this.saveSetting('clock', value);
   }
 
   /**
@@ -604,16 +617,31 @@ export class Store {
    * with no app left to compare with, tablets still take only updates signed with it.
    */
   get androidCertificate(): string | null {
-    const row = this.db
-      .prepare("SELECT value FROM settings WHERE key = 'androidCertificate'")
-      .get() as Row | undefined;
-    return typeof row?.value === 'string' ? row.value : null;
+    return this.setting('androidCertificate');
   }
 
   set androidCertificate(value: string) {
-    this.db
-      .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('androidCertificate', ?)")
-      .run(value);
+    this.saveSetting('androidCertificate', value);
+  }
+
+  /** The hash of the admin password chosen in the browser (Decision 40). */
+  get adminPasswordHash(): string | null {
+    return this.setting('adminPasswordHash');
+  }
+
+  /** null forgets it: the next start asks for a new one, with a one-time code. */
+  set adminPasswordHash(value: string | null) {
+    if (value === null) this.db.exec("DELETE FROM settings WHERE key = 'adminPasswordHash'");
+    else this.saveSetting('adminPasswordHash', value);
+  }
+
+  /** The public key updates must be signed with, as the tablet tool sent it (Decision 20). */
+  get updateKey(): string | null {
+    return this.setting('updateKey');
+  }
+
+  set updateKey(value: string) {
+    this.saveSetting('updateKey', value);
   }
 
   // ------------------------------------------------------------------ audit

@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { Timing, isTimeZone, parsePublicKey } from '@panelkeeper/protocol';
+import { CONTROLLER_VERSION } from './version.ts';
 
 /** Controller settings, from `PK_*` environment variables (docs/03-controller.md §1). */
 export interface Settings {
@@ -11,7 +12,7 @@ export interface Settings {
   rtspPort: number | null;
   /** The addresses and ranges (CIDR) that may connect to it; empty lets anyone (Decision 37). */
   rtspAllow: string[];
-  /** The admin password's hash, from `hash-password` (Decision 25). Empty = admin UI login disabled. */
+  /** `PK_ADMIN_PASSWORD_HASH`, which wins over a password chosen in the browser. Empty = chosen there (Decision 40). */
   adminPasswordHash: string;
   /** Allow plain-HTTP public URLs (development only). */
   allowInsecureHttp: boolean;
@@ -24,8 +25,10 @@ export interface Settings {
   defaultTimezone: string;
   /** Where new devices are, for brightness that follows the sun. */
   defaultLocation: { latitude: number; longitude: number } | null;
-  /** Ed25519 public key updates must be signed for, `ed25519:<base64>`. */
+  /** `PK_ARTIFACT_PUBLIC_KEY`, which wins over the key the tablet tool sent. Empty = that one (Decision 20). */
   artifactPublicKey: string;
+  /** The image of the tablet tool in the commands the admin page shows (Decision 41). */
+  tabletToolImage: string;
   /** Protocol timings; tests shorten these. */
   timing: {
     pingIntervalMs: number;
@@ -43,21 +46,33 @@ export interface Settings {
   };
 }
 
+/** Reads the settings. Throws one error that names everything that is wrong, a line for each. */
 export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings {
+  const problems: string[] = [];
+  const read = <T>(parse: () => T, otherwise: T): T => {
+    try {
+      return parse();
+    } catch (err) {
+      problems.push((err as Error).message);
+      return otherwise;
+    }
+  };
   const s: Settings = {
     publicUrl: (env.PK_PUBLIC_URL ?? '').replace(/\/+$/, ''),
     port: Number(env.PK_PORT ?? 8470),
     host: env.PK_HOST ?? '0.0.0.0',
     rtspPort: env.PK_RTSP_PORT ? Number(env.PK_RTSP_PORT) : null,
-    rtspAllow: addressesFromEnv(env.PK_RTSP_ALLOW),
+    rtspAllow: read(() => addressesFromEnv(env.PK_RTSP_ALLOW), []),
     adminPasswordHash: env.PK_ADMIN_PASSWORD_HASH ?? '',
     allowInsecureHttp: env.PK_ALLOW_INSECURE_HTTP === 'true',
-    trustProxy: trustProxyFromEnv(env.PK_TRUST_PROXY),
+    trustProxy: read(() => trustProxyFromEnv(env.PK_TRUST_PROXY), false),
     logLevel: env.PK_LOG_LEVEL ?? 'info',
     dataDir: env.PK_DATA_DIR ?? '/data',
     defaultTimezone: env.PK_TIMEZONE ?? 'UTC',
-    defaultLocation: locationFromEnv(env.PK_LOCATION),
+    defaultLocation: read(() => locationFromEnv(env.PK_LOCATION), null),
     artifactPublicKey: env.PK_ARTIFACT_PUBLIC_KEY ?? '',
+    tabletToolImage:
+      env.PK_TABLET_TOOL_IMAGE || `ghcr.io/thomassidor/panelkeeper:${CONTROLLER_VERSION}-tablets`,
     timing: {
       pingIntervalMs: Timing.pingIntervalMs,
       offlineAfterMs: Timing.offlineAfterMs,
@@ -70,7 +85,8 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
       updateTimeoutMs: 15 * 60_000,
     },
   };
-  validateSettings(s);
+  problems.push(...wrongSettings(s));
+  if (problems.length) throw new Error(problems.join('\n'));
   return s;
 }
 
@@ -121,28 +137,37 @@ function addressesFromEnv(value: string | undefined): string[] {
   return list;
 }
 
-function validateSettings(s: Settings): void {
-  if (!s.publicUrl)
-    throw new Error('PK_PUBLIC_URL is required, e.g. https://panelkeeper.example.com');
-  const url = new URL(s.publicUrl);
-  if (url.protocol === 'http:' && !s.allowInsecureHttp) {
-    throw new Error(
-      'PK_PUBLIC_URL is http://; set PK_ALLOW_INSECURE_HTTP=true to allow that (development only)',
+function wrongSettings(s: Settings): string[] {
+  const wrong: string[] = [];
+  const url = URL.parse(s.publicUrl);
+  if (!s.publicUrl) {
+    wrong.push(
+      'PK_PUBLIC_URL is required: the address of this controller, e.g. https://panelkeeper.example.com',
+    );
+  } else if (!url || !/^https?:$/.test(url.protocol)) {
+    const guess = URL.canParse(`https://${s.publicUrl}`) ? `https://${s.publicUrl}` : null;
+    wrong.push(
+      `PK_PUBLIC_URL must start with https://: ${s.publicUrl}${guess ? ` (did you mean ${guess}?)` : ''}`,
+    );
+  } else if (url.protocol === 'http:' && !s.allowInsecureHttp) {
+    wrong.push(
+      'PK_PUBLIC_URL is http://, and tablets only trust https:// (deploy/README.md, "HTTPS"). ' +
+        'PK_ALLOW_INSECURE_HTTP=true allows it, for development only',
     );
   }
-  if (!parsePublicKey(s.artifactPublicKey)) {
-    throw new Error(
-      'PK_ARTIFACT_PUBLIC_KEY is required: the public key your updates are signed with, ' +
-        'ed25519:<base64>. `pnpm signing-key` makes the key pair and prints it (docs/updates.md).',
+  if (s.artifactPublicKey && !parsePublicKey(s.artifactPublicKey)) {
+    wrong.push(
+      'PK_ARTIFACT_PUBLIC_KEY is not a public key (ed25519:<base64>). Leave the line out to let ' +
+        'the tablet tool set it, or use the line `pnpm signing-key` prints (docs/updates.md)',
     );
   }
   if (!isTimeZone(s.defaultTimezone))
-    throw new Error(`PK_TIMEZONE is not a time zone: ${s.defaultTimezone} (e.g. Europe/Berlin)`);
-  if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535)
-    throw new Error('PK_PORT is invalid');
+    wrong.push(`PK_TIMEZONE is not a time zone: ${s.defaultTimezone} (e.g. Europe/Berlin)`);
+  if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535) wrong.push('PK_PORT is invalid');
   const { rtspPort } = s;
   if (rtspPort !== null && (!Number.isInteger(rtspPort) || rtspPort < 1 || rtspPort > 65535))
-    throw new Error('PK_RTSP_PORT is invalid');
+    wrong.push('PK_RTSP_PORT is invalid');
+  return wrong;
 }
 
 /** WebSocket URL devices connect to. */

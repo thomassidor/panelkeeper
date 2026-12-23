@@ -1,10 +1,11 @@
-# Panelkeeper controller. See deploy/README.md.
+# Panelkeeper controller, behind a reverse proxy of your own. See deploy/README.md. Without a proxy,
+# use https/docker-compose.yml: it has HTTPS included.
 # Copy controller.env.example to controller.env next to this file, fill it in, then:
 #   docker compose up -d
 services:
   panelkeeper:
-    # 0.4 follows the 0.4.x releases. A new minor version may need changes (CHANGELOG.md).
-    image: ghcr.io/thomassidor/panelkeeper:0.4
+    # 0.5 follows the 0.5.x releases. A new minor version may need changes (CHANGELOG.md).
+    image: ghcr.io/thomassidor/panelkeeper:0.5
     # Or build it from a checkout of the repo:
     # build: { context: .., dockerfile: Dockerfile }
     container_name: panelkeeper

@@ -1,51 +1,50 @@
-# Deploying the controller
+# Running the controller
 
-The controller is one Docker container, `ghcr.io/thomassidor/panelkeeper` (amd64 and arm64). It
-needs:
+The controller is one Docker container, `ghcr.io/thomassidor/panelkeeper` (amd64 and arm64). There
+are two ready-made Compose files:
 
-- a machine on your LAN that runs Docker: a NAS, a mini PC, a Raspberry Pi 4 or 5;
-- **a name with a publicly trusted HTTPS certificate**, served by a reverse proxy in front of the
-  container ([HTTPS](#https));
-- an update signing key of your own ([docs/updates.md](../docs/updates.md)).
+| | For | Guide |
+| --- | --- | --- |
+| [`https/`](https) | A machine with nothing on port 443 yet: HTTPS is included | [docs/getting-started.md](../docs/getting-started.md), steps 1 to 3 |
+| [`docker-compose.yml`](docker-compose.yml) | A machine with a reverse proxy of your own | This page; [synology.md](synology.md) for a Synology NAS |
 
-[synology.md](synology.md) walks through all of it on a Synology NAS.
+Both need a machine on your LAN that runs Docker, and **a name with a publicly trusted HTTPS
+certificate**, which the first one gets for you. The rest of this page is about the second; settings,
+network, upgrading and backups are the same for both.
 
 ## 1. Settings
 
-In a folder of its own (say `/srv/panelkeeper`), put [`docker-compose.yml`](docker-compose.yml) and
-[`controller.env.example`](controller.env.example), renamed to `controller.env`, and make the data
-folder, which the container (uid 1000) must be able to write:
+In a folder of its own, put the two files, and make the data folder, which the container (uid 1000)
+must be able to write:
 
 ```sh
+mkdir panelkeeper && cd panelkeeper
+curl -fsSLO https://raw.githubusercontent.com/thomassidor/panelkeeper/main/deploy/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/thomassidor/panelkeeper/main/deploy/controller.env.example -o controller.env
 mkdir -p data && sudo chown 1000:1000 data
 ```
 
-Fill in `controller.env`:
-
-1. `PK_PUBLIC_URL`: the `https://` address of the controller ([HTTPS](#https)).
-2. `PK_ADMIN_PASSWORD_HASH`: run the command in the file. It asks for a password (at least 10
-   characters) and prints the line to paste. A hash an earlier release made starts with
-   `$argon2id$`: it still works for now, but make a new one, because a later release stops
-   reading it.
-3. `PK_ARTIFACT_PUBLIC_KEY`: the line `pnpm signing-key` prints ([docs/updates.md](../docs/updates.md)).
-   The controller doesn't start without it.
+In `controller.env`, set `PK_PUBLIC_URL` to the `https://` address the controller will have, and
+`PK_TIMEZONE` to yours. Then give your proxy that name ([HTTPS](#https)).
 
 ## 2. Start it
 
 ```sh
 docker compose up -d
-docker compose logs -f
+docker compose logs panelkeeper
 ```
 
-After about ten seconds the container is _healthy_ and the log says `Server listening at
-http://…:8470`, then `database backup written`.
+After about ten seconds the container is _healthy_, and the log shows a one-time code. Open the
+address, enter the code and choose the admin password. There must be no certificate warning.
 
-If it stops instead:
+If it stops instead, its log says why: every setting that is missing or wrong, or that `data/` isn't
+writable.
 
-- `unable to open database file`: `data/` isn't writable by uid 1000.
-- `panelkeeper: <reason>`: a setting is missing or wrong, and the reason says which (no usable
-  `PK_ARTIFACT_PUBLIC_KEY`, an `http://` `PK_PUBLIC_URL`, an unknown `PK_TIMEZONE`, a bad port).
-- Without `PK_ADMIN_PASSWORD_HASH` it starts, but logs a warning and nobody can log in.
+## 3. Check it
+
+The **Get started** list on the **Panels** page checks the whole way a tablet comes in: the name, the
+certificate, the proxy and its WebSockets. Then go on with
+[step 4 of Getting started](../docs/getting-started.md#4-prepare-the-tablets-software).
 
 ## HTTPS
 
@@ -102,9 +101,6 @@ real client addresses and one client's wrong passwords can't hold up everyone's 
 one proxy; with two in a row (say, a tunnel and then the NAS's proxy), set `2`. The controller logs
 a warning when requests carry the header but the setting is off.
 
-Check it before you enroll a tablet: open `PK_PUBLIC_URL` in a browser. There must be no
-certificate warning.
-
 ## Network
 
 - Tablets need to reach the proxy's HTTPS port. If they are on an IoT network of their own, allow
@@ -118,27 +114,13 @@ certificate warning.
 - **Never make 8470 or 8554 reachable from the internet.** Use a VPN to manage the controller from
   away ([SECURITY.md](../SECURITY.md)).
 
-## 3. Check it
-
-1. Open `PK_PUBLIC_URL` and log in.
-2. **Panels → Add a panel**, type **Linux tablet**, name it `sim`, under **More options** set
-   **Tablets that may use it** to `3`, **Create setup code**, and copy the `PK_ENROLLMENT_TOKEN`
-   value.
-3. In a checkout of the repo:
-   `pnpm sim --controller <PK_PUBLIC_URL> --count 3 --platform linux --enroll <token>`.
-4. Three simulated tablets appear on the **Panels** page, with test-pattern screens. Stop the
-   simulator with Ctrl+C, then remove them: open each, and **Remove panel…** at the bottom of its
-   **Settings** tab.
-
-Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md).
-
 ## Settings reference
 
 | Variable                 | Default              | What it does                                                                                  |
 | ------------------------ | -------------------- | --------------------------------------------------------------------------------------------- |
 | `PK_PUBLIC_URL`          | required             | The `https://` address tablets, browsers and Homey use                                        |
-| `PK_ARTIFACT_PUBLIC_KEY` | required             | `ed25519:<base64>`: the public key updates must be signed with                                |
-| `PK_ADMIN_PASSWORD_HASH` | none: no login       | scrypt hash of the admin password (`hash-password`)                                           |
+| `PK_ARTIFACT_PUBLIC_KEY` | the first command's  | `ed25519:<base64>`: the public key updates must be signed with. Without it, the first [tablet command](../docs/updates.md) sets it |
+| `PK_ADMIN_PASSWORD_HASH` | chosen in the browser | scrypt hash of the admin password, to keep it in the settings (`hash-password` makes it)     |
 | `PK_TIMEZONE`            | `UTC`                | Time zone new tablets get (IANA name); each tablet's can be changed later                     |
 | `PK_LOCATION`            | none                 | Where new tablets are, for brightness that follows the sun: `52.5, 13.4` (latitude, longitude); each tablet's can be changed later |
 | `PK_TRUST_PROXY`         | `false`              | Take client addresses from `X-Forwarded-For`: `true` (one proxy), a number of proxies, or their addresses. Only behind a proxy |
@@ -148,6 +130,7 @@ Then set up a real tablet: [docs/getting-started.md](../docs/getting-started.md)
 | `PK_HOST`                | `0.0.0.0`            | Address to listen on                                                                          |
 | `PK_DATA_DIR`            | `/data` in the image | Database, uploaded updates, backups                                                           |
 | `PK_LOG_LEVEL`           | `info`               | `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`                                |
+| `PK_TABLET_TOOL_IMAGE`   | this version's       | The image in the admin page's tablet commands, for your own build of it ([tools/tablets](../tools/tablets)) |
 | `PK_ALLOW_INSECURE_HTTP` | `false`              | Allow an `http://` `PK_PUBLIC_URL`. Development only: release builds of the tablets refuse it |
 
 Read by the scripts in the repo, not by the controller:
@@ -170,31 +153,36 @@ docker compose pull && docker compose up -d
 ```
 
 The controller restarts: tablets reconnect within seconds, and you log in again (sessions are kept
-in memory). The `:0.4` tag follows the 0.4.x releases; change it in the compose file for a new minor
-version.
+in memory). The `:0.5` tag follows the 0.5.x releases; change it in the compose file for a new minor
+version. An installation from before 0.5 needs no other change: a password hash and an update key in
+its settings stay in force.
 
-## Changing the admin password
+## The admin password
 
-Also the way to a stronger hash for the same password: a hash that starts with `scrypt:32768:8:1:`
-is from an earlier release. It keeps working, but one made now takes three times the work to guess.
+**Settings → Admin password** changes it. If you forgot it:
 
-1. In the folder with `docker-compose.yml`, run this and type the password twice (it isn't shown):
+```sh
+docker compose exec panelkeeper forget-password
+docker compose restart panelkeeper
+docker compose logs panelkeeper      # a new one-time code
+```
 
-   ```sh
-   docker compose exec panelkeeper node --conditions=panelkeeper-source scripts/hash-password.ts
-   ```
+**In the settings instead.** With `PK_ADMIN_PASSWORD_HASH` in `controller.env`, that password counts
+and the browser can't change it. `docker compose exec panelkeeper hash-password` asks for a password
+and prints the line; `docker compose up -d` applies it (`restart` doesn't read the file again). Remove
+the line to go over to the browser: the next start shows a one-time code.
 
-2. In `controller.env`, replace the `PK_ADMIN_PASSWORD_HASH=` line with the one it prints, which
-   starts with `PK_ADMIN_PASSWORD_HASH=scrypt:32768:8:3:`. Keep the old line somewhere until step 4.
-3. `docker compose up -d`. (`docker compose restart` doesn't read `controller.env` again.)
-4. Log in. If it doesn't work, put the old line back and repeat step 3.
+A hash from an earlier release keeps working. One that starts with `scrypt:32768:8:1:` is easier to
+guess than one made now, and a later release stops reading those that start with `$argon2id$`: choose
+the password again to replace either.
 
 ## Backups
 
 The controller writes a consistent copy of its database to `data/backups/panelkeeper-<date>.db` at
-start-up and every 24 hours, and keeps the last seven. Back up the `data/` folder with whatever you
-use. To restore: stop the container, replace `data/panelkeeper.db` with a backup copy, delete
-`panelkeeper.db-wal` and `panelkeeper.db-shm` if they are there, and start it.
+start-up and every 24 hours, and keeps the last seven. Back up the folder with the compose file, the
+settings and `data/` with whatever you use.
+[Getting started](../docs/getting-started.md#back-it-up-and-restore-it) says how to restore it; without
+the `https` Compose file, also run `sudo chown -R 1000:1000 data`.
 
 Your update signing keys are not on the controller, and need a backup of their own
 ([docs/updates.md](../docs/updates.md)).

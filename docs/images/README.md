@@ -16,7 +16,10 @@ How they were taken, so new ones match:
 - The Panels pages cropped below the cards, and the empty page ground trimmed off the bottom of
   the others; the phone shot cropped below the live screen, so it lines up with the Overview in
   the README.
-- For the pages that show the controller's address (`add-panel-*`, `settings`, `welcome`), the
+- `first-visit`, `add-panel-*` and `settings` are of a new, empty controller instead of the demo
+  (`node --conditions=panelkeeper-source src/main.ts` in `controller/`, with a data folder of its own),
+  with `PK_PUBLIC_URL=https://panelkeeper.home.example.com`.
+- For `welcome`, which shows the controller's address, the
   demo ran with `PK_PUBLIC_URL=https://panelkeeper.home.example.com`, so they show an address like
   a real one. Leave that out for the other pages: the simulated tablets connect to the address it
   gives them, so with it they go offline.
@@ -36,10 +39,11 @@ simulator puts the computer's name in a panel's model, `Simulator (<name>)`; hid
 | `phone-overview.png`         | The Overview on a phone                               | README                                        |
 | `panel-settings.png`         | A panel's Settings tab                                | getting-started                               |
 | `panel-activity.png`         | A panel's Activity tab                                | getting-started                               |
-| `add-panel-linux.png`        | Add a panel, a Linux setup code made                  | getting-started, installer-linux/README       |
-| `add-panel-android-form.png` | Add a panel, the Android form before an app is there  | agent-android/README                          |
+| `first-visit.png`            | Choosing the admin password on a new controller       | getting-started                               |
+| `add-panel-linux.png`        | Add a panel, the command for a Linux tablet           | getting-started                               |
+| `add-panel-android-form.png` | Add a panel, the command for the Android app          | agent-android/README                          |
 | `updates.png`                | The Updates page with an update installed             | getting-started, updates                      |
-| `settings.png`               | Settings: General, Homey and other apps, About this controller | getting-started, homey-app/README             |
+| `settings.png`               | Settings: General, Homey and other apps, Admin password, About this controller | getting-started, homey-app/README             |
 | `welcome.png`                | The welcome page a new tablet shows                   | getting-started, design                       |
 | `homey-widget.png`           | The Homey app's Panels widget, showing the screens    | website, homey-app/README                     |
 | `homey-widget-list.png`      | The same widget as a list, dark, one panel opened     | website                                       |

@@ -41,38 +41,36 @@ such as `pnpm demo`. `scripts/dev-remove.sh` undoes it.
 
 ## Set a tablet up by QR code
 
-The tablet downloads the app from your controller while it sets itself up, so the controller needs
-a publicly trusted certificate ([deploy/README.md](../deploy/README.md#https)).
+[Getting started](../docs/getting-started.md) has the whole way. The tablet downloads the app from your
+controller while it sets itself up, so the controller needs a publicly trusted certificate, and the
+app. There are two ways to put it there, once and for each release:
 
-Once:
+- **The Docker command** that **Add a panel** and **Updates** show: it signs the released app with your
+  own key and uploads it ([docs/updates.md](../docs/updates.md)).
+- **Build it from a checkout**: `pnpm signing-key` and `pnpm android-key` make your keys, if you have
+  none, and `pnpm release:android` the `.pkupdate` file to upload on **Updates**. Try a change on the
+  emulator first (below): Android can't go back to the old version, so a release that can't connect
+  needs a factory reset.
 
-1. `pnpm android-key` makes the app's signing key, and `pnpm signing-key` the update signing key,
-   if you haven't made it yet. **Back up `agent-android/secrets/release.jks` and
-   `agent-android/keystore.properties`**: without them, no tablet can be updated without a factory
-   reset ([docs/updates.md](../docs/updates.md)).
-
-For each release:
-
-2. `pnpm release:android`, then upload the `.pkupdate` file on the controller's **Updates** page
-   ([docs/updates.md](../docs/updates.md)). The QR codes use the app uploaded last, and tablets
-   already set up get it from there too: install it on them from the same page. Try the change on
-   the emulator first (below): Android can't go back to the old version, so a release that can't
-   connect needs a factory reset.
+**Back up your keys** (`panelkeeper-keys`, or `agent-android/secrets/release.jks` and
+`agent-android/keystore.properties`): without them, no tablet can be updated without a factory reset.
+The QR codes use the app uploaded last, and tablets already set up get it from there too: install it
+on them from the **Updates** page.
 
 For each tablet:
 
-3. Install the tablet's system updates, then factory reset it. Don't add an account.
-4. In the controller: **Panels → Add a panel**, type **Android tablet**, a name, and the Wi-Fi
+1. Install the tablet's system updates, then factory reset it. Don't add an account.
+2. In the controller: **Panels → Add a panel**, type **Android tablet**, a name, and the Wi-Fi
    name and password (leave them empty for a wired tablet; the password goes only into the QR
-   code). **Create setup code** shows the QR code; click it to show it full screen. While no
-   Android app is uploaded, the page warns that the code won't work:
+   code). **Create setup code** shows the QR code; click it to show it full screen. While the
+   controller has no Android app, the page shows the command for it instead:
 
-   <img src="../docs/images/add-panel-android-form.png" alt="Add a panel, Android tablet: the warning to upload the Android app first, the panel name, and the Wi-Fi fields" width="560">
+   <img src="../docs/images/add-panel-android-form.png" alt="Add a panel, Android tablet, before the app is there: First, once: the Android app, with the command to run" width="560">
 
-5. Tap the same spot on the tablet's first (welcome) screen six times, and scan the code. The
+3. Tap the same spot on the tablet's first (welcome) screen six times, and scan the code. The
    tablet joins the Wi-Fi, downloads the app from your controller, sets it up as device owner and
    shows up online.
-6. In the controller, open the panel and choose **More → Maintenance mode for 10 min**, which lets
+4. In the controller, open the panel and choose **More → Maintenance mode for 10 min**, which lets
    you leave the kiosk for that long. On a Samsung tablet, turn on **Protect battery** in Settings:
    the app can't. If you set a maintenance PIN in the panel's **Settings**, seven quick taps in the
    top-left corner of the tablet ask for it, for five minutes in Settings.

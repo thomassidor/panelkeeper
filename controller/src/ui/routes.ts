@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Controller } from '../app.ts';
 import { HttpError } from '../errors.ts';
+import { MIN_PASSWORD_LENGTH } from '../http/auth.ts';
 
 const STATIC_DIR = new URL('./static/', import.meta.url);
 const TYPES: Record<string, string> = {
@@ -83,10 +84,24 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
 
   const loginForm = (message: string) =>
     `<form method="post" action="/login" class="card fields login"><h1>${MARK}Panelkeeper</h1>${message}` +
-    (c.auth.loginEnabled
-      ? `<label><span>Password</span><input type="password" name="password" autocomplete="current-password" autofocus required></label><div><button class="primary" type="submit">Log in</button></div>`
-      : `<p>Login is disabled: set <code>PK_ADMIN_PASSWORD_HASH</code> (deploy/README.md).</p>`) +
-    `</form>`;
+    `<label><span>Password</span><input type="password" name="password" autocomplete="current-password" autofocus required></label><div><button class="primary" type="submit">Log in</button></div></form>`;
+
+  /** The first visit: choosing the admin password with the one-time code from the log (Decision 40). */
+  const firstForm = (message = '', code = '') =>
+    `<form method="post" action="/setup" class="card fields login"><h1>${MARK}Welcome to Panelkeeper</h1>` +
+    `<p>Choose the admin password. The one-time code is in the controller’s log:</p>` +
+    `<pre>docker compose logs panelkeeper</pre>${message}` +
+    `<label><span>One-time code</span><input name="code" value="${escapeHtml(code)}" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="xxxx-xxxx-xxxx"${code ? '' : ' autofocus'} required></label>` +
+    `<label><span>New password</span><input type="password" name="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}"${code ? ' autofocus' : ''} required><span class="small muted">At least ${MIN_PASSWORD_LENGTH} characters.</span></label>` +
+    `<label><span>The password again</span><input type="password" name="again" autocomplete="new-password" required></label>` +
+    `<div><button class="primary" type="submit">Save and log in</button></div></form>`;
+  const firstPage = (reply: FastifyReply, message?: string, code?: string) =>
+    page(
+      reply,
+      'Welcome · Panelkeeper',
+      firstForm(message && `<p class="error">${message}</p>`, code),
+      'brand',
+    );
 
   const loginErrors: Record<string, (seconds: number) => string> = {
     '1': () => 'Wrong password.',
@@ -97,6 +112,7 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
   type LoginQuery = { Querystring: { failed?: string; s?: string } };
   app.get('/login', (req: FastifyRequest<LoginQuery>, reply) => {
     if (c.auth.hasSession(req)) return reply.redirect('/', 303);
+    if (c.auth.setupCode) return firstPage(reply);
     const seconds = Math.max(1, Math.min(3600, Number(req.query.s) || 1));
     const error = loginErrors[req.query.failed ?? '']?.(seconds);
     return page(
@@ -121,6 +137,39 @@ export function registerUi(app: FastifyInstance, c: Controller): void {
     }
     c.store.audit({ actor: 'admin', action: 'login', params: { ip: req.ip } });
     return reply.header('set-cookie', result.cookies).redirect('/', 303);
+  });
+
+  app.post('/setup', async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const [code, password, again] = ['code', 'password', 'again'].map((k) =>
+      typeof body[k] === 'string' ? body[k] : '',
+    ) as [string, string, string];
+    if (!c.auth.setupCode) return reply.redirect('/login', 303);
+    if (password !== again)
+      return firstPage(reply.code(400), 'The two passwords differ. Type them again.', code);
+    const result = await c.auth.setUp(req, code, password);
+    if ('cookies' in result) {
+      c.store.audit({ actor: 'admin', action: 'admin-password.set', params: { ip: req.ip } });
+      return reply.header('set-cookie', result.cookies).redirect('/', 303);
+    }
+    if (result.failed === 'done') return reply.redirect('/login', 303);
+    if (result.failed === 'wait')
+      return firstPage(
+        reply.code(429),
+        `Too many wrong codes. Try again in ${result.seconds} seconds.`,
+        code,
+      );
+    if (result.failed === 'short')
+      return firstPage(
+        reply.code(400),
+        `The password must have at least ${MIN_PASSWORD_LENGTH} characters.`,
+        code,
+      );
+    c.store.audit({ actor: 'admin', action: 'login.failed', params: { ip: req.ip } });
+    return firstPage(
+      reply.code(403),
+      'That is not the code. Every start of the controller makes a new one: use the last one in the log.',
+    );
   });
 
   // Ending the session also closes the streams it opened (the sessions' onEnd, in app.ts).

@@ -2,14 +2,14 @@
 
 Tested on: Dell Venue 11 Pro 7130 vPro (x86-64), called the tested tablet below. Should work on any x86-64 tablet or mini-PC with a touchscreen; [hardware.md](hardware.md) lists tested hardware and known limits.
 
-How to build a stick, the `.env` settings and how to run the VM test: [installer-linux/README.md](../installer-linux/README.md). This doc says how it works.
+How to make a stick (the tablet tool, 03-controller.md Decision 41, runs `build.sh` with the Ubuntu ISO pinned in `ubuntu-iso.sha256`, or you do), the `.env` settings and how to run the VM test: [installer-linux/README.md](../installer-linux/README.md). This doc says how it works.
 
 ## Part A — USB installer (`installer-linux/`)
 
 The stick is a stock **Ubuntu Server 24.04 LTS** ISO with Ubuntu autoinstall (Subiquity, NoCloud datasource) config added. You boot the tablet from it, confirm the wipe with one long touch, and walk away; afterwards it shows the kiosk and is online in the controller.
 
 ### Mechanism
- `installer-linux/build.sh` reads `installer-linux/.env` and renders `autoinstall.yaml` from `autoinstall.yaml.tmpl`. It refuses a missing value, never echoes secrets, and refuses an `http://` `PK_CONTROLLER_URL` (the tablet would send its setup code and credentials unencrypted) unless `--insecure` is given, as `test-vm.sh` does for its test controller.
+ `installer-linux/build.sh` reads `installer-linux/.env` and renders `autoinstall.yaml` from `autoinstall.yaml.tmpl`. It refuses a missing value and the example's placeholders, needs no SSH key with `PK_SSH=off`, never echoes secrets, and refuses an `http://` `PK_CONTROLLER_URL` (the tablet would send its setup code and credentials unencrypted) unless `--insecure` is given, as `test-vm.sh` does for its test controller.
 
 Two ways to deliver it:
 - **A. Remastered ISO (the default):** `build.sh --iso <ubuntu ISO>` uses `xorriso` (no root) to write `panelkeeper-installer.iso`, with `autoinstall.yaml` at the ISO root and the GRUB entry set to `autoinstall` with a short timeout.
@@ -24,7 +24,7 @@ Two ways to deliver it:
 6. **Power and updates.** Sleep is off (`systemd-logind` ignores the lid and keys; sleep targets masked); `panelkeeper-power.service` saves power (Decision 20). Unattended-upgrades installs security and Chrome updates nightly and reboots at 03:30 when one needs it (Decision 9). The installer then powers off (Decision 4).
 
 ### Testing
-`installer-linux/test-vm.sh` must pass, as a full run, before an installer goes on a real tablet. It boots the built ISO in QEMU (UEFI, virtio disk, a touchscreen, user-mode networking, no Wi-Fi) against a demo controller (Decision 10), confirms the wipe, and checks within 20 minutes that the VM enrols, comes online and loads the controller's `/welcome` page. It then checks the hardening of Decisions 34–36, and turns the screen to 90: the kiosk must come back once, in portrait. `--cancel` checks that nobody confirming leaves the disk untouched, `--wifi` installs over simulated Wi-Fi (Decision 15), and `--update` then sends a good update, two broken ones and a power cut that must undo themselves, and one while the VM is off. `--saved` (reuse the last installed system) and `--keep` (leave the VM running) are for working on what follows the install; a `--saved` run isn't the test.
+`installer-linux/test-vm.sh` must pass, as a full run, before a changed installer goes on a real tablet, and before a release is published (`.github/workflows/vm-install.yml`), so that whoever uses a released installer unchanged needn't run it. It boots the built ISO in QEMU (UEFI, virtio disk, a touchscreen, user-mode networking, no Wi-Fi) against a demo controller (Decision 10), confirms the wipe, and checks within 20 minutes that the VM enrols, comes online and loads the controller's `/welcome` page. It then checks the hardening of Decisions 34–36, and turns the screen to 90: the kiosk must come back once, in portrait. `--cancel` checks that nobody confirming leaves the disk untouched, `--wifi` installs over simulated Wi-Fi (Decision 15), and `--update` then sends a good update, two broken ones and a power cut that must undo themselves, and one while the VM is off. `--saved` (reuse the last installed system) and `--keep` (leave the VM running) are for working on what follows the install; a `--saved` run isn't the test.
 
 ## Part B — Kiosk stack
 

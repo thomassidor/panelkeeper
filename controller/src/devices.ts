@@ -39,6 +39,22 @@ export function patchConfig(current: DeviceConfig, patch: unknown): DeviceConfig
   return res.value;
 }
 
+/** How long a setup code works and for how many tablets, checked: a day and one by default. */
+export function setupCodeLimits(opts: { ttlHours?: unknown; maxUses?: unknown }): {
+  ttlHours: number;
+  maxUses: number;
+} {
+  const num = (v: unknown, otherwise: number) =>
+    v === undefined || v === null || v === '' ? otherwise : Number(v);
+  const ttlHours = num(opts.ttlHours, 24);
+  if (!(ttlHours > 0 && ttlHours <= 24 * 30))
+    throw new HttpError(400, 'invalid_request', 'ttlHours must be 1–720');
+  const maxUses = num(opts.maxUses, 1);
+  if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100)
+    throw new HttpError(400, 'invalid_request', 'maxUses must be 1–100');
+  return { ttlHours, maxUses };
+}
+
 export interface NewEnrollmentToken {
   /** Identifies the token in the API without revealing it. */
   id: string;
@@ -61,18 +77,12 @@ export class DeviceService {
     ttlHours?: number;
     maxUses?: number;
   }): NewEnrollmentToken {
-    const ttl = opts.ttlHours ?? 24;
-    if (!(ttl > 0 && ttl <= 24 * 30))
-      throw new HttpError(400, 'invalid_request', 'ttlHours must be 1–720');
-    const maxUses = opts.maxUses ?? 1;
-    if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100) {
-      throw new HttpError(400, 'invalid_request', 'maxUses must be 1–100');
-    }
+    const { ttlHours, maxUses } = setupCodeLimits(opts);
     const { token, info } = this.store.tokens.create({
       kind: 'enroll',
       name: opts.label,
       scope: opts.platform,
-      hours: ttl,
+      hours: ttlHours,
       maxUses,
     });
     return { id: String(info.id), token, expiresAt: info.expiresAt! };

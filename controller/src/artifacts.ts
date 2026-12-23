@@ -7,6 +7,7 @@ import type { Readable } from 'node:stream';
 import {
   UPDATE_HEADER_MAX_BYTES,
   decodeUpdateHeader,
+  formatPublicKey,
   parsePublicKey,
   ulid,
   verifyUpdate,
@@ -16,6 +17,10 @@ import { apkSignatureChecksum } from './apk.ts';
 import { HttpError } from './errors.ts';
 import type { Settings } from './settings.ts';
 import type { ArtifactRow, Store } from './store.ts';
+
+/** Before there is an update key: nothing can be installed, nor a tablet set up. */
+export const NO_KEY =
+  'there is no update key yet: make the tablet software first, with the command on the Updates page (or set PK_ARTIFACT_PUBLIC_KEY)';
 
 const MAX_BYTES = 512 * 1024 * 1024;
 
@@ -42,6 +47,28 @@ export class Artifacts {
     if (this.temporary) rmSync(this.dir, { recursive: true, force: true });
   }
 
+  /** The public key updates must be signed with: the setting, else what the tool sent, else ''. */
+  get updateKey(): string {
+    return this.settings.artifactPublicKey || (this.store.updateKey ?? '');
+  }
+
+  /**
+   * Trusts the key the tablet tool signs with. Only the first one: tablets keep the key they were
+   * set up with, so another one would leave them without updates (Decision 20).
+   */
+  trustKey(key: string): void {
+    const parsed = parsePublicKey(key);
+    if (!parsed) throw new HttpError(400, 'invalid_request', 'not an ed25519:<base64> public key');
+    const known = parsePublicKey(this.updateKey);
+    if (!known) this.store.updateKey = formatPublicKey(parsed);
+    else if (!known.equals(parsed))
+      throw new HttpError(
+        409,
+        'other_key',
+        'the controller already trusts another update key, and so do its tablets',
+      );
+  }
+
   path(a: ArtifactRow): string {
     return join(this.dir, a.id);
   }
@@ -59,16 +86,17 @@ export class Artifacts {
 
   /** Reads a `.pkupdate` file (header line + artifact) and stores it if its signature is good. */
   async upload(body: Readable): Promise<ArtifactRow> {
-    if (!parsePublicKey(this.settings.artifactPublicKey)) {
+    const key = this.updateKey;
+    if (!parsePublicKey(key)) {
       body.resume();
-      throw new HttpError(409, 'no_signing_key', 'PK_ARTIFACT_PUBLIC_KEY is not a usable key');
+      throw new HttpError(409, 'no_signing_key', NO_KEY);
     }
     const id = ulid();
     const file = join(this.dir, id);
     const partial = `${file}.partial`;
     try {
       const header = await this.receive(body, partial);
-      if (!verifyUpdate(header.sha256, header.signature, this.settings.artifactPublicKey)) {
+      if (!verifyUpdate(header.sha256, header.signature, key)) {
         throw new HttpError(400, 'bad_signature', 'this update was not signed with your key');
       }
       if (header.platform === 'android') await this.checkApp(partial);
@@ -92,12 +120,17 @@ export class Artifacts {
     }
   }
 
+  /** The certificate an Android app must be signed with; empty while any will do. */
+  async androidCertificate(): Promise<string> {
+    return (await this.androidSignatureChecksum()) || (this.certificateOnPanels() ?? '');
+  }
+
   /** Refuses an app that tablets would refuse, or that isn't one. */
   private async checkApp(file: string): Promise<void> {
     const checksum = await apkSignatureChecksum(file).catch(() => {
       throw invalid('the Android app in it is not signed');
     });
-    const current = (await this.androidSignatureChecksum()) || this.certificateOnPanels();
+    const current = await this.androidCertificate();
     if (current && checksum !== current)
       throw new HttpError(
         409,

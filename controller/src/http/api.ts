@@ -2,7 +2,8 @@ import { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CLOCKS, type DeviceRow } from '../store.ts';
 import { isOlderVersion } from '../deployments.ts';
-import { patchConfig } from '../devices.ts';
+import { NO_KEY } from '../artifacts.ts';
+import { patchConfig, setupCodeLimits } from '../devices.ts';
 import { HttpError } from '../errors.ts';
 import { isPlainObject } from '../merge-patch.ts';
 import { androidProvisioningQr, linuxInstallerValues, wifiSecurity } from '../provisioning.ts';
@@ -11,7 +12,9 @@ import type { Controller } from '../app.ts';
 import { CONTROLLER_VERSION } from '../version.ts';
 import { agentWsUrl } from '../settings.ts';
 import type { StoredEvent } from '../events.ts';
-import { actorName, type Actor } from './auth.ts';
+import { MIN_PASSWORD_LENGTH, actorName, type Actor } from './auth.ts';
+import { registerToolApi } from './tool.ts';
+import { checkAddress } from '../address-check.ts';
 
 /** Bytes an event stream may have waiting for its reader before the controller hangs up. */
 const SSE_MAX_BACKLOG = 4 * 1024 * 1024;
@@ -88,9 +91,10 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       wsUrl: agentWsUrl(c.settings),
       defaultTimezone: c.settings.defaultTimezone,
       defaultLocation: c.settings.defaultLocation,
-      artifactPublicKey: c.settings.artifactPublicKey,
+      artifactPublicKey: c.artifacts.updateKey || null,
       androidSignatureChecksum: await c.artifacts.androidSignatureChecksum(),
       clock: c.store.clock,
+      passwordInSettings: c.auth.passwordInSettings,
     };
   });
 
@@ -104,6 +108,45 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     c.store.audit({ actor: 'admin', action: 'settings.patch', params: { clock: known } });
     return { clock: known };
   });
+
+  app.post('/api/v1/admin-password', async (req, reply) => {
+    auth(req, true);
+    if (c.auth.passwordInSettings)
+      throw new HttpError(409, 'in_settings', 'the password is set in PK_ADMIN_PASSWORD_HASH');
+    const { current, password } = (req.body ?? {}) as { current?: unknown; password?: unknown };
+    if (typeof current !== 'string' || typeof password !== 'string')
+      throw new HttpError(400, 'invalid_request', 'current and password must be text');
+    const result = await c.auth.changePassword(req, current, password);
+    if ('failed' in result) {
+      if (result.failed === 'wait')
+        throw new HttpError(429, 'wait', `too many wrong passwords; wait ${result.seconds} s`);
+      if (result.failed === 'busy')
+        throw new HttpError(503, 'busy', 'too many login attempts at once; try again in a minute');
+      if (result.failed === 'short')
+        throw new HttpError(
+          400,
+          'password_too_short',
+          `use at least ${MIN_PASSWORD_LENGTH} characters`,
+        );
+      c.store.audit({ actor: 'admin', action: 'login.failed', params: { ip: req.ip } });
+      throw new HttpError(403, 'wrong_password', 'the current password is wrong');
+    }
+    c.store.audit({ actor: 'admin', action: 'admin-password.set', params: { ip: req.ip } });
+    return reply.header('set-cookie', result.cookies).code(204).send();
+  });
+
+  /** Whether tablets will reach the controller at `PK_PUBLIC_URL` (Decision 42). */
+  app.get('/api/v1/address-check', async (req) => {
+    auth(req, true);
+    return {
+      ...(await checkAddress(agentWsUrl(c.settings))),
+      // A proxy in front that the controller isn't told about: every client looks like the proxy.
+      untrustedProxy:
+        c.settings.trustProxy === false && req.headers['x-forwarded-for'] !== undefined,
+    };
+  });
+
+  registerToolApi(app, c);
 
   // ---------------------------------------------------------------- devices
 
@@ -403,8 +446,9 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
     // Checked before the code is made, so a refused request leaves none behind.
     if (body.platform === 'android' && wifi.ssid && !wifiSecurity(wifi))
       throw new HttpError(400, 'invalid_request', 'wifi.security must be WPA, WEP or NONE');
-    const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
-    const limits = { ttlHours: num(body.ttlHours), maxUses: num(body.maxUses) };
+    // The tablet couldn't join, after the Linux installer has erased it.
+    if (!c.artifacts.updateKey) throw new HttpError(409, 'no_signing_key', NO_KEY);
+    const limits = setupCodeLimits(body);
     const created = c.devices.createEnrollmentToken({ label, platform: body.platform, ...limits });
     c.store.audit({
       actor: actorName(actor),

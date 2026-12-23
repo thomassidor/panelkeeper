@@ -4,12 +4,16 @@
 #
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso [--keep]
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --wifi
+#   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --no-ssh
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --cancel
 #   ./test-vm.sh --iso ubuntu-24.04.5-live-server-amd64.iso --update
 #   ./test-vm.sh --saved --update
 #
 # --wifi installs over Wi-Fi instead of Ethernet: a simulated access point and Wi-Fi card inside
 # the VM (mac80211_hwsim), with the VM's wired network only reachable through that access point.
+#
+# --no-ssh installs as the tablet tool does when no SSH key is given: no key, PK_SSH=off. It ends
+# once the kiosk shows its page and SSH turns out to be off, as the later steps log in over SSH.
 #
 # --update then also updates the installed system through the controller (test/vm-update.sh): a
 # good update, two broken ones and a power cut that must undo themselves, and one while it's off.
@@ -43,6 +47,7 @@ iso=''
 keep=false
 cancel=false
 wifi=false
+no_ssh=false
 update=false
 use_saved=false
 deadline_s=$((20 * 60))
@@ -52,13 +57,17 @@ while [ $# -gt 0 ]; do
     --keep) keep=true; shift ;;
     --cancel) cancel=true; shift ;;
     --wifi) wifi=true; shift ;;
+    --no-ssh) no_ssh=true; shift ;;
     --update) update=true; shift ;;
     --saved) use_saved=true; shift ;;
-    *) echo "usage: $0 (--iso <ubuntu-server.iso> | --saved) [--wifi] [--update] [--keep | --cancel]" >&2; exit 2 ;;
+    *) echo "usage: $0 (--iso <ubuntu-server.iso> | --saved) [--wifi] [--update] [--keep | --cancel] | --iso <ubuntu-server.iso> --no-ssh" >&2; exit 2 ;;
   esac
 done
 die() { echo "test-vm: FAIL: $*" >&2; exit 1; }
 say() { printf '[%4ds] %s\n' $((SECONDS)) "$*"; }
+if $no_ssh && { $use_saved || $wifi || $update; }; then
+  die "--no-ssh can't be combined with --saved, --wifi or --update: they need SSH"
+fi
 if $use_saved; then
   $cancel && die "--cancel tests the installer; it can't use --saved"
 else
@@ -149,6 +158,9 @@ PK_KEYBOARD=dk
 PK_SSH=lan
 PK_AGENT_TARBALL=$tarball
 ENV
+if $no_ssh; then
+  sed -i -e '/^PK_ADMIN_SSH_PUBKEY=/d' -e 's/^PK_SSH=.*/PK_SSH=off/' "$work/test.env"
+fi
 # Without --wifi, no Wi-Fi settings at all: the installer and the tablet use the cable only.
 if $wifi; then
   printf '%s\n' PK_WIFI_SSID=no-wifi-in-the-vm PK_WIFI_PSK=not-a-real-password PK_WIFI_COUNTRY=DK >>"$work/test.env"
@@ -263,10 +275,13 @@ while kill -0 $vm 2>/dev/null; do
 done
 say "install finished; booting the installed system"
 # Keep it as installed for --saved; this run goes on in a copy-on-write layer over it.
-fresh "$saved"
-mv "$work/disk.qcow2" "$saved/"
-cp "$work"/ssh_key "$work"/ssh_key.pub "$work"/OVMF_VARS.fd "$saved"/
-qemu-img create -q -f qcow2 -F qcow2 -b "$saved/disk.qcow2" "$work/disk.qcow2"
+# (Without SSH, --saved couldn't enroll it anew.)
+if ! $no_ssh; then
+  fresh "$saved"
+  mv "$work/disk.qcow2" "$saved/"
+  cp "$work"/ssh_key "$work"/ssh_key.pub "$work"/OVMF_VARS.fd "$saved"/
+  qemu-img create -q -f qcow2 -F qcow2 -b "$saved/disk.qcow2" "$work/disk.qcow2"
+fi
 fi
 
 qemu -serial file:"$work/boot-serial.log" &
@@ -316,6 +331,15 @@ PY
 kiosk_ok || { screenshot "$work/screen.png" || true; die "kiosk not on the configured page (screen: out/vm/screen.png)"; }
 # What Chrome shows, captured through the agent (DevTools), independent of the VM's display.
 api "http://127.0.0.1:$port/api/v1/devices/$online/screen.jpg" -o "$work/page.jpg" && say "page as Chrome renders it: out/vm/page.jpg"
+if $no_ssh; then
+  # QEMU takes the connection for the VM and closes it when nothing listens there, so ask for
+  # SSH's greeting. (The other runs show that this port leads to the VM's SSH.)
+  greeting=$(timeout 10 bash -c 'exec 3<>/dev/tcp/127.0.0.1/2222 && head -c 4 <&3' 2>/dev/null || true)
+  [ -z "$greeting" ] || die "PK_SSH=off, but SSH answers: $greeting"
+  say "no SSH"
+  say "PASS: installed without an SSH key and online in $((SECONDS / 60)) min $((SECONDS % 60)) s"
+  exit 0
+fi
 # PK_SSH=lan (04-agent-linux.md Decision 36): this script logs in from 10.0.2.2, a private
 # address, but sshd must refuse a public one. --saved has whatever the last full run installed.
 if ! $use_saved; then

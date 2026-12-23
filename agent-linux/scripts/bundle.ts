@@ -11,11 +11,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { BASE_VERSION } from '../src/version.ts';
 import { NODE } from './node-pin.ts';
+import { UPDATE_KEY, packAgent } from './pack.ts';
 import { pemOf } from './update-key.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,29 +79,14 @@ export async function bundle(
     join(stage, 'model/yolox_nano.onnx'),
   );
   cpSync(join(repo, 'installer-linux/rootfs'), join(stage, 'rootfs'), { recursive: true });
-  // Not in the repository: every installation signs its updates with its own key.
-  writeFileSync(join(stage, 'rootfs/opt/panelkeeper/update-key.pem'), pemOf(updateKey));
+  // Not in the repository: every installation signs its updates with its own key (packAgent).
+  writeFileSync(join(stage, UPDATE_KEY), pemOf(updateKey));
   console.log(`bundled agent ${version} → ${join(stage, 'agent.mjs')}`);
   if (!nodeBinary) return;
 
   copyFileSync(nodeBinary, join(stage, 'node'));
   chmodSync(join(stage, 'node'), 0o755);
-  // On Windows this is bsdtar, which can't store the executable bit; the installer and the
-  // updater set the modes. Relative paths and cwd: GNU tar reads `E:` as a remote host.
-  execFileSync(
-    'tar',
-    [
-      '-czf',
-      `../${basename(tarball)}`,
-      'agent.mjs',
-      'node',
-      'VERSION',
-      'rootfs',
-      'node_modules',
-      'model',
-    ],
-    { cwd: stage },
-  );
+  packAgent(stage, updateKey, tarball);
   console.log(`packed ${tarball}`);
 }
 

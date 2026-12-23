@@ -1,0 +1,55 @@
+name: Linux installer in a VM
+
+# Installs the Linux installer into a virtual machine and checks that it comes online, updates, and
+# undoes broken updates (installer-linux/test-vm.sh). A pull request that changes the installer or
+# the agent runs it (ci.yml), and a release is only published if it passes (release.yml).
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: cable and updates, args: --update }
+          - { name: Wi-Fi, args: --wifi }
+          - { name: no SSH key, args: --no-ssh }
+          - { name: nobody confirms, args: --cancel }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: QEMU, with KVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf xorriso python3-yaml
+          sudo chmod 666 /dev/kvm
+      - name: Bundle the agent, with a throwaway key
+        run: |
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/signing.key"
+          PK_SIGNING_KEY=$RUNNER_TEMP/signing.key pnpm --filter @panelkeeper/agent-linux build --fetch-node
+      - name: The Ubuntu ISO the tablet tool uses
+        run: |
+          cd "$RUNNER_TEMP"
+          read -r _ name < "$GITHUB_WORKSPACE/installer-linux/ubuntu-iso.sha256"
+          curl -fsSLO --retry 3 "https://releases.ubuntu.com/24.04/${name#\*}"
+          sha256sum -c "$GITHUB_WORKSPACE/installer-linux/ubuntu-iso.sha256"
+          mv "${name#\*}" ubuntu.iso
+      - name: Install
+        run: installer-linux/test-vm.sh --iso "$RUNNER_TEMP/ubuntu.iso" ${{ matrix.args }}
+      - name: Logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm${{ matrix.args }}
+          path: installer-linux/out/vm
+          if-no-files-found: ignore
+          retention-days: 7

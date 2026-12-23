@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Shell scripts
-        run: shellcheck --severity=warning installer-linux/*.sh installer-linux/test/*.sh installer-linux/rootfs/opt/panelkeeper/bin/* controller/scripts/*.sh .github/scripts/*.sh
+        run: shellcheck --severity=warning installer-linux/*.sh installer-linux/test/*.sh installer-linux/rootfs/opt/panelkeeper/bin/* controller/scripts/*.sh controller/bin/* deploy/https/*.sh tools/tablets/*.sh .github/scripts/*.sh
       - name: Installer tests (Python)
         run: python3 -m unittest discover -s installer-linux/test -v
       - name: Bundle the agent and run it
@@ -71,30 +71,42 @@ jobs:
           python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1]))["autoinstall"]; print(d["identity"]["hostname"], list(d["network"]["wifis"]["wlan0"]["access-points"]))' "$RUNNER_TEMP/out/cidata/user-data"
           ! grep -rqF 'pa$$w' "$RUNNER_TEMP/out/cidata"
 
-  # What a pull request touches: the Android build is slow, and few of them concern it.
+  # What a pull request touches: the Android build and the installs in a VM are slow, and few of
+  # them concern those.
   changes:
     runs-on: ubuntu-latest
     outputs:
-      android: ${{ steps.android.outputs.changed }}
+      android: ${{ steps.what.outputs.android }}
+      linux: ${{ steps.what.outputs.linux }}
+      tool: ${{ steps.what.outputs.tool }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A pull request is checked out as its merge into main, whose first parent is main.
           fetch-depth: 2
-      - name: Does it change what the Android app is built from?
-        id: android
+      - name: What does it change?
+        id: what
         run: |
+          # A push to main always builds everything, and so does a failing git diff.
+          changed() {
+            local name=$1 changed=true
+            shift
+            if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+              .github/workflows/ci.yml "$@"
+            then changed=false; fi
+            echo "$name=$changed" | tee -a "$GITHUB_OUTPUT"
+          }
           # Besides its own folder: what core/build.gradle.kts gives the tests, ktlint's settings,
-          # and how CI builds it. A push to main always builds it, and so does a failing git diff.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
-            agent-android \
-            packages/protocol/schemas \
-            packages/protocol/test/brightness-examples.json \
-            .editorconfig \
-            .github/actions/android-sdk \
-            .github/workflows/ci.yml
-          then changed=false; else changed=true; fi
-          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+          # and how CI builds it.
+          android=(agent-android packages/protocol/schemas
+            packages/protocol/test/brightness-examples.json .editorconfig .github/actions/android-sdk)
+          # What is installed on a Linux tablet, and how.
+          linux=(installer-linux agent-linux packages .github/workflows/vm-install.yml)
+          changed android "${android[@]}"
+          changed linux "${linux[@]}"
+          # What the tablet tool's image is made of, and the controller's side of it.
+          changed tool "${android[@]}" "${linux[@]}" tools/tablets .github/workflows/tablet-software.yml \
+            controller/src/http/tool.ts controller/src/artifacts.ts
 
   android-agent:
     needs: changes
@@ -139,3 +151,32 @@ jobs:
         run: docker build -t "$IMAGE:ci" .
       - name: Smoke test
         run: controller/scripts/smoke-test-image.sh "$IMAGE:ci"
+      - name: Docker Compose with HTTPS included
+        run: deploy/https/test.sh "$IMAGE:ci"
+
+  linux-install:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    uses: ./.github/workflows/vm-install.yml
+
+  tablet-software:
+    needs: changes
+    if: needs.changes.outputs.tool == 'true'
+    uses: ./.github/workflows/tablet-software.yml
+
+  # From a new controller to the tablets' signed software and a USB installer, with both images.
+  tablet-tool:
+    needs: tablet-software
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tablet-software
+      - name: Build
+        run: |
+          tar -xf software.tar
+          docker build -t panelkeeper:ci .
+          docker build -f tools/tablets/Dockerfile --build-context software=software -t panelkeeper:ci-tablets .
+      - name: Smoke test
+        run: tools/tablets/smoke-test.sh panelkeeper:ci-tablets panelkeeper:ci

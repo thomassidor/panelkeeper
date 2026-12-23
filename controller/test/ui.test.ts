@@ -279,6 +279,31 @@ describe('admin UI files (docs/design.md)', () => {
     expect(js).not.toMatch(/error\.code\}: /);
   });
 
+  it('says what is wrong with the address, and what to do', () => {
+    const code = js.slice(
+      js.indexOf('function addressWords'),
+      js.indexOf('/** Whether this browser'),
+    );
+    const words = runInNewContext(`${code}; addressWords`, { URL }) as (
+      found: object,
+      publicUrl: string,
+      opened: string,
+    ) => { ok: boolean; text: string };
+    const at = 'https://pk.test';
+    const says = (result: string, over = {}, opened = at) =>
+      words({ result, detail: null, untrustedProxy: false, ...over }, at, opened);
+    expect(says('ok')).toEqual({ ok: true, text: `Tablets can reach Panelkeeper at ${at}.` });
+    expect(says('ok', { untrustedProxy: true })).toMatchObject({
+      ok: false,
+      text: expect.stringContaining('PK_TRUST_PROXY=true') as string,
+    });
+    expect(says('certificate', { detail: 'SELF_SIGNED' }).text).toMatch(
+      /SELF_SIGNED.*Let’s Encrypt/,
+    );
+    expect(says('websocket').text).toContain('WebSockets');
+    expect(says('unreachable', {}, 'http://192.0.2.1:8470').text).toContain('PK_PUBLIC_URL');
+  });
+
   it('sends a time that was just picked when the page is left', () => {
     vi.useFakeTimers();
     try {

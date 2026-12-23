@@ -20,8 +20,9 @@ your change touches before you write code.
 | `installer-linux/`    | Ubuntu autoinstall builder, VM test, tablet `rootfs/`  | [docs/04-agent-linux.md](docs/04-agent-linux.md)             |
 | `agent-android/`      | Kotlin device-owner kiosk app (Gradle)                 | [docs/05-agent-android.md](docs/05-agent-android.md)         |
 | `homey-app/`          | Homey SDK v3 app                                       | [docs/06-homey-app.md](docs/06-homey-app.md)                 |
+| `tools/tablets/`      | The tablet tool: signs tablet software, builds the USB installer | [docs/03-controller.md](docs/03-controller.md) Decision 41 |
 | `tools/simulator/`    | Fake tablets; the main integration-test harness        | [docs/01-architecture.md](docs/01-architecture.md)           |
-| `deploy/`             | Compose file, settings template, deployment guides     | [deploy/README.md](deploy/README.md)                         |
+| `deploy/`             | Compose files (one with HTTPS), settings templates, guides | [deploy/README.md](deploy/README.md)                         |
 | `website/`            | The project's website                                  | [website/README.md](website/README.md)                       |
 
 The look and the words of everything people see: [docs/design.md](docs/design.md).
@@ -49,6 +50,7 @@ Other parts (each needs more than Node, so don't assume they run where you are):
 | Linux installer  | `python3 -m unittest discover -s installer-linux/test`; `installer-linux/test-vm.sh` (Linux/WSL2, QEMU with KVM) |
 | Homey app        | `cd homey-app && homey app validate --level publish`; its tests run in `pnpm test`          |
 | Controller image | `docker build -t panelkeeper . && controller/scripts/smoke-test-image.sh panelkeeper`       |
+| Tablet tool image | `tools/tablets/software.sh`, then `docker build` as `tools/tablets/Dockerfile` says, and `tools/tablets/smoke-test.sh` |
 | Person detection, video | Vitest needs `ffmpeg` on the PATH                                                    |
 
 On a Linux x64 build box, `.buildbox/setup.sh` downloads all of these but Docker and KVM (Node from
@@ -106,7 +108,9 @@ too ([docs/design.md](docs/design.md) §4).
   `dpm set-device-owner`, factory resets) yourself. Produce scripts and step-by-step instructions;
   a person runs them.
 - The Linux autoinstall must pass the QEMU VM test (`installer-linux/test-vm.sh`, a full run, not
-  `--saved`) before anyone puts it on a USB stick (see `docs/04-agent-linux.md`).
+  `--saved`) before anyone puts it on a USB stick (see `docs/04-agent-linux.md`). A release is only
+  published if it passes, so its unchanged installer, as the tablet tool builds it, needs no run of
+  your own. Anything you changed does.
 - Remote shell execution (`system.exec`) stays disabled unless the device config explicitly enables
   it, and only the admin session may enable or send it.
 - Devices only make outbound connections to the controller. Do not add listening ports on devices

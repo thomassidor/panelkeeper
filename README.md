@@ -49,7 +49,7 @@
     </td>
     <td valign="top">
       <strong>Signed updates</strong><br>
-      Built and signed by you, installed from the admin page. Linux tablets undo an update that
+      Signed with your own keys, installed from the admin page. Linux tablets undo an update that
       fails by themselves.
     </td>
   </tr>
@@ -77,45 +77,39 @@ Homey, browsers and tablets only talk to the controller. Nothing talks to a tabl
 tablets open no network ports.
 
 > [!NOTE]
-> **Status: 0.4.** It runs every day on the tablets it was built for (a
+> **Status: 0.5.** It runs every day on the tablets it was built for (a
 > Dell Venue 11 Pro on Linux, a Galaxy Tab A7 on Android; [docs/hardware.md](docs/hardware.md)),
 > but expect rough edges, and breaking changes between minor versions while at 0.x
 > ([CHANGELOG.md](CHANGELOG.md)).
 
 ## Try it
 
-With Node.js 24 and git:
+With [Docker](https://docs.docker.com/get-started/get-docker/):
 
 ```sh
-git clone https://github.com/thomassidor/panelkeeper && cd panelkeeper
-corepack enable && pnpm install
-pnpm demo           # http://127.0.0.1:8470, password: panelkeeper
+docker run --rm -it -p 127.0.0.1:8470:8470 ghcr.io/thomassidor/panelkeeper demo
 ```
 
-The demo runs the real controller with three simulated tablets, in memory. Nothing is saved, and
-Ctrl+C ends it. The screenshots in these docs are of the demo; the dashboards on its tablets are
-pictures.
+Open <http://127.0.0.1:8470>; the password is `panelkeeper`. The demo runs the real controller with
+three simulated tablets, in memory. Nothing is saved, and Ctrl+C ends it. The screenshots in these
+docs are of the demo; the dashboards on its tablets are pictures.
 
 ## Use it
 
-You need:
+You need a computer at home that stays on and runs Docker (a NAS, a mini PC, a Raspberry Pi 4 or 5),
+and a tablet you may erase. Plan an hour.
 
-- a machine on your LAN that runs Docker (a NAS, a mini PC, a Raspberry Pi 4 or 5);
-- a name for the controller with a publicly trusted HTTPS certificate (it can be a name that only
-  works on your LAN);
-- a computer with git and Node.js 24, to make your signing keys and build what goes on the tablets.
+**[Getting started](docs/getting-started.md)** takes you from nothing to a tablet on the wall:
 
-Then follow the guides in order:
+1. get a free name for the controller;
+2. start it with Docker Compose, which gets the HTTPS certificate too;
+3. choose your password in the browser;
+4. run one command that signs the tablets' software with keys of your own;
+5. set up the tablet, from a QR code (Android) or a USB stick (Linux);
+6. choose the page it shows.
 
-1. [docs/getting-started.md](docs/getting-started.md): from nothing to a tablet on the wall, step by
-   step. Start here.
-2. [deploy/README.md](deploy/README.md): running the controller (image
-   `ghcr.io/thomassidor/panelkeeper`), HTTPS, settings, backups.
-   [deploy/synology.md](deploy/synology.md) does it on a Synology NAS.
-3. [installer-linux/README.md](installer-linux/README.md) and
-   [agent-android/README.md](agent-android/README.md): setting up tablets.
-4. [homey-app/README.md](homey-app/README.md): the Homey app.
-5. [docs/updates.md](docs/updates.md): your signing keys, and updating the tablets.
+Then it says how to reach it from other devices, connect Homey, update, back up and restore. With a
+reverse proxy of your own, or on a Synology NAS: [deploy/README.md](deploy/README.md).
 
 > [!IMPORTANT]
 > Read [SECURITY.md](SECURITY.md) before you put the controller on a network you share: it explains
@@ -125,7 +119,7 @@ Then follow the guides in order:
 
 | If you want to…                              | Read                                                                                             |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Set it up                                    | [Getting started](docs/getting-started.md), then the guides it links to                          |
+| Set it up                                    | [Getting started](docs/getting-started.md)                                                       |
 | Know which tablets work                      | [Hardware](docs/hardware.md)                                                                     |
 | Fix something that doesn't work              | [Getting started → When something doesn't work](docs/getting-started.md#when-something-doesnt-work) |
 | Script it, or connect something else         | [The REST API](docs/03-controller.md#3-rest-api-apiv1-for-homey-app-and-scripts)                 |
@@ -154,7 +148,8 @@ mark's SVG sources in [assets/brand/](assets/brand/). What's planned is in the
 | [`packages/agent-core/`](packages/agent-core) | The protocol half of an agent, shared by the Linux agent and simulator  |
 | [`packages/detect/`](packages/detect)         | Person detection (YOLOX-Nano on ONNX Runtime)                           |
 | [`tools/simulator/`](tools/simulator)         | Simulated tablets, for development and tests                            |
-| [`deploy/`](deploy)                           | The compose file, settings template and deployment guides               |
+| [`tools/tablets/`](tools/tablets)             | The tablet tool: signs the tablets' software, builds the USB installer  |
+| [`deploy/`](deploy)                           | The Compose files, settings templates and deployment guides             |
 | [`website/`](website)                         | The project's website                                                   |
 
 ## Contributing
