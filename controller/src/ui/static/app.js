@@ -4158,13 +4158,23 @@ async function settingsPage({ main }) {
 /** The page in front: what to stop when it is left. */
 let visit = { leave: [] };
 let routedPath = null;
-async function route() {
+/**
+ * Draws the page the address names. `scroll` is where it opens; without it (the first page) that is
+ * up to the browser. Until the page is drawn, the one before stays as it was.
+ */
+async function route(scroll) {
   for (const stop of visit.leave.splice(0)) stop();
   // Pages wait for the controller before they draw. One that was left meanwhile draws nothing any
   // more, and stops what it starts after that at once.
   const mine = (visit = { leave: [] });
   const page = {
-    main: { replaceChildren: (...nodes) => visit === mine && main.replaceChildren(...nodes) },
+    main: {
+      replaceChildren: (...nodes) => {
+        if (visit !== mine) return;
+        main.replaceChildren(...nodes);
+        if (scroll !== undefined) window.scrollTo(0, scroll);
+      },
+    },
     setTitle: (text) => visit === mine && (document.title = `${text} · Panelkeeper`),
     onLeave: (stop) => (visit === mine ? void mine.leave.push(stop) : stop()),
   };
@@ -4186,6 +4196,8 @@ async function route() {
     else if (path === '/updates') await updatesPage(page);
     else if (path === '/settings') await settingsPage(page);
     else await devicesPage(page);
+    // Only now is a page as long as it was: the list of panels is drawn empty first.
+    if (scroll && visit === mine) window.scrollTo(0, scroll);
   } catch (err) {
     if (visit !== mine) return;
     for (const stop of mine.leave.splice(0)) stop();
@@ -4194,8 +4206,10 @@ async function route() {
 }
 
 function navigate(path) {
+  // For the way back. The browser would scroll before the page is drawn, when it is still too short.
+  history.replaceState({ scroll: window.scrollY }, '');
   history.pushState(null, '', path);
-  void route();
+  void route(0);
 }
 
 document.addEventListener('click', (ev) => {
@@ -4205,9 +4219,12 @@ document.addEventListener('click', (ev) => {
   navigate(a.getAttribute('href'));
 });
 // A change of the hash alone (a panel's tabs) is the page's own business.
-window.addEventListener('popstate', () => location.pathname !== routedPath && void route());
+window.addEventListener(
+  'popstate',
+  (ev) => location.pathname !== routedPath && void route(ev.state?.scroll ?? 0),
+);
 // Pages write times, so the clock comes first; without it they can still be shown.
 api('/info')
   .then((info) => (clock = info.clock))
   .catch(() => {})
-  .then(route);
+  .then(() => route());

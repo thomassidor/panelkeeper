@@ -12,6 +12,8 @@ All notable changes are listed here. The format follows
 - The website says how to get the Homey app and answers common questions, and its diagram can be read on
   a phone. It no longer says that you build the tablets' software yourself.
 - `pnpm demo`'s tablets report this version instead of 0.2.0.
+- Fixed: on the admin page, a panel opened from further down the list opened scrolled down, past its
+  live picture. Every page now opens at its top, and going back returns to where you were.
 
 ## [0.5.0] - 2026-12-23
 
