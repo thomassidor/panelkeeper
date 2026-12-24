@@ -8,8 +8,8 @@ fun git(vararg args: String): String? = runCatching {
     providers.exec { commandLine(listOf("git") + args) }.standardOutput.asText.get().trim()
 }.getOrNull()
 
-// Like the Linux agent: 0.5.2-<commit>, plus -dirty with uncommitted changes.
-val baseVersion = "0.5.2"
+// Like the Linux agent: 0.5.3-<commit>, plus -dirty with uncommitted changes.
+val baseVersion = "0.5.3"
 val commit = git("rev-parse", "--short=7", "HEAD")
 val dirty = if (git("status", "--porcelain").isNullOrEmpty()) "" else "-dirty"
 

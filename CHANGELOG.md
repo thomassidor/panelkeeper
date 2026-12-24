@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-24
+
 - **Add a panel** says how far an Android tablet is after scanning the QR code: whether it has asked for
   the app, is downloading it, or has it. Android itself says nothing for about 10 minutes when it can't
   reach the controller, and then not why.
@@ -356,6 +358,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.3
 [0.5.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.2
 [0.5.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.1
 [0.5.0]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.0

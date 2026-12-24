@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/simulator",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "type": "module",
   "description": "Fake Panelkeeper agents (and a stub controller) for development and integration tests",
