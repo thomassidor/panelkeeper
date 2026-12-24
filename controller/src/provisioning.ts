@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import type { NewEnrollmentToken } from './devices.ts';
 import type { Settings } from './settings.ts';
 
 const ANDROID_PACKAGE = 'com.thomassidor.panelkeeper';
@@ -23,20 +24,20 @@ export function wifiSecurity(wifi: WifiInput): 'WPA' | 'WEP' | 'NONE' | null {
 export async function androidProvisioningQr(
   settings: Settings,
   signatureChecksum: string,
-  enrollmentToken: string,
+  setupCode: Pick<NewEnrollmentToken, 'id' | 'token'>,
   name: string,
   wifi: WifiInput,
 ): Promise<{ payload: Record<string, unknown>; png: string; warnings: string[] }> {
   const warnings: string[] = [];
   const payload: Record<string, unknown> = {
     'android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME': ANDROID_ADMIN_COMPONENT,
-    'android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION': `${settings.publicUrl}/agent/android/provision.apk`,
+    'android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION': `${settings.publicUrl}/agent/android/provision.apk?setup=${setupCode.id}`,
     'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM': signatureChecksum,
     'android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED': false,
     'android.app.extra.PROVISIONING_SKIP_EDUCATION_SCREENS': true,
     'android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE': {
       controllerUrl: settings.publicUrl,
-      enrollmentToken,
+      enrollmentToken: setupCode.token,
       name,
     },
   };

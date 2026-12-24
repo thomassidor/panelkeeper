@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { AppDownloads } from './app-downloads.ts';
 import { Artifacts } from './artifacts.ts';
 import { Deployments } from './deployments.ts';
 import { DeviceService } from './devices.ts';
@@ -32,6 +33,8 @@ export interface Controller {
   detection: Detection;
   devices: DeviceService;
   artifacts: Artifacts;
+  /** Which tablets being set up have fetched the Android app (Decision 44). */
+  appDownloads: AppDownloads;
   deployments: Deployments;
   auth: Auth;
   /** Long-lived responses (SSE, MJPEG) and who opened them, to end on shutdown, logout or revoke. */
@@ -114,6 +117,7 @@ export function buildController(
     detection,
     devices,
     artifacts,
+    appDownloads: new AppDownloads(),
     deployments,
     auth,
     streams: new Map(),

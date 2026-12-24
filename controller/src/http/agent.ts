@@ -37,13 +37,37 @@ export function registerAgentRoutes(app: FastifyInstance, c: Controller): void {
     },
   );
 
-  // For tablets that are being set up, so without credentials. Useless without a token.
-  app.get('/agent/android/provision.apk', (_req, reply) => {
-    const apk = c.artifacts.androidApp();
-    if (!apk) throw new HttpError(404, 'not_available', 'no Android app has been uploaded yet');
-    return reply
-      .header('content-type', 'application/vnd.android.package-archive')
-      .header('content-length', apk.size)
-      .send(createReadStream(c.artifacts.path(apk)));
-  });
+  // For tablets that are being set up, so without credentials. Useless without a token. `setup` is
+  // the id of the setup code in the QR code, so Add a panel can say how far its tablet is.
+  app.get(
+    '/agent/android/provision.apk',
+    (req: FastifyRequest<{ Querystring: { setup?: unknown } }>, reply) => {
+      const apk = c.artifacts.androidApp();
+      if (!apk) throw new HttpError(404, 'not_available', 'no Android app has been uploaded yet');
+      const etag = `"${apk.sha256}"`;
+      reply
+        .header('content-type', 'application/vnd.android.package-archive')
+        .header('accept-ranges', 'bytes')
+        .header('etag', etag);
+      // Android goes on with a download that broke off, but only if it had an ETag: without one it
+      // gives up on the whole setup.
+      const match = req.headers['if-match'];
+      if (match && match !== '*' && match !== etag)
+        throw new HttpError(412, 'other_app', 'another Android app has been uploaded meanwhile');
+      // Only "from here to the end" is a part; anything else gets the whole app.
+      const from = Number(/^bytes=(\d+)-$/.exec(req.headers.range ?? '')?.[1] ?? 0);
+      if (from >= apk.size) {
+        reply.header('content-range', `bytes */${apk.size}`);
+        throw new HttpError(416, 'invalid_range', 'the app is smaller than that');
+      }
+      const { setup } = req.query;
+      if (req.method === 'GET' && c.store.listEnrollmentTokens().some((t) => t.id === setup))
+        c.appDownloads.follow(setup as string, reply.raw);
+      if (from > 0)
+        reply.code(206).header('content-range', `bytes ${from}-${apk.size - 1}/${apk.size}`);
+      return reply
+        .header('content-length', apk.size - from)
+        .send(createReadStream(c.artifacts.path(apk), { start: from }));
+    },
+  );
 }

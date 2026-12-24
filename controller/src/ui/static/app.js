@@ -3320,12 +3320,18 @@ async function enrollPage({ main, onLeave }) {
   const showOld = h('input', { type: 'checkbox' });
   const oldCount = h('span');
   let shownTokenId = null; // the setup code whose values the result panel shows
+  const progress = h('p', { class: 'notice', role: 'status' }); // how far its tablet is
 
   const loadTokens = async () => {
     const { tokens: list } = await api('/enrollment-tokens');
     const old = list.filter((t) => !t.active);
     oldCount.textContent = `Show used and expired (${old.length})`;
     showOld.parentElement.hidden = old.length === 0;
+    const current = list.find((t) => t.id === shownTokenId);
+    const words = current ? setupProgress(current, info.publicUrl) : '';
+    // Only when it changes, or a screen reader would say it every time.
+    if (progress.textContent !== words) progress.textContent = words;
+    progress.hidden = !words;
     const shown = showOld.checked ? list.slice(0, 30) : list.filter((t) => t.active);
     tokens.replaceChildren(
       ...rowsOr(
@@ -3546,6 +3552,7 @@ async function enrollPage({ main, onLeave }) {
           'Scan this code with the tablet. Click the code to show it full screen.',
           'Wait while the tablet installs Panelkeeper. It shows up on the Panels page.',
         ),
+        progress,
         img,
         h(
           'details',
@@ -3554,10 +3561,19 @@ async function enrollPage({ main, onLeave }) {
           h(
             'p',
             { class: 'small muted' },
-            'Use this code with the steps in ',
-            docLink('agent-android/README.md', 'the Android README'),
-            ':',
+            'For a tablet that Android won’t set up with the QR code. ',
+            docLink('agent-android/README.md#set-a-tablet-up-over-usb', 'Prepare the tablet'),
+            ', ',
+            h(
+              'a',
+              { href: '/agent/android/provision.apk', download: 'provision.apk' },
+              'download the app',
+            ),
+            ' to a computer with adb, and run these there, in the folder with the app:',
           ),
+          h('pre', {}, usbCommands(info.publicUrl, r.token, body.label)),
+          h('div', {}, copyButton(usbCommands(info.publicUrl, r.token, body.label))),
+          h('p', { class: 'small muted' }, 'Only the code, for the debug app:'),
           h('pre', {}, r.token),
           h('div', {}, copyButton(r.token)),
         ),
@@ -3606,6 +3622,40 @@ async function enrollPage({ main, onLeave }) {
   );
   await loadTokens();
 }
+
+/**
+ * How far the tablet with this QR code is, in words, or '' once the code is used up. Android says
+ * nothing while it can't fetch the app, and gives up after about 10 minutes (docs/03 Decision 44).
+ */
+function setupProgress(token, publicUrl) {
+  if (token.useCount >= token.maxUses) return '';
+  // Of a tablet that is set up already, when the code is for several.
+  const old = token.usedAt && token.usedAt > (token.appDownload?.at ?? '');
+  const download = old ? null : token.appDownload;
+  const at = download && fmtClock(new Date(download.at));
+  switch (download?.status) {
+    case 'running':
+      return `The tablet is downloading the app, since ${at}.`;
+    case 'done':
+      return `The tablet downloaded the app at ${at}, and installs it now. If it isn’t online in 5 minutes, look at what it says. If Android couldn’t finish, factory reset the tablet and scan this code again.`;
+    case 'broken':
+      return `The download broke off at ${at}. Android tries again by itself. If it keeps breaking off, put the tablet closer to the Wi-Fi.`;
+    default:
+      return `No tablet has asked for the app yet. Still so a few minutes after scanning? Then the tablet can’t reach ${publicUrl}, and Android only says so after about 10 minutes. Open that address on a phone on the same Wi-Fi: if it doesn’t open there without a warning, fix that first. Then factory reset the tablet and scan this code again.`;
+  }
+}
+
+/** What sets a tablet up over USB with the app that the QR code would have fetched. */
+function usbCommands(publicUrl, token, name) {
+  // The name passes two shells, the computer's and the tablet's.
+  const plain = name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'tablet';
+  return [
+    'adb install provision.apk',
+    'adb shell dpm set-device-owner com.thomassidor.panelkeeper/.admin.AdminReceiver',
+    `adb shell "am start -n com.thomassidor.panelkeeper/.SetupActivity --es controllerUrl '${publicUrl}' --es enrollmentToken '${token}' --es name '${plain}'"`,
+  ].join('\n');
+}
+// End of setting up a tablet.
 
 // --------------------------------------------------------------------------- updates
 

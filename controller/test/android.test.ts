@@ -1,9 +1,10 @@
 // Hosting the Android app, and the checksum that provisioning QR codes carry.
 import { createHash } from 'node:crypto';
+import { get } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apkSignatureChecksum } from '../src/apk.ts';
 import { artifactPublicKey, signedUpdate, startEnv, type TestEnv } from './helpers.ts';
 
@@ -83,34 +84,35 @@ describe('apkSignatureChecksum', () => {
   });
 });
 
+let env: TestEnv;
+const upload = (version: string, data: Buffer, platform: 'linux' | 'android' = 'android') =>
+  env.api('/api/v1/artifacts', {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream' },
+    body: new Uint8Array(signedUpdate(version, { platform }, data)),
+  });
+const download = () => fetch(`${env.url}/agent/android/provision.apk`);
+const qr = async () => {
+  const res = await env.api('/api/v1/enrollment-tokens', {
+    method: 'POST',
+    json: {
+      label: 'kitchen',
+      platform: 'android',
+      wifi: { ssid: 'Example-Panels', password: 'secret' },
+    },
+  });
+  const body = (await res.json()) as {
+    androidQr: { payload: Record<string, unknown>; warnings: string[] };
+  };
+  return body.androidQr;
+};
+
 describe('hosting the app', () => {
-  let env: TestEnv;
   beforeEach(async () => {
     env = await startEnv({ artifactPublicKey, dataDir: dir });
   });
   afterEach(() => env.close());
 
-  const upload = (version: string, data: Buffer, platform: 'linux' | 'android' = 'android') =>
-    env.api('/api/v1/artifacts', {
-      method: 'POST',
-      headers: { 'content-type': 'application/octet-stream' },
-      body: new Uint8Array(signedUpdate(version, { platform }, data)),
-    });
-  const download = () => fetch(`${env.url}/agent/android/provision.apk`);
-  const qr = async () => {
-    const res = await env.api('/api/v1/enrollment-tokens', {
-      method: 'POST',
-      json: {
-        label: 'kitchen',
-        platform: 'android',
-        wifi: { ssid: 'Example-Panels', password: 'secret' },
-      },
-    });
-    const body = (await res.json()) as {
-      androidQr: { payload: Record<string, unknown>; warnings: string[] };
-    };
-    return body.androidQr;
-  };
   const CHECKSUM = 'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM';
 
   it('has nothing to offer before an upload, and the QR code says so', async () => {
@@ -183,5 +185,108 @@ describe('hosting the app', () => {
     // Without a tablet it would matter to, a new key is fine.
     await env.api(`/api/v1/devices/${deviceId}`, { method: 'DELETE' });
     expect((await upload('0.2.0', apk('other cert'))).status).toBe(201);
+  });
+});
+
+describe('a tablet that fetches the app', () => {
+  const LOCATION = 'android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION';
+  const app = apk('cert', { comment: 'x'.repeat(5000) });
+  // One controller for all of them: starting one is most of what a test here takes.
+  let dataDir: string;
+  beforeAll(async () => {
+    dataDir = mkdtempSync(join(tmpdir(), 'pk-android-'));
+    env = await startEnv({ artifactPublicKey, dataDir });
+    expect((await upload('0.1.0', app)).status).toBe(201);
+  });
+  afterAll(async () => {
+    await env.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  /** Where the newest QR code sends its tablet, at the address the test can reach. */
+  const location = async () => {
+    const url = new URL(String((await qr()).payload[LOCATION]));
+    return `${env.url}${url.pathname}${url.search}`;
+  };
+  const newest = async () => {
+    const res = await env.api('/api/v1/enrollment-tokens');
+    const { tokens } = (await res.json()) as {
+      tokens: { id: string; appDownload: { status: string; at: string } | null }[];
+    };
+    return tokens[0]!;
+  };
+
+  it('is told apart by its setup code', async () => {
+    await qr();
+    const other = await newest();
+    const url = await location();
+    expect((await newest()).appDownload).toBeNull();
+
+    const res = await fetch(url);
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(app);
+    await expect.poll(async () => (await newest()).appDownload).toMatchObject({ status: 'done' });
+    const { tokens } = (await (await env.api('/api/v1/enrollment-tokens')).json()) as {
+      tokens: { id: string; appDownload: unknown }[];
+    };
+    expect(tokens.find((t) => t.id === other.id)!.appDownload).toBeNull();
+  });
+
+  it('gets the app without a setup code, or with an unknown one, too', async () => {
+    await qr();
+    for (const query of ['', '?setup=999', '?setup=x', '?setup=1&setup=2'])
+      expect((await fetch(`${env.url}/agent/android/provision.apk${query}`)).status).toBe(200);
+    expect((await newest()).appDownload).toBeNull();
+  });
+
+  it('does not count one that only asks for the headers', async () => {
+    const res = await fetch(await location(), { method: 'HEAD' });
+    expect(res.status).toBe(200);
+    expect((await newest()).appDownload).toBeNull();
+  });
+
+  // Android gives up on a download that breaks off, unless it had an ETag to go on with.
+  it('can go on where the download broke off', async () => {
+    const url = await location();
+    const etag = (await fetch(url)).headers.get('etag')!;
+    expect(etag).toMatch(/^"[0-9a-f]{64}"$/);
+    const res = await fetch(url, { headers: { range: 'bytes=100-', 'if-match': etag } });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('content-range')).toBe(`bytes 100-${app.length - 1}/${app.length}`);
+    expect(res.headers.get('content-length')).toBe(String(app.length - 100));
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(app.subarray(100));
+  });
+
+  it('does not go on with another app, or past the end', async () => {
+    const url = await location();
+    const status = async (headers: Record<string, string>) =>
+      (await fetch(url, { headers })).status;
+    expect(await status({ range: 'bytes=100-', 'if-match': '"other"' })).toBe(412);
+    expect(await status({ range: `bytes=${app.length}-` })).toBe(416);
+    // Ranges Android doesn't ask for get the whole app, which HTTP allows.
+    expect(await status({ range: 'bytes=0-9' })).toBe(200);
+    expect(await status({ range: 'bytes=-9' })).toBe(200);
+  });
+
+  // Last, as it uploads another app.
+  it('says when the download broke off', async () => {
+    // More than fits in the sockets' buffers, so it can't be done when the tablet hangs up.
+    const big = apk('cert', { comment: 'y' });
+    const large = Buffer.concat([Buffer.alloc(32 * 1024 * 1024), big]);
+    large.writeUInt32LE(
+      large.length - big.length + big.readUInt32LE(big.length - 7),
+      large.length - 7,
+    );
+    expect((await upload('0.2.0', large)).status).toBe(201);
+    const url = await location();
+    await new Promise<void>((resolve, reject) => {
+      get(url, (res) =>
+        res.once('data', () => {
+          res.destroy();
+          resolve();
+        }),
+      ).on('error', reject);
+    });
+    await expect.poll(async () => (await newest()).appDownload).toMatchObject({ status: 'broken' });
   });
 });
