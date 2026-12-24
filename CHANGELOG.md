@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Add a panel** says how far an Android tablet is after scanning the QR code: whether it has asked for
+  the app, is downloading it, or has it. Android itself says nothing for about 10 minutes when it can't
+  reach the controller, and then not why.
+- Fixed: a short Wi-Fi problem while an Android tablet downloaded the app ended its setup. It now goes on
+  where it was.
+- **Add a panel** shows the commands to set an Android tablet up over USB, filled in, for tablets that
+  don't take the QR code, and `agent-android/README.md` says how.
 - The guides say how to factory reset a Galaxy Tab A7 from its recovery menu, what to do with a tablet
   that lay flat for long, and what a Synology NAS must allow to deploy from a container on it.
 

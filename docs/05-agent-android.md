@@ -18,7 +18,7 @@ sequenceDiagram
     participant C as Controller
     participant A as Panelkeeper app
     T->>T: scan the QR code, join the Wi-Fi in it
-    T->>C: GET /agent/android/provision.apk (HTTPS)
+    T->>C: GET /agent/android/provision.apk?setup=… (HTTPS)
     T->>T: check the APK's certificate against the checksum, install it
     T->>A: GET_PROVISIONING_MODE, ADMIN_POLICY_COMPLIANCE (admin extras)
     Note over A: device owner now; saves controller URL, setup code, name
@@ -34,7 +34,7 @@ The payload:
 ```json
 {
   "android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME": "com.thomassidor.panelkeeper/.admin.AdminReceiver",
-  "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION": "https://<controller>/agent/android/provision.apk",
+  "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION": "https://<controller>/agent/android/provision.apk?setup=<setup code id>",
   "android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM": "<base64url sha256 of signing cert>",
   "android.app.extra.PROVISIONING_WIFI_SSID": "Example-Panels",
   "android.app.extra.PROVISIONING_WIFI_PASSWORD": "…",
@@ -49,10 +49,14 @@ The payload:
 - `LEAVE_ALL_SYSTEM_APPS_ENABLED: false` makes Android disable the non-essential system apps: the main "strip it down" step.
 - The Wi-Fi fields are left out when no Wi-Fi is given (a wired tablet). Security is `WPA`, `WEP` or `NONE`. The password goes only into the QR code; the controller never stores it.
 - The checksum comes from the last uploaded APK (Decision 11).
-- The tablet downloads the APK before it can reach anything but the QR code's Wi-Fi, so the controller must serve it over HTTPS with a publicly trusted certificate, or provisioning fails (`01-architecture.md` Decisions 1–3). The page warns when the controller's address isn't HTTPS. While no APK is uploaded, it shows the tablet tool's command instead of the form (`03-controller.md` Decision 41).
+- The tablet downloads the APK before it can reach anything but the QR code's Wi-Fi, so the controller must serve it over HTTPS with a publicly trusted certificate, or provisioning fails (`01-architecture.md` Decisions 1–3), and only after about 10 minutes. **Add a panel** shows whether the tablet has asked for the app (`03-controller.md` Decision 44). The page warns when the controller's address isn't HTTPS. While no APK is uploaded, it shows the tablet tool's command instead of the form (`03-controller.md` Decision 41).
 - `admin/ProvisioningActivity.kt` answers both steps Android 10 and later ask for; `AdminReceiver.onProfileProvisioningComplete` also saves the extras.
 
-### ADB (development)
+### ADB
+
+For a tablet that Android won't set up with the QR code, the same app can be installed over USB: `adb install` of `provision.apk`, then the last two commands below. **Add a panel** shows them filled in. Unlike QR setup, this leaves the maker's apps on.
+
+For development, with the debug app:
 
 ```
 adb install -r -t app-debug.apk
@@ -63,7 +67,7 @@ adb shell am start -n com.thomassidor.panelkeeper/.SetupActivity \
 
 `agent-android/scripts/dev-provision.sh` runs these steps. Debug builds are `testOnly` (Decision 5), hence `-t`. It only works when the tablet has no accounts.
 
-The step-by-step guide for both ways is [agent-android/README.md](../agent-android/README.md).
+The step-by-step guide for each way is [agent-android/README.md](../agent-android/README.md).
 
 ## 2. Device-owner policies applied on start (idempotent)
 

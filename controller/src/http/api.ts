@@ -464,20 +464,15 @@ export function registerApi(app: FastifyInstance, c: Controller): void {
       result.linux = linuxInstallerValues(c.settings, created.token, label);
     } else {
       const checksum = await c.artifacts.androidSignatureChecksum();
-      result.androidQr = await androidProvisioningQr(
-        c.settings,
-        checksum,
-        created.token,
-        label,
-        wifi,
-      );
+      result.androidQr = await androidProvisioningQr(c.settings, checksum, created, label, wifi);
     }
     return result;
   });
 
   app.get('/api/v1/enrollment-tokens', (req) => {
     auth(req);
-    return { tokens: c.store.listEnrollmentTokens() };
+    const tokens = c.store.listEnrollmentTokens();
+    return { tokens: tokens.map((t) => ({ ...t, appDownload: c.appDownloads.get(t.id) })) };
   });
 
   app.delete('/api/v1/enrollment-tokens/:id', (req: Req, reply) => {

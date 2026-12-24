@@ -80,7 +80,9 @@ For each tablet:
 
 3. Tap the same spot on the tablet's first (welcome) screen six times, and scan the code. The
    tablet joins the Wi-Fi, downloads the app from your controller, sets it up as device owner and
-   shows up online.
+   shows up online. Below the steps, the page says when the tablet asks for the app and when it has
+   it. A tablet that can't reach the controller keeps trying for about 10 minutes before Android says
+   that it failed; then factory reset it and scan the code again.
 4. In the controller, open the panel and choose **More → Maintenance mode for 10 min**, which opens
    Android's Settings and lets you leave the kiosk for that long. On a Samsung tablet, turn on **Protect battery** in Settings:
    the app can't. If you set a maintenance PIN (6 to 12 digits) in the panel's **Settings**, seven quick taps in the
@@ -90,6 +92,31 @@ Unlike the debug app, this one blocks USB debugging and factory reset from Setti
 it, factory reset from the recovery menu. On a Galaxy Tab A7: connect it to a computer with a USB
 cable, hold **volume down** and the power button until it restarts, then **volume up** and the power
 button until the menu shows.
+
+## Set a tablet up over USB
+
+For a tablet that Android won't set up with the QR code. It becomes the same panel, with the same app,
+but keeps the maker's apps, which QR setup turns off. You need a computer with `adb` (Android SDK
+platform-tools), and the app on the controller, as for the QR code.
+
+1. Factory reset the tablet and go through Android's own setup. Connect it to the Wi-Fi it will use, and
+   skip everything else: no Google or other account, no screen lock.
+2. Turn on USB debugging: tap **Build number**, in Settings under **About tablet**, seven times, then
+   **Developer options → USB debugging**. Plug it in and allow the computer.
+3. In the controller: **Panels → Add a panel**, type **Android tablet**, a name, **Create setup code**,
+   and open **Setting it up over USB instead?**. Download the app there, and run the three commands in
+   the folder with it.
+
+The tablet shows the kiosk, and is online on the **Panels** page. If not:
+
+- *Not allowed to set the device owner because there are already some accounts*: remove them in
+  Settings, or factory reset the tablet and skip the account this time.
+- Nothing happens after the last command: run the last two again, and read what they answer.
+- *Setup failed* on the tablet: the text below it says why, and it tries again by itself.
+
+The app blocks USB debugging as soon as the last command gets through, as after setup by QR code. So a
+wrong address or a code that was used or has expired can't be corrected over USB: factory reset the
+tablet from the recovery menu (above) and start again with a new code.
 
 ## Emulator test
 

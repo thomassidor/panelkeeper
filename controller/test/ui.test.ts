@@ -107,6 +107,49 @@ describe('admin UI files (docs/design.md)', () => {
     expect(times('12h')).toEqual(['12:00 am', '10:30 pm', '12 am', '6 pm']);
   });
 
+  it('says how far a tablet that scanned the QR code is', () => {
+    const part = js.slice(
+      js.indexOf('function setupProgress'),
+      js.indexOf('// End of setting up a tablet.'),
+    );
+    const clock = 'const fmtClock = (d) => d.toISOString().slice(11, 16);';
+    const words = (token: object) =>
+      runInNewContext(
+        `${clock} ${part}; setupProgress(${JSON.stringify({ useCount: 0, maxUses: 1, usedAt: null, appDownload: null, ...token })}, 'https://pk.example.com')`,
+      ) as string;
+    const appDownload = (status: string) => ({ status, at: '2026-01-02T10:03:00.000Z' });
+    expect(words({})).toMatch(/^No tablet has asked .* can’t reach https:\/\/pk\.example\.com/);
+    expect(words({ appDownload: appDownload('running') })).toContain(
+      'downloading the app, since 10:03',
+    );
+    expect(words({ appDownload: appDownload('done') })).toContain('downloaded the app at 10:03');
+    expect(words({ appDownload: appDownload('broken') })).toContain('broke off at 10:03');
+    expect(words({ appDownload: appDownload('done'), useCount: 1 })).toBe('');
+    // A code for several tablets: the download was of the one that is set up already.
+    const usedAt = '2026-01-02T10:05:00.000Z';
+    expect(words({ appDownload: appDownload('done'), usedAt, useCount: 1, maxUses: 3 })).toMatch(
+      /^No tablet/,
+    );
+  });
+
+  it('writes the USB commands so that a panel name can do nothing in a shell', () => {
+    const part = js.slice(
+      js.indexOf('function usbCommands'),
+      js.indexOf('// End of setting up a tablet.'),
+    );
+    const last = (name: string) =>
+      (
+        runInNewContext(
+          `${part}; usbCommands('https://pk.example.com', 'pk_enr_x', ${JSON.stringify(name)})`,
+        ) as string
+      )
+        .split('\n')
+        .at(-1);
+    expect(last('Køkken 2')).toContain("--es enrollmentToken 'pk_enr_x' --es name 'Køkken 2'\"");
+    expect(last(`a'; $(reboot) "\``)).toContain("--es name 'a reboot'\"");
+    expect(last('$')).toContain("--es name 'tablet'\"");
+  });
+
   // Browsers write those in the device's clock, not the one that is set.
   it("doesn't use the browser's own time fields", () => {
     expect(js).not.toContain("type: 'time'");
