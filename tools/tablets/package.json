@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/tablets",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "type": "module",
   "description": "The tablet tool: signs the tablets' software with your own keys and builds the Linux USB installer",
