@@ -221,8 +221,14 @@ class KioskActivity : Activity() {
 
     fun remoteText(text: String) = web.insertText(text)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        event.keyCode == KeyEvent.KEYCODE_BACK || super.dispatchKeyEvent(event)
+    /** Back and Escape leave a page's full screen, as in a browser. Back never does anything else. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val leaves = event.keyCode == KeyEvent.KEYCODE_BACK ||
+            (event.keyCode == KeyEvent.KEYCODE_ESCAPE && web.isFullScreen)
+        if (!leaves) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP) web.leaveFullScreen()
+        return true
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
