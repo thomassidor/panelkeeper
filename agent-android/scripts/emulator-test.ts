@@ -12,6 +12,8 @@
 // the file's signature (PK_ARTIFACT_PUBLIC_KEY).
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -41,7 +43,7 @@ interface Device {
   online: boolean;
   state: {
     screen: { on: boolean; brightness: number };
-    kiosk: { url: string; loaded: boolean; lastError: string | null };
+    kiosk: { url: string; title: string | null; loaded: boolean; lastError: string | null };
     system: { uptimeS: number };
     lastInteractionAt: string | null;
   };
@@ -296,6 +298,88 @@ await test('a page that fails is reported, and a good one recovers', async () =>
     const k = (await device()).state.kiosk;
     return k.loaded && k.lastError === null;
   });
+});
+/**
+ * A page with a live video. A tap opens it full screen: in turn a box around it, which another tap
+ * closes, and the video itself, which gets Chrome's own controls. The title says what is going on.
+ */
+const VIDEO_PAGE = `<!doctype html><title>page</title>
+<meta name="viewport" content="width=device-width">
+<body style="margin:0;background:#fff">
+<div><video autoplay muted playsinline style="width:100vw;height:60vh"></video></div>
+<script>
+  const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 360 });
+  const draw = canvas.getContext('2d');
+  setInterval(() => {
+    draw.fillStyle = '#0a0';
+    draw.fillRect(0, 0, 640, 360);
+    draw.fillStyle = '#fff';
+    draw.fillRect((Date.now() / 10) % 640, 160, 40, 40);
+  }, 100);
+  const video = document.querySelector('video');
+  video.srcObject = canvas.captureStream(10);
+  const failed = (e) => (document.title = 'refused: ' + e.message);
+  let turn = 0;
+  document.onclick = () =>
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : (turn++ % 2 ? video : video.parentElement).requestFullscreen().catch(failed);
+  document.onfullscreenchange = () =>
+    (document.title = document.fullscreenElement ? 'full screen' : 'page again');
+</script>`;
+await test('a video opens full screen, and leaves it to the same page', async () => {
+  let loads = 0;
+  const server = createServer((req, res) => {
+    if (req.url === '/') loads++;
+    res.setHeader('content-type', 'text/html').end(VIDEO_PAGE);
+  });
+  await new Promise<void>((done) => server.listen(0, '0.0.0.0', done));
+  const title = async () => (await device()).state.kiosk.title;
+  const open = async () => {
+    tap();
+    await until(`full screen (${await title()})`, async () => (await title()) === 'full screen');
+    await sleep(1000);
+  };
+  const back = async (how: string) => {
+    await until(`left by ${how}`, async () => (await title()) === 'page again');
+    equal(loads, 1, `page loads after ${how}`);
+    equal(locked(), true, 'locked');
+    await sleep(1000);
+  };
+  try {
+    const { port } = server.address() as AddressInfo;
+    await mustWork('kiosk.loadUrl', { url: `http://10.0.2.2:${port}/` });
+    await until('loaded', async () => (await title()) === 'page');
+    await sleep(2000);
+    await picture('screen', 'video-page.jpg', '?maxWidth=805');
+    await open();
+    await picture('screen', 'video-full.jpg', '?maxWidth=805');
+    tap();
+    await back('the page');
+    await picture('screen', 'video-page-again.jpg', '?maxWidth=806');
+    await open();
+    tap();
+    await sleep(500);
+    await picture('screen', 'video-controls.jpg', '?maxWidth=805');
+    shell('input keyevent KEYCODE_BACK');
+    await back('Back');
+    await open();
+    await mustWork('input.key', { key: 'Escape' });
+    await back('Escape');
+    // Another page takes its place, and doesn't stay behind the video.
+    await open();
+    await mustWork('kiosk.loadUrl', { url: welcome });
+    await until('loaded', async () => {
+      const k = (await device()).state.kiosk;
+      return k.loaded && k.url === welcome;
+    });
+    await sleep(2000);
+    await picture('screen', 'after-video.jpg', '?maxWidth=805');
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await mustWork('kiosk.loadUrl', { url: welcome });
+  }
 });
 await test('file: addresses are refused', async () => {
   const res = await cmd('kiosk.loadUrl', { url: 'file:///data/system/users.list' });

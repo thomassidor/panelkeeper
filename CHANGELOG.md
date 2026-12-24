@@ -15,6 +15,8 @@ All notable changes are listed here. The format follows
   don't take the QR code, and `agent-android/README.md` says how.
 - The guides say how to factory reset a Galaxy Tab A7 from its recovery menu, what to do with a tablet
   that lay flat for long, and what a Synology NAS must allow to deploy from a container on it.
+- Fixed: on Android tablets, a page can show something full screen, such as a camera stream. Its own
+  button, or Back, returns to the page as it was.
 
 ## [0.5.2] - 2026-12-23
 

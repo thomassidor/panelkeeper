@@ -105,7 +105,7 @@ admin/ProvisioningActivity.kt answers GET_PROVISIONING_MODE and ADMIN_POLICY_COM
 admin/Policies.kt             applies section 2 from config
 kiosk/Kiosk.kt                what the kiosk should show; maintenance mode
 kiosk/KioskActivity.kt        full-screen WebView, immersive, lock task, corner taps, touch → event
-kiosk/WebViewController.kt    load/reload/clear cache, error page + retry
+kiosk/WebViewController.kt    load/reload/clear cache, error page + retry, a page's full screen
 kiosk/StatusView.kt           the app's own full-screen views: connecting, a problem, a page that didn't load
 kiosk/PinPad.kt               the maintenance PIN pad
 agent/AgentService.kt         foreground service (type: systemExempted|camera), keeps the process alive
@@ -138,7 +138,7 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 ## 5. Tests
 
 - JUnit tests in `core` need no Android: `AgentTest` runs the real agent against a made-up controller and checks everything it sends against the shared JSON Schemas; `ProtocolTest` covers backoff, frame headers, state diffs, the config, the brightness plan and rotation; `H264Test` keyframe handling; `WordsTest` the plain-words page errors; `PinLockoutTest` the PIN lockout; `RunPostedTest` how the app waits for its main thread. CI runs `./gradlew :core:test`, ktlint and a debug build: on every push to main, and on pull requests that change `agent-android/` or something else it is built from (the list is in `.github/workflows/ci.yml`, job `changes`).
-- `agent-android/scripts/emulator-test.ts` drives a debug build on an emulator through a throwaway controller (`pnpm demo`, enrolled by `dev-provision.sh`): config, commands, screenshots, cameras, maintenance, reboot, and with `UPDATE=` an update through the controller (Decisions 12, 15). It runs by hand, not in CI, and never on a real tablet.
+- `agent-android/scripts/emulator-test.ts` drives a debug build on an emulator through a throwaway controller (`pnpm demo`, enrolled by `dev-provision.sh`): config, commands, screenshots, a page's full screen, cameras, maintenance, reboot, and with `UPDATE=` an update through the controller (Decisions 12, 15). It runs by hand, not in CI, and never on a real tablet.
 
 ### Decisions
 
@@ -170,3 +170,4 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 26. **A setup code saved while the agent is still enrolling replaces the agent**, so a corrected one from `dev-provision.sh` takes effect without a restart. An agent that has enrolled keeps going; `SetupActivity` refuses a new setup code then.
 27. **The PIN lockout is kept in the store**, so a reboot doesn't give five more tries (Decision 6). It is a wall-clock time, as uptime starts again at boot; if the clock is set back, the lockout still ends at most 5 minutes from then.
 28. **The status bar can be shown, but not pulled down.** While the kiosk is locked, Android ignores `setStatusBarDisabled` and goes by the lock task features: `LOCK_TASK_FEATURE_SYSTEM_INFO` gives the bar its time, battery and connection, while the notification shade and quick settings, with their way to Android's Settings, need `LOCK_TASK_FEATURE_NOTIFICATIONS`, which the app never sets. `setStatusBarDisabled(true)` covers the moments the kiosk isn't locked, such as at boot, whatever the config says; only maintenance lifts it. The page starts below the bar, and a black screen hides the bar but keeps its room, so the page isn't laid out again each time. The seven corner taps count from below the bar, whose touches go to Android. Not checked on a tablet.
+29. **A page's full screen is a view over the page, inside the kiosk.** A WebView only grants a page full screen, such as a camera stream's, if the app shows the view it hands over (`onShowCustomView`, `onHideCustomView`); `kiosk/WebViewController.kt` puts it right over the page and under the app's own screens. So the kiosk stays locked, and a black screen, the seven corner taps, screen pictures and remote touch work as on the page. The view is one pixel shorter than the page, because some WebViews (109, on an Android 13 that was never updated) only tell the page that full screen began or ended once its size changes. The page isn't loaded again when full screen ends. It ends when the page says so, when something else is loaded, and with Back or Escape, as not every page has a button for it; otherwise Back does nothing in the kiosk. With `android.statusBar` the status bar stays visible, as the config asks for it.

@@ -6,7 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.http.SslError
 import android.util.Log
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -18,6 +20,7 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import com.thomassidor.panelkeeper.BuildConfig
 import com.thomassidor.panelkeeper.agent.Panel
 import com.thomassidor.panelkeeper.core.DeviceConfig
@@ -28,7 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The page, and an error screen that keeps trying when it doesn't load. */
 class WebViewController(private val activity: Activity, private val root: ViewGroup) {
     private val error = StatusView(activity)
-    private var web = create()
+    private var web: WebView = create()
     private var url: String? = null
 
     /** What the page itself is loading now: [url], or where that redirected or a link led. */
@@ -37,13 +40,19 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
     private var failed = false
     private val retry = Runnable { url?.let(::start) }
 
+    /** What the page shows full screen, such as a video, in a view of its own over the page. */
+    private class FullScreen(val view: View, val callback: WebChromeClient.CustomViewCallback)
+
+    private var fullScreen: FullScreen? = null
+    val isFullScreen get() = fullScreen != null
+
     init {
         root.addView(web, 0)
         root.addView(error, 1)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun create() = WebView(activity).apply {
+    private fun create(): WebView = WebView(activity).apply {
         setBackgroundColor(Color.BLACK)
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -55,6 +64,22 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
         webViewClient = Client()
         webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(view: WebView, title: String?) = report("title" to title)
+
+            // Without both of these, the WebView refuses every page that asks for full screen.
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (fullScreen != null) return callback.onCustomViewHidden()
+                fullScreen = FullScreen(view, callback)
+                view.setBackgroundColor(Color.BLACK)
+                // One pixel shorter than the page: some WebViews (109) only tell the page that it is
+                // full screen, or no longer, once its size changes.
+                val size = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { bottomMargin = 1 }
+                root.addView(view, root.indexOfChild(web) + 1, size) // under the app's own screens
+                view.requestFocus()
+            }
+
+            override fun onHideCustomView() {
+                removeFullScreen()
+            }
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
     }
@@ -77,8 +102,22 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
         start(url)
     }
 
+    /** Back to the page as it was, if it shows something full screen. */
+    fun leaveFullScreen() {
+        removeFullScreen()?.callback?.onCustomViewHidden()
+    }
+
+    private fun removeFullScreen(): FullScreen? {
+        val shown = fullScreen ?: return null
+        fullScreen = null
+        root.removeView(shown.view)
+        web.requestFocus()
+        return shown
+    }
+
     private fun start(url: String) {
         web.removeCallbacks(retry)
+        leaveFullScreen()
         failed = false
         pageUrl = url
         web.loadUrl(url)
@@ -103,6 +142,7 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
 
     fun destroy() {
         web.removeCallbacks(retry)
+        removeFullScreen()
         root.removeView(web)
         web.destroy()
     }
@@ -160,6 +200,7 @@ class WebViewController(private val activity: Activity, private val root: ViewGr
         /** The page crashed, or Android needed its memory. Unhandled, it takes the whole app down. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w(Panel.TAG, "the page's process is gone, crashed=${detail.didCrash()}")
+            if (view === web) removeFullScreen()
             root.removeView(view)
             view.destroy()
             if (view === web) {
