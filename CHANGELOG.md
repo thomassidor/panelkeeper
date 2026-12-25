@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-25
+
 - Fixed: an Android tablet whose app was killed or crashed could stay on Android's own home screen,
   unlocked, until a reboot. On Android 11 to 13 it could also stay offline, even after a restart of the
   agent from the controller. The kiosk and the agent now come back by themselves.
@@ -362,6 +364,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.4
 [0.5.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.3
 [0.5.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.2
 [0.5.1]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.1
