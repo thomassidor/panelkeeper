@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apkSignatureChecksum } from '../src/apk.ts';
+import { isLocalAddress } from '../src/provisioning.ts';
 import { artifactPublicKey, signedUpdate, startEnv, type TestEnv } from './helpers.ts';
 
 const u32 = (n: number) => {
@@ -84,6 +85,37 @@ describe('apkSignatureChecksum', () => {
   });
 });
 
+describe('isLocalAddress', () => {
+  it.each([
+    ['https://192.168.1.20', true],
+    ['https://10.1.2.3:8443', true],
+    ['https://172.31.0.1', true],
+    ['https://172.32.0.1', false],
+    ['https://203.0.113.5', false],
+    ['https://[fd12:3456::1]', true],
+    ['https://[2001:db8::1]', false],
+  ])('%s: %s', async (url, local) => {
+    expect(await isLocalAddress(url)).toBe(local);
+  });
+
+  it('goes by what a name stands for', async () => {
+    const lookup =
+      (...addresses: string[]) =>
+      () =>
+        Promise.resolve(addresses);
+    const url = 'https://pk.example.com';
+    expect(await isLocalAddress(url, lookup('192.168.1.20'))).toBe(true);
+    expect(await isLocalAddress(url, lookup('203.0.113.5', '192.168.1.20'))).toBe(true);
+    expect(await isLocalAddress(url, lookup('203.0.113.5'))).toBe(false);
+  });
+
+  it("doesn't know without an answer, and doesn't wait long for one", async () => {
+    const url = 'https://pk.example.com';
+    expect(await isLocalAddress(url, () => Promise.reject(new Error('ENOTFOUND')))).toBe(false);
+    expect(await isLocalAddress(url, () => new Promise(() => {}), 10)).toBe(false);
+  });
+});
+
 let env: TestEnv;
 const upload = (version: string, data: Buffer, platform: 'linux' | 'android' = 'android') =>
   env.api('/api/v1/artifacts', {
@@ -120,6 +152,12 @@ describe('hosting the app', () => {
     const { payload, warnings } = await qr();
     expect(payload[CHECKSUM]).toBe('');
     expect(warnings.join()).toContain('No Android app');
+  });
+
+  it('warns about Android 17 only when the controller is on the home network', async () => {
+    expect((await qr()).warnings.join()).not.toContain('Android 17');
+    env.c.settings.publicUrl = 'https://192.168.1.20';
+    expect((await qr()).warnings.join()).toMatch(/Android 17.* over USB/);
   });
 
   it('offers the newest app, and its checksum', async () => {

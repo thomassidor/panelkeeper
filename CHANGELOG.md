@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- **Add a panel** says that a tablet with Android 17 must be set up over USB when the controller is on the
+  same network: Android 17 can't download the app from there, and gives up after 10 to 15 minutes without
+  a reason. The guides say so too. An Android 17 tablet that is set up works like any other.
+- Wherever the QR setup stops, **Add a panel** says how to go on: try again, or finish over USB with the
+  same setup code.
+
 ## [0.5.4] - 2026-12-25
 
 - Fixed: an Android tablet whose app was killed or crashed could stay on Android's own home screen,

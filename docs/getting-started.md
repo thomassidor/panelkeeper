@@ -116,6 +116,10 @@ put `sudo` in front of the command.
 
 **Android:**
 
+Does the tablet run Android 17 (**Settings → About tablet**)? Then set it up
+[over USB](../agent-android/README.md#set-a-tablet-up-over-usb): Android 17 can't download the app from a
+controller on your own network. With any other version:
+
 1. Reset the tablet to factory settings. When it starts, stay on the first (welcome) screen.
 2. On **Add a panel**, type a name and the tablet's Wi-Fi, and choose **Create setup code**. You see a
    QR code.
@@ -233,7 +237,7 @@ the part with the certificate says.
 | **Get started** says tablets can't get through                 | With your own reverse proxy: it must pass WebSockets on ([deploy/README.md](../deploy/README.md#https))                                                                                                                                                                                                           |
 | The command: *Can’t reach …*                                   | It says why. The computer must be on your home network, and find the same name                                                                                                                                                                                                                                     |
 | The command: *the controller already trusts an update key*     | You ran it in another folder than the first time. Go to the one with `panelkeeper-keys`                                                                                                                                                                                                                            |
-| Android stops after scanning the QR code, or times out         | **Add a panel** says how far it got. *No tablet has asked for the app yet*: the tablet can't reach the controller from that Wi-Fi, or its certificate isn't trusted. Open the address on a phone on the same Wi-Fi. Android only says so after about 10 minutes                                                    |
+| Android stops after scanning the QR code, or times out         | **Add a panel** says how far it got. *No tablet has asked for the app yet*: with Android 17, set it up [over USB](../agent-android/README.md#set-a-tablet-up-over-usb). Else the tablet can't reach the controller from that Wi-Fi, or its certificate isn't trusted: open the address on a phone on the same Wi-Fi. Android only says so after 10 to 15 minutes |
 | Trying the QR code again                                       | Reset the tablet to factory settings first. The code still works until a tablet is added with it; if the page is closed, make a new one                                                                                                                                                                            |
 | The QR code doesn't work on this tablet at all                 | Install the app [over USB](../agent-android/README.md#set-a-tablet-up-over-usb)                                                                                                                                                                                                                                    |
 | The Linux tablet doesn't start from the stick                  | See [how to start it from the stick](../installer-linux/README.md#start-the-tablet-from-the-stick)                                                                                                                                                                                                                |

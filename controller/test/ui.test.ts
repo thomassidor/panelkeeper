@@ -124,6 +124,10 @@ describe('admin UI files (docs/design.md)', () => {
     );
     expect(words({ appDownload: appDownload('done') })).toContain('downloaded the app at 10:03');
     expect(words({ appDownload: appDownload('broken') })).toContain('broke off at 10:03');
+    // Each says how to go on without the QR code.
+    for (const token of [{}, ...['done', 'broken'].map((s) => ({ appDownload: appDownload(s) }))])
+      expect(words(token)).toContain('over USB');
+    expect(words({})).toContain('Android 17');
     expect(words({ appDownload: appDownload('done'), useCount: 1 })).toBe('');
     // A code for several tablets: the download was of the one that is set up already.
     const usedAt = '2026-01-02T10:05:00.000Z';
