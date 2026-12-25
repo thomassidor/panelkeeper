@@ -1,9 +1,15 @@
+import { lookup } from 'node:dns/promises';
+import { BlockList, isIPv6 } from 'node:net';
 import QRCode from 'qrcode';
 import type { NewEnrollmentToken } from './devices.ts';
 import type { Settings } from './settings.ts';
 
 const ANDROID_PACKAGE = 'com.thomassidor.panelkeeper';
 const ANDROID_ADMIN_COMPONENT = `${ANDROID_PACKAGE}/.admin.AdminReceiver`;
+
+/** docs/05-agent-android.md Decision 30. */
+const ANDROID_17 =
+  'Android 17 on the tablet? Then set it up over USB instead, below. Android 17 can’t download the app from a controller on the same network: it waits 10 to 15 minutes, then gives up without saying why.';
 
 export interface WifiInput {
   ssid?: string;
@@ -15,6 +21,27 @@ export interface WifiInput {
 export function wifiSecurity(wifi: WifiInput): 'WPA' | 'WEP' | 'NONE' | null {
   const security = (wifi.security ?? (wifi.password ? 'WPA' : 'NONE')).toUpperCase();
   return security === 'WPA' || security === 'WEP' || security === 'NONE' ? security : null;
+}
+
+const HOME = new BlockList();
+HOME.addSubnet('10.0.0.0', 8);
+HOME.addSubnet('172.16.0.0', 12);
+HOME.addSubnet('192.168.0.0', 16);
+HOME.addSubnet('fc00::', 7, 'ipv6');
+
+const resolve = async (host: string) =>
+  (await lookup(host, { all: true })).map(({ address }) => address);
+
+/** Whether the controller's address is one of a home network, as far as it can tell in `waitMs`. */
+export async function isLocalAddress(url: string, find = resolve, waitMs = 2000): Promise<boolean> {
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+  let timer: NodeJS.Timeout | undefined;
+  const addresses = await Promise.race([
+    find(host).catch(() => []),
+    new Promise<string[]>((done) => (timer = setTimeout(done, waitMs, []))),
+  ]);
+  clearTimeout(timer);
+  return addresses.some((a) => HOME.check(a, isIPv6(a) ? 'ipv6' : 'ipv4'));
 }
 
 /**
@@ -62,6 +89,7 @@ export async function androidProvisioningQr(
       'The controller URL is not HTTPS; Android provisioning will most likely fail to download the app.',
     );
   }
+  if (await isLocalAddress(settings.publicUrl)) warnings.push(ANDROID_17);
   const png = await QRCode.toBuffer(JSON.stringify(payload), {
     errorCorrectionLevel: 'M',
     margin: 2,

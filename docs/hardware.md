@@ -41,5 +41,8 @@ please tell us how yours does with a **Hardware report** issue, whether it works
   black overlay with the panel still lit.
 - **32-bit UEFI** tablets (many cheap Atom ones) can't boot the Ubuntu installer.
 - **AMD graphics:** the installer only adds Intel's video drivers.
+- **Android 17 can't be set up by QR code** when the controller is on the same network as the tablet:
+  its download service may not use the local network. [Over USB](../agent-android/README.md#set-a-tablet-up-over-usb)
+  works, and so does everything after it.
 - **Android setup** steps in `agent-android/README.md` are written for Samsung's One UI. Other
   makers' menus differ, and some firmware limits what a device owner may change.

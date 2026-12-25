@@ -3625,7 +3625,7 @@ async function enrollPage({ main, onLeave }) {
 
 /**
  * How far the tablet with this QR code is, in words, or '' once the code is used up. Android says
- * nothing while it can't fetch the app, and gives up after about 10 minutes (docs/03 Decision 44).
+ * nothing while it can't fetch the app, and gives up after 10 to 15 minutes (docs/03 Decision 44).
  */
 function setupProgress(token, publicUrl) {
   if (token.useCount >= token.maxUses) return '';
@@ -3637,11 +3637,11 @@ function setupProgress(token, publicUrl) {
     case 'running':
       return `The tablet is downloading the app, since ${at}.`;
     case 'done':
-      return `The tablet downloaded the app at ${at}, and installs it now. If it isn’t online in 5 minutes, look at what it says. If Android couldn’t finish, factory reset the tablet and scan this code again.`;
+      return `The tablet downloaded the app at ${at}, and installs it now. If it isn’t online in 5 minutes, look at what it says. If Android couldn’t finish, factory reset the tablet and scan this code again, or set it up over USB, below.`;
     case 'broken':
-      return `The download broke off at ${at}. Android tries again by itself. If it keeps breaking off, put the tablet closer to the Wi-Fi.`;
+      return `The download broke off at ${at}. Android tries again by itself. If it keeps breaking off, put the tablet closer to the Wi-Fi, or set it up over USB, below.`;
     default:
-      return `No tablet has asked for the app yet. Still so a few minutes after scanning? Then the tablet can’t reach ${publicUrl}, and Android only says so after about 10 minutes. Open that address on a phone on the same Wi-Fi: if it doesn’t open there without a warning, fix that first. Then factory reset the tablet and scan this code again.`;
+      return `No tablet has asked for the app yet. Still so a few minutes after scanning? With Android 17, set the tablet up over USB instead, below. Any other can’t reach ${publicUrl}: open that address on a phone on the same Wi-Fi, and fix what stops it from opening there without a warning. Then factory reset the tablet and scan this code again.`;
   }
 }
 
