@@ -1,6 +1,6 @@
 {
   "name": "@panelkeeper/agent-core",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "type": "module",
   "description": "The protocol half of a Panelkeeper agent, shared by the Linux agent and the simulator",
