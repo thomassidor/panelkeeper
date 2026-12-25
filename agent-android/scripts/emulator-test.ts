@@ -416,11 +416,27 @@ await test('maintenance opens settings, and the kiosk returns', async () => {
   await until('kiosk on top', kioskOnTop);
 });
 await test('there is one kiosk', () => until('one kiosk', oneKiosk));
-await test('a killed app comes back to the kiosk, not to Settings', async () => {
-  const pid = shell('pidof com.thomassidor.panelkeeper');
-  shell('su', '0', 'kill', '-9', pid);
+/** Kills the app; the kiosk and the agent must both come back. */
+const kill = async () => {
+  shell('su', '0', 'kill', '-9', shell('pidof com.thomassidor.panelkeeper'));
+  const since = shell("date '+%m-%d %H:%M:%S.000'");
   await sleep(2000);
   await until('locked', () => locked(), 30_000);
+  await until('kiosk on top', kioskOnTop);
+  // The controller may not have noticed that it was gone, so ask the app's log.
+  const connected = `logcat -d -s panelkeeper:I -T '${since}' | grep -c 'config v.* applied' || true`;
+  await until('connected again', () => Number(shell(connected)) > 0, 30_000);
+};
+await test('a killed app comes back to the kiosk, not to Settings', kill);
+await test('an app killed later on comes back too', async () => {
+  await sleep(10_000);
+  await kill();
+});
+await test('an app killed during maintenance comes back too', async () => {
+  await mustWork('kiosk.maintenance', { minutes: 1 });
+  await until('unlocked', () => !locked());
+  await sleep(3000);
+  await kill();
 });
 await test('hidden apps', async () => {
   const hidden = () =>

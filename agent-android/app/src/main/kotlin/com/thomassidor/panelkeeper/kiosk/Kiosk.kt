@@ -32,6 +32,9 @@ class Kiosk {
     var status: Pair<String, String>? = null
         private set
 
+    /** Whether there is a kiosk activity, in front or not. */
+    val isOpen: Boolean get() = activity != null
+
     /** Any thread. */
     val inMaintenance: Boolean get() = System.currentTimeMillis() < maintenanceUntil
 

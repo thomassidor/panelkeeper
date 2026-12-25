@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Fixed: an Android tablet whose app was killed or crashed could stay on Android's own home screen,
+  unlocked, until a reboot. On Android 11 to 13 it could also stay offline, even after a restart of the
+  agent from the controller. The kiosk and the agent now come back by themselves.
+
 ## [0.5.3] - 2026-12-24
 
 - **Add a panel** says how far an Android tablet is after scanning the QR code: whether it has asked for

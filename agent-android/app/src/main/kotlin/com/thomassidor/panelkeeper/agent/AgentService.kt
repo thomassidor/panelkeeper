@@ -41,9 +41,6 @@ class AgentService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground() // again, as the camera type is only granted while the kiosk is showing
         Panel.startAgent()
-        // Android restarted us without the kiosk, and may be showing whatever was open before it,
-        // such as Settings after maintenance.
-        if (intent == null) Panel.launchKiosk()
         return START_STICKY
     }
 
