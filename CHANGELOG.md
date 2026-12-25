@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-25
+
 - **Add a panel** says that a tablet with Android 17 must be set up over USB when the controller is on the
   same network: Android 17 can't download the app from there, and gives up after 10 to 15 minutes without
   a reason. The guides say so too. An Android 17 tablet that is set up works like any other.
@@ -370,6 +372,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.5]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.5
 [0.5.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.4
 [0.5.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.3
 [0.5.2]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.2
