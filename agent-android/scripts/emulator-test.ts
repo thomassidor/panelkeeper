@@ -459,7 +459,7 @@ await test('restarting the agent', async () => {
       const now = shell('pidof com.thomassidor.panelkeeper || true');
       return now !== '' && now !== pid;
     },
-    30_000,
+    150_000, // the fourth death in a row, for which Android 11 waits almost two minutes
   );
   await until('connected again', answers, 30_000);
   await until('locked', () => locked(), 30_000);
