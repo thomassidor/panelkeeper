@@ -70,7 +70,10 @@ on them from the **Updates** page.
 
 For each tablet:
 
-1. Install the tablet's system updates, then factory reset it. Don't add an account.
+1. Look up the tablet's Android version (**About tablet**). With Android 17, and the controller on the
+   same network as the tablet, the QR code can't work: [set it up over USB](#set-a-tablet-up-over-usb).
+   Else install its system updates, unless they bring Android 17, and factory reset it. Don't add an
+   account.
 2. In the controller: **Panels → Add a panel**, type **Android tablet**, a name, and the Wi-Fi
    name and password (leave them empty for a wired tablet; the password goes only into the QR
    code). **Create setup code** shows the QR code; click it to show it full screen. While the
@@ -81,8 +84,8 @@ For each tablet:
 3. Tap the same spot on the tablet's first (welcome) screen six times, and scan the code. The
    tablet joins the Wi-Fi, downloads the app from your controller, sets it up as device owner and
    shows up online. Below the steps, the page says when the tablet asks for the app and when it has
-   it. A tablet that can't reach the controller keeps trying for about 10 minutes before Android says
-   that it failed; then factory reset it and scan the code again.
+   it. A tablet that can't reach the controller keeps trying for 10 to 15 minutes before Android says
+   that it failed; then factory reset it and scan the code again, or go on over USB.
 4. In the controller, open the panel and choose **More → Maintenance mode for 10 min**, which opens
    Android's Settings and lets you leave the kiosk for that long. On a Samsung tablet, turn on **Protect battery** in Settings:
    the app can't. If you set a maintenance PIN (6 to 12 digits) in the panel's **Settings**, seven quick taps in the
@@ -95,7 +98,7 @@ button until the menu shows.
 
 ## Set a tablet up over USB
 
-For a tablet that Android won't set up with the QR code. It becomes the same panel, with the same app,
+For a tablet with Android 17, or another that Android won't set up with the QR code. It becomes the same panel, with the same app,
 but keeps the maker's apps, which QR setup turns off. You need a computer with `adb` (Android SDK
 platform-tools), and the app on the controller, as for the QR code.
 
@@ -133,3 +136,8 @@ debug build. The top of the file says how to run it. It needs:
   the emulator reaches the demo at `PK_PUBLIC_URL=http://10.0.2.2:8470`.
 
 `ONLY=<regex>` runs only the steps whose names match.
+
+`scripts/emulator-qr.ts` tries the setup by QR code instead, on an emulator that was never set up. The
+top of the file says how. On Android 17, give the demo an address outside the emulator's own network
+(`PK_HOST=0.0.0.0 PK_PUBLIC_URL=http://<the computer's address>:8470`, not `10.0.2.2`), or the download
+fails, as it does on a tablet.

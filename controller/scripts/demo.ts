@@ -33,7 +33,7 @@ const settings = settingsFromEnv({
   PK_PUBLIC_URL: publicUrl,
   PK_ALLOW_INSECURE_HTTP: 'true',
   // In a container, only what Docker publishes reaches it (the command publishes to localhost).
-  PK_HOST: existsSync('/.dockerenv') ? '0.0.0.0' : '127.0.0.1',
+  PK_HOST: process.env.PK_HOST ?? (existsSync('/.dockerenv') ? '0.0.0.0' : '127.0.0.1'),
   PK_PORT: String(port),
   PK_RTSP_PORT: process.env.PK_RTSP_PORT ?? '8554',
   PK_DATA_DIR: ':memory:',
