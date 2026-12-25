@@ -98,7 +98,7 @@ Maintenance turns the screen on, and opens the status bar and Android's Settings
 
 ```
 app/src/main/kotlin/com/thomassidor/panelkeeper/
-PanelkeeperApp.kt             Application; sets up Panel when the process starts
+PanelkeeperApp.kt             Application; sets up Panel when the process starts, and reopens a kiosk that is gone
 SetupActivity.kt              setup over adb (dev-provision.sh): takes the controller URL and token
 admin/AdminReceiver.kt        DeviceAdminReceiver: onProfileProvisioningComplete
 admin/ProvisioningActivity.kt answers GET_PROVISIONING_MODE and ADMIN_POLICY_COMPLIANCE (QR setup)
@@ -151,7 +151,7 @@ BootReceiver.kt               BOOT_COMPLETED, MY_PACKAGE_REPLACED → open the k
 7. **One camera at a time.** Asking for the other one meanwhile answers `busy`.
 8. **`network.ssid` is usually `null`**: Android only tells apps that have location access. `cpuTempC` is always `null`.
 9. **`agent.update` is reported only by a device owner that isn't `testOnly`.** Android installs `testOnly` apps only from adb, so debug builds can't update themselves. `-PtestOnly=false` builds one that can, for the emulator test; its device owner can't be removed without wiping the emulator. Tablets set up with the first 0.1.0 release builds don't report it and need one more factory reset.
-10. **The kiosk reopens itself** whenever Android restarts the app. Otherwise the tablet would show whatever was open before, such as Settings after maintenance.
+10. **The kiosk reopens itself** whenever the app has died, whatever ended it. Otherwise the tablet would show whatever was open before, such as Settings or Android's own launcher. `PanelkeeperApp` does it: when the app's process starts on a tablet that is set up, and half a second later there is no kiosk, it opens one, and the kiosk starts the service. It doesn't wait for Android to restart the service, because Android 11 to 13 may take an app that has just died for an idle one and stop its service instead, which would keep the agent away too. Android always starts the process: at once to tell the device owner that lock task ended, or for the service if that message doesn't come, which is so on Android 11 and when the app died during maintenance. For the service, Android waits a second or two, and four times longer after each further death soon after: almost two minutes by the fourth.
 11. **The APK checksum in QR codes comes from the uploaded APK** (`controller/src/apk.ts`); there is no setting to keep in step.
 12. **The instrumented tests are a script** (`agent-android/scripts/emulator-test.ts`) that drives the app through a real controller, instead of on-device JUnit. It tests more of the chain.
 13. **Kiosk pages may use plain HTTP; the controller may not.** A Homey dashboard is usually `http://<Homey's address>/…`, so the app allows plain HTTP. In release builds the agent itself refuses a controller address that isn't HTTPS (`AgentOptions.allowPlainHttp`).

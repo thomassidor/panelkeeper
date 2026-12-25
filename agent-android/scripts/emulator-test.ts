@@ -6,7 +6,7 @@
 // Set ADB to the path of adb if it isn't on the PATH.
 //
 // UPDATE=<.pkupdate file> also updates the app through the controller, to a newer build of it:
-//   ./gradlew :app:assembleDebug -PtestOnly=false -PversionCode=2000000000 -PversionName=0.2.1-test
+//   ./gradlew :app:assembleDebug -PtestOnly=false -PversionCode=2000000000 -PversionName=99.0.0-test
 // The app on the emulator must be built with -PtestOnly=false too (testOnly apps can't update
 // themselves, and can't be taken off without wiping the emulator), and the controller must trust
 // the file's signature (PK_ARTIFACT_PUBLIC_KEY).
@@ -113,8 +113,11 @@ const stream = async (kind: string, query = '') => {
 };
 const brightness = () => Number(shell('settings get system screen_brightness'));
 const locked = () => /mLockTaskModeState=LOCKED/.test(shell('dumpsys activity activities'));
-const kioskOnTop = () =>
-  /topResumedActivity=.*KioskActivity/.test(shell('dumpsys activity activities'));
+/** The activity in front; Android 12 and older name the line differently. */
+const onTop = () =>
+  /(?:topResumedActivity=|mResumedActivity: ).*/.exec(shell('dumpsys activity activities'))?.[0] ??
+  '';
+const kioskOnTop = () => onTop().includes('KioskActivity');
 const oneKiosk = () =>
   shell('dumpsys activity activities').match(/Hist .*KioskActivity/g)?.length === 1;
 const awake = () => /mWakefulness=Awake/.test(shell('dumpsys power'));
@@ -407,20 +410,33 @@ await test('a crashed page comes back', async () => {
 await test('maintenance opens settings, and the kiosk returns', async () => {
   await mustWork('kiosk.maintenance', { minutes: 1 });
   await until('unlocked', () => !locked());
-  await until('settings on top', () =>
-    /topResumedActivity=.*settings/i.test(shell('dumpsys activity activities')),
-  );
+  await until('settings on top', () => /settings/i.test(onTop()));
   const shot = await cmd('screen.capture');
   equal(shot.error?.message, 'kiosk_not_foreground', 'capture outside the kiosk');
   await until('locked again', () => locked(), 75_000);
   await until('kiosk on top', kioskOnTop);
 });
 await test('there is one kiosk', () => until('one kiosk', oneKiosk));
-await test('a killed app comes back to the kiosk, not to Settings', async () => {
-  const pid = shell('pidof com.thomassidor.panelkeeper');
-  shell('su', '0', 'kill', '-9', pid);
+/** The tablet answers, which `online` doesn't prove right after the app died. */
+const answers = async () => (await cmd('logs.tail', { lines: 1 })).ok === true;
+/** Kills the app; the kiosk and the agent must both come back. */
+const kill = async () => {
+  shell('su', '0', 'kill', '-9', shell('pidof com.thomassidor.panelkeeper'));
   await sleep(2000);
   await until('locked', () => locked(), 30_000);
+  await until('kiosk on top', kioskOnTop);
+  await until('connected again', answers, 30_000);
+};
+await test('a killed app comes back to the kiosk, not to Settings', kill);
+await test('an app killed later on comes back too', async () => {
+  await sleep(10_000);
+  await kill();
+});
+await test('an app killed during maintenance comes back too', async () => {
+  await mustWork('kiosk.maintenance', { minutes: 1 });
+  await until('unlocked', () => !locked());
+  await sleep(3000);
+  await kill();
 });
 await test('hidden apps', async () => {
   const hidden = () =>
@@ -443,10 +459,11 @@ await test('restarting the agent', async () => {
       const now = shell('pidof com.thomassidor.panelkeeper || true');
       return now !== '' && now !== pid;
     },
-    30_000,
+    150_000, // the fourth death in a row, for which Android 11 waits almost two minutes
   );
-  await until('online', async () => (await device()).online, 30_000);
+  await until('connected again', answers, 30_000);
   await until('locked', () => locked(), 30_000);
+  await until('kiosk on top', kioskOnTop);
 });
 await test('a reboot ends in the kiosk, online', async () => {
   await mustWork('device.reboot');
