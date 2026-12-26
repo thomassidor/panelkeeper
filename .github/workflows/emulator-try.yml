@@ -14,12 +14,10 @@ jobs:
       matrix:
         include:
           - { name: full-28, api: 28, img: google_apis, how: adb }
-          - { name: full-29, api: 29, img: google_apis, how: adb }
-          - { name: qr-28, api: 28, img: google_apis, how: qr }
-          - { name: qr-29, api: 29, img: google_apis, how: qr }
+          - { name: full-28-plain, api: 28, img: default, how: adb }
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       ANDROID_AVD_HOME: /home/runner/avd
     steps:
@@ -62,11 +60,13 @@ jobs:
           nohup bash -c "while :; do '$adb' logcat -v time; sleep 1; done" > "$RUNNER_TEMP/out/logcat-all.txt" 2>/dev/null &
           "$adb" shell settings put global window_animation_scale 0
       - name: Controller, enrol, test
+        timeout-minutes: 18
         run: |
+          exec > >(tee "$RUNNER_TEMP/out/test.txt") 2>&1; set -x
           export ADB="$ANDROID_HOME/platform-tools/adb"
           PK_ARTIFACT_PUBLIC_KEY="$(cat "$RUNNER_TEMP/public")" PK_DEMO_DEVICES=0 PK_RTSP_PORT=18554 PK_PUBLIC_URL=http://10.0.2.2:8470 nohup pnpm demo > "$RUNNER_TEMP/demo.log" 2>&1 &
           timeout 60 bash -c 'until grep -q "API token" "$RUNNER_TEMP/demo.log"; do sleep 1; done' || { cat "$RUNNER_TEMP/demo.log"; exit 1; }
-          token=$(sed -n 's/.*API token: *//p' "$RUNNER_TEMP/demo.log")
+          set +x; token=$(sed -n 's/.*API token: *//p' "$RUNNER_TEMP/demo.log")
           mkdir -p "$RUNNER_TEMP/out"
           "$ADB" shell dumpsys package com.google.android.webview | grep -m1 versionName || true
           "$ADB" shell dumpsys webviewupdate | grep -i 'current webview' || true
@@ -79,15 +79,16 @@ jobs:
             agent-android/scripts/dev-provision.sh http://10.0.2.2:8470 "$enroll" emulator > "$RUNNER_TEMP/provision.log" 2>&1 && break
             head -4 "$RUNNER_TEMP/provision.log"; "$ADB" shell dumpsys account | grep -m5 "Account {" || true; sleep 10
           done
-          timeout 120 bash -c "until curl -fsS -H 'authorization: Bearer $token' http://127.0.0.1:8470/api/v1/devices | jq -e '.devices[0].online and .devices[0].state.kiosk.loaded' >/dev/null; do sleep 2; done"
+          timeout 90 bash -c "until curl -fsS -H 'authorization: Bearer $token' http://127.0.0.1:8470/api/v1/devices | jq -e '.devices[0].online and .devices[0].state.kiosk.loaded' >/dev/null; do sleep 2; done"
           sleep 5
           "$ADB" shell dumpsys webviewupdate | grep -i 'current webview' || true
           mkdir -p "$RUNNER_TEMP/out"
           command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null; }
-          ONLY='${{ matrix.only }}' timeout 900 env UPDATE="$RUNNER_TEMP/new.pkupdate" node agent-android/scripts/emulator-test.ts http://127.0.0.1:8470 "$token" "$RUNNER_TEMP/out"
+          ONLY='${{ matrix.only }}' timeout -k 5 840 env UPDATE="$RUNNER_TEMP/new.pkupdate" node agent-android/scripts/emulator-test.ts http://127.0.0.1:8470 "$token" "$RUNNER_TEMP/out"
       - name: App log
         if: always()
-        run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v time > "$RUNNER_TEMP/out/logcat.txt" || true; mkdir -p "$RUNNER_TEMP/out"; cp "$RUNNER_TEMP/demo.log" "$RUNNER_TEMP/out/" || true'
+        timeout-minutes: 2
+        run: 'tail -40 "$RUNNER_TEMP/emulator.log"; cp "$RUNNER_TEMP/provision.log" "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/out/"; timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d -v time > "$RUNNER_TEMP/out/logcat.txt" || true; mkdir -p "$RUNNER_TEMP/out"; cp "$RUNNER_TEMP/demo.log" "$RUNNER_TEMP/out/" || true'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
