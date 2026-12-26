@@ -65,10 +65,10 @@ class AgentService : Service() {
             val exempt = ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
             listOf(exempt or camera, exempt)
         } else {
-            listOf(camera)
+            listOf(camera) // Android 9 and 10 take the types from the manifest
         }
         val errors = types.map { type ->
-            runCatching { startForeground(1, notification, type) }.exceptionOrNull() ?: return
+            runCatching { if (Build.VERSION.SDK_INT >= 30) startForeground(1, notification, type) else startForeground(1, notification) }.exceptionOrNull() ?: return
         }
         Log.e(Panel.TAG, "can't run in the foreground", errors.last())
     }

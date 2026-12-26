@@ -57,7 +57,7 @@ class VideoEncoder(
             setInteger(MediaFormat.KEY_BIT_RATE, BIT_RATE)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, KEYFRAME_SECONDS)
-            setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0) // they come late
+            if (Build.VERSION.SDK_INT >= 29) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0) // they come late
             setInteger(MediaFormat.KEY_PRIORITY, 0) // real time
             // What cameras make.
             setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_PAL)
@@ -137,7 +137,12 @@ class VideoEncoder(
 
         private fun isUsable(info: MediaCodecInfo): Boolean {
             if (!info.isEncoder || MIME !in info.supportedTypes) return false
-            if (!info.isHardwareAccelerated && !isEmulator) return false
+            val hardware = if (Build.VERSION.SDK_INT >= 29) {
+                info.isHardwareAccelerated
+            } else {
+                !info.name.startsWith("OMX.google.") && !info.name.startsWith("c2.android.")
+            }
+            if (!hardware && !isEmulator) return false
             val can = info.getCapabilitiesForType(MIME)
             return CodecCapabilities.COLOR_FormatYUV420Flexible in can.colorFormats &&
                 can.videoCapabilities?.isSizeSupported(CAMERA_WIDTH, CAMERA_HEIGHT) == true

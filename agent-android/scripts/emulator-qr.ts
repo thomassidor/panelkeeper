@@ -57,7 +57,7 @@ function buildScanner(): string {
   const jar = join(out!, 'scan-qr.jar');
   const d8 = join(last(join(sdk!, 'build-tools')), 'd8');
   const classes = ['--lib', androidJar, '--output', jar, join(out!, 'ScanQr.class')];
-  execFileSync(d8, ['--min-api', '30', ...classes], { stdio: 'inherit' });
+  execFileSync(d8, ['--min-api', '28', ...classes], { stdio: 'inherit' });
   return jar;
 }
 

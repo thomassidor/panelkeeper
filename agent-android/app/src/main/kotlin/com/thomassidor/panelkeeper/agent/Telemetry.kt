@@ -47,7 +47,7 @@ class Telemetry(private val context: Context) {
         return mapOf(
             "ip" to ip,
             // Android only tells apps that have location access, so this is usually null.
-            "ssid" to wifi?.ssid?.trim('"')?.takeUnless { it.isEmpty() || it == WifiManager.UNKNOWN_SSID },
+            "ssid" to wifi?.ssid?.trim('"')?.takeUnless { it.isEmpty() || it == "<unknown ssid>" },
             "rssiDbm" to wifi?.rssi?.takeIf { it in -120..-1 }
         )
     }

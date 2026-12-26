@@ -1,0 +1,94 @@
+name: Emulator try-out (throwaway)
+
+on:
+  push:
+    branches: [tmp/min-sdk-28]
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: full-28, api: 28, img: google_apis, how: adb }
+          - { name: full-29, api: 29, img: google_apis, how: adb }
+          - { name: full-31, api: 31, img: google_apis, how: adb }
+          - { name: qr-28, api: 28, img: google_apis, how: qr }
+          - { name: qr-29, api: 29, img: google_apis, how: qr }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/android-sdk
+      - name: Emulator image, meanwhile
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo touch /.dockerenv
+          (yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-${{ matrix.api }};${{ matrix.img }};x86_64" > "$RUNNER_TEMP/sdk.log" 2>&1; echo done > "$RUNNER_TEMP/sdk.done") &
+      - name: Build the app
+        working-directory: agent-android
+        run: |
+          if [ "${{ matrix.before }}" = true ]; then git checkout origin/main -- app/src; fi
+          PK_SIGNING_KEY="$RUNNER_TEMP/signing.key" pnpm -C .. -s signing-key | sed -n 's/^ *PK_ARTIFACT_PUBLIC_KEY=//p' > "$RUNNER_TEMP/public"
+          ./gradlew :app:assembleDebug -PtestOnly=false -PversionCode=2000000000 -PversionName=99.0.0-test --console=plain -q
+          node --conditions=panelkeeper-source scripts/pack-update.ts app/build/outputs/apk/debug/app-debug.apk 99.0.0-test "$RUNNER_TEMP/signing.key" "$RUNNER_TEMP/new.pkupdate"
+          ./gradlew :app:assembleDebug -PtestOnly=false --console=plain -q
+      - name: Boot
+        run: |
+          timeout 600 bash -c 'until [ -f "$RUNNER_TEMP/sdk.done" ]; do sleep 2; done'
+          tail -c 300 "$RUNNER_TEMP/sdk.log"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "system-images;android-${{ matrix.api }};${{ matrix.img }};x86_64" -d pixel_c
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -camera-front emulated -camera-back emulated -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" start-server
+          for i in $(seq 120); do
+            kill -0 $pid 2>/dev/null || { echo "the emulator quit"; tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            [ "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          [ "$(timeout 5 "$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "not booted"; tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          echo "booted after $SECONDS s"
+          "$adb" shell settings put global window_animation_scale 0
+      - name: Controller, enrol, test
+        run: |
+          export ADB="$ANDROID_HOME/platform-tools/adb"
+          PK_ARTIFACT_PUBLIC_KEY="$(cat "$RUNNER_TEMP/public")" PK_DEMO_DEVICES=0 PK_RTSP_PORT=18554 PK_PUBLIC_URL=http://10.0.2.2:8470 nohup pnpm demo > "$RUNNER_TEMP/demo.log" 2>&1 &
+          timeout 60 bash -c 'until grep -q "API token" "$RUNNER_TEMP/demo.log"; do sleep 1; done' || { cat "$RUNNER_TEMP/demo.log"; exit 1; }
+          token=$(sed -n 's/.*API token: *//p' "$RUNNER_TEMP/demo.log")
+          mkdir -p "$RUNNER_TEMP/out"
+          "$ADB" shell dumpsys package com.google.android.webview | grep -m1 versionName || true
+          "$ADB" shell dumpsys webviewupdate | grep -i 'current webview' || true
+          if [ ${{ matrix.how }} = qr ]; then
+            PK_SIGNING_KEY="$RUNNER_TEMP/signing.key" APP=agent-android/app/build/outputs/apk/debug/app-debug.apk WAIT=400 node --conditions=panelkeeper-source agent-android/scripts/emulator-qr.ts http://127.0.0.1:8470 "$token" "$RUNNER_TEMP/out"
+            exit
+          fi
+          enroll=$(curl -fsS -X POST -H "authorization: Bearer $token" -H 'content-type: application/json' -d '{"label":"emulator","platform":"android"}' http://127.0.0.1:8470/api/v1/enrollment-tokens | jq -r .token)
+          for try in 1 2 3 4 5 6; do
+            agent-android/scripts/dev-provision.sh http://10.0.2.2:8470 "$enroll" emulator > "$RUNNER_TEMP/provision.log" 2>&1 && break
+            head -4 "$RUNNER_TEMP/provision.log"; "$ADB" shell dumpsys account | grep -m5 "Account {" || true; sleep 10
+          done
+          timeout 120 bash -c "until curl -fsS -H 'authorization: Bearer $token' http://127.0.0.1:8470/api/v1/devices | jq -e '.devices[0].online and .devices[0].state.kiosk.loaded' >/dev/null; do sleep 2; done"
+          sleep 5
+          "$ADB" shell dumpsys webviewupdate | grep -i 'current webview' || true
+          mkdir -p "$RUNNER_TEMP/out"
+          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null; }
+          ONLY='${{ matrix.only }}' UPDATE="$RUNNER_TEMP/new.pkupdate" node agent-android/scripts/emulator-test.ts http://127.0.0.1:8470 "$token" "$RUNNER_TEMP/out"
+      - name: App log
+        if: always()
+        run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v time > "$RUNNER_TEMP/out/logcat.txt" || true; mkdir -p "$RUNNER_TEMP/out"; cp "$RUNNER_TEMP/demo.log" "$RUNNER_TEMP/out/" || true'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/out

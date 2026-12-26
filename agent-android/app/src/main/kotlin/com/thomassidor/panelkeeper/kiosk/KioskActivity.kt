@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -44,14 +45,21 @@ class KioskActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.setDecorFitsSystemWindows(false)
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             setOnApplyWindowInsetsListener { view, insets ->
                 // Also while a black screen hides it, so the page isn't laid out again each time.
-                val top = if (statusBar) insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top else 0
-                view.setPadding(0, top, 0, 0)
-                insets.inset(0, top, 0, 0)
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val top = if (statusBar) insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top else 0
+                    view.setPadding(0, top, 0, 0)
+                    insets.inset(0, top, 0, 0)
+                } else {
+                    @Suppress("DEPRECATION")
+                    view.setPadding(0, if (statusBar) insets.stableInsetTop else 0, 0, 0)
+                    @Suppress("DEPRECATION")
+                    insets.consumeSystemWindowInsets()
+                }
             }
         }
         status = StatusView(this)
@@ -92,6 +100,15 @@ class KioskActivity : Activity() {
 
     /** Hides the system bars, but for the status bar if the config shows it and the screen isn't black. */
     private fun updateSystemBars() {
+        if (Build.VERSION.SDK_INT < 30) {
+            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            if (!statusBar || Panel.kiosk.black) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = flags
+            return
+        }
         window.insetsController?.apply {
             systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (statusBar && !Panel.kiosk.black) {
@@ -146,7 +163,8 @@ class KioskActivity : Activity() {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         } else {
             // A display mode's size is in the panel's natural orientation.
-            val mode = display.mode
+            @Suppress("DEPRECATION")
+            val mode = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay).mode
             when (orientationFor(rotation, naturalLandscape = mode.physicalWidth > mode.physicalHeight)) {
                 Orientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 Orientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

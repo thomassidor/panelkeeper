@@ -68,6 +68,16 @@ public class ScanQr {
                 throw new Exception(e.getCause());
             }
         }
-        throw new Exception("this Android has no startActivityWithFeature");
+        for (Method m : am.getClass().getMethods()) {
+            // Android 9 and 10
+            if (!m.getName().equals("startActivity") || m.getParameterCount() != 10) continue;
+            try {
+                System.out.println("started: " + m.invoke(am, null, "com.android.shell", intent, null, null, null, 0, 0, null, null));
+                return;
+            } catch (InvocationTargetException e) {
+                throw new Exception(e.getCause());
+            }
+        }
+        throw new Exception("this Android has no startActivity to call");
     }
 }

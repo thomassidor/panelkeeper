@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         applicationId = "com.thomassidor.panelkeeper"
-        minSdk = 30
+        minSdk = 28
         targetSdk = 36 // 37 puts the local network behind a permission (docs/05-agent-android.md, Decisions)
         // The time of the last commit in minutes (Decision 16): it grows with every commit, in any
         // clone. -PversionCode and -PversionName make a newer build to try updates with.
