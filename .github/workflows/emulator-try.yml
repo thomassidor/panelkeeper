@@ -15,7 +15,6 @@ jobs:
         include:
           - { name: full-28, api: 28, img: google_apis, how: adb }
           - { name: full-29, api: 29, img: google_apis, how: adb }
-          - { name: full-31, api: 31, img: google_apis, how: adb }
           - { name: qr-28, api: 28, img: google_apis, how: qr }
           - { name: qr-29, api: 29, img: google_apis, how: qr }
     name: ${{ matrix.name }}

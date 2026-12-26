@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Panel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pk_night</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>

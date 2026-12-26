@@ -52,7 +52,11 @@ public class ScanQr {
                 Class.forName("android.app.admin.IDevicePolicyManager$Stub")
                         .getMethod("asInterface", IBinder.class)
                         .invoke(null, binder);
-        policy.getClass().getMethod("forceUpdateUserSetupComplete", int.class).invoke(policy, 0);
+        try {
+            policy.getClass().getMethod("forceUpdateUserSetupComplete", int.class).invoke(policy, 0);
+        } catch (NoSuchMethodException e) {
+            policy.getClass().getMethod("forceUpdateUserSetupComplete").invoke(policy); // Android 9 and 10
+        }
         // Then what `am` calls.
         Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
         for (Method m : am.getClass().getMethods()) {

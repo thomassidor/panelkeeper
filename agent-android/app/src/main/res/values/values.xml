@@ -11,6 +11,6 @@
     <color name="pk_key">#16303A</color>
     <style name="Panel" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/pk_night</item>
-        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>
