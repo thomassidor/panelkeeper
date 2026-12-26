@@ -27,6 +27,33 @@ please tell us how yours does with a **Hardware report** issue, whether it works
   from a QR code (most tablets with Google services can).
 - A factory reset: device-owner apps can only be set up on a tablet without accounts.
 
+## Older tablets
+
+- **Android 10 and older can't run the app.** Look for updates in the tablet's settings first: many
+  that came with an older Android got 11 or later.
+- **Their browser stops too.** A panel shows its page with Android System WebView, which is built from
+  Chrome. New versions have ended for Android 9 and older, so pages that need a newer browser stop
+  working there, and its security holes stay open:
+
+  | Android | Last version                      |
+  | ------- | --------------------------------- |
+  | 8 and 9 | Chrome 138                        |
+  | 7       | Chrome 119                        |
+  | 6       | Chrome 106                        |
+  | 5       | Chrome 95                         |
+  | 4.4     | The one it came with: no updates  |
+
+  Before Android 7.1.1, a tablet doesn't trust Let's Encrypt's certificates either.
+- **As a browser only:** a kiosk browser app, such as Fully Kiosk Browser, can show a dashboard on an
+  older tablet for as long as its WebView can. Panelkeeper doesn't know that tablet: no status,
+  screenshots, cameras, brightness schedule or updates from the controller.
+- **Community Android** (LineageOS or a generic system image) isn't supported. It needs an unlocked
+  bootloader, a wrong step can leave the tablet unable to start, and each model has its own faults,
+  often the camera. The drivers and firmware stay as old as the maker left them.
+- **Linux on ARM tablets** (postmarketOS, Ubuntu Touch) isn't supported: the Linux agent and its
+  installer are for x86-64. [Issue #23](https://github.com/thomassidor/panelkeeper/issues/23) collects
+  ideas.
+
 ## Known limits
 
 - **A tablet that lay flat for long** may say that it has no battery. Leave it on its charger for a
