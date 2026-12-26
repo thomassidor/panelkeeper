@@ -163,7 +163,10 @@ await test('home and recents stay in the kiosk', async () => {
 const focused = () => /mCurrentFocus=.*/.exec(shell('dumpsys window'))?.[0] ?? '';
 await test('the status bar shows when asked to, and cannot be pulled down', async () => {
   const statusBarShown = () =>
-    /type=statusBars.* visible=true|ITYPE_STATUS_BAR.* visible=true/.test(shell('dumpsys window'));
+    /type=statusBars.* visible=true|ITYPE_STATUS_BAR.* visible=true/.test(shell('dumpsys window')) ||
+    /Window #\d+ Window\{\S+ u0 StatusBar\}(?:(?!Window #)[\s\S])*isVisible=true/.test(
+      shell('dumpsys window windows'),
+    );
   await config({ android: { statusBar: true } });
   await until('shown', statusBarShown);
   for (let i = 0; i < 2; i++) shell('input swipe 600 2 600 700 300');

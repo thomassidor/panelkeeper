@@ -139,7 +139,11 @@ const online = async () => {
   };
   return devices.some((d) => d.name === 'QR test' && d.online);
 };
-const owner = () => shell('dpm', 'list-owners').includes('com.thomassidor.panelkeeper');
+// `dpm list-owners` is missing on Android 9 and 10.
+const owner = () =>
+  (shell('dumpsys', 'device_policy').split('Device Owner:')[1] ?? '')
+    .slice(0, 250)
+    .includes('com.thomassidor.panelkeeper');
 
 const YES = /^(next|accept.*|agree.*|continue|ok|done|got it|i agree|set up)$/i;
 let shown = '';

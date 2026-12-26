@@ -58,6 +58,8 @@ jobs:
           done
           [ "$(timeout 5 "$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "not booted"; tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
           echo "booted after $SECONDS s"
+          mkdir -p "$RUNNER_TEMP/out"
+          nohup bash -c "while :; do '$adb' logcat -v time; sleep 1; done" > "$RUNNER_TEMP/out/logcat-all.txt" 2>/dev/null &
           "$adb" shell settings put global window_animation_scale 0
       - name: Controller, enrol, test
         run: |
@@ -82,7 +84,7 @@ jobs:
           "$ADB" shell dumpsys webviewupdate | grep -i 'current webview' || true
           mkdir -p "$RUNNER_TEMP/out"
           command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null; }
-          ONLY='${{ matrix.only }}' UPDATE="$RUNNER_TEMP/new.pkupdate" node agent-android/scripts/emulator-test.ts http://127.0.0.1:8470 "$token" "$RUNNER_TEMP/out"
+          ONLY='${{ matrix.only }}' timeout 900 env UPDATE="$RUNNER_TEMP/new.pkupdate" node agent-android/scripts/emulator-test.ts http://127.0.0.1:8470 "$token" "$RUNNER_TEMP/out"
       - name: App log
         if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v time > "$RUNNER_TEMP/out/logcat.txt" || true; mkdir -p "$RUNNER_TEMP/out"; cp "$RUNNER_TEMP/demo.log" "$RUNNER_TEMP/out/" || true'
