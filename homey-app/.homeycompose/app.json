@@ -77,6 +77,7 @@
   },
   "homepage": "https://panelkeeper.thomassidor.com/",
   "source": "https://github.com/thomassidor/panelkeeper",
+  "homeyCommunityTopicId": 163662,
   "support": "https://github.com/thomassidor/panelkeeper/issues",
   "bugs": {
     "url": "https://github.com/thomassidor/panelkeeper/issues"
