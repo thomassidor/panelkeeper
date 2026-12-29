@@ -22,6 +22,7 @@
     "noRearCamera": "Dette panel har intet bagkamera.",
     "noCamera": "Dette panel har intet kamera.",
     "time": "Skriv tiderne som 23:00 eller 06:30.",
+    "brightness": "Lysstyrken skal være et tal fra 0 til 100.",
     "removedFromHomey": "Dette panel er fjernet fra Homey.",
     "tokenAgain": "Indtast API-tokenet igen for denne adresse."
   },

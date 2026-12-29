@@ -170,8 +170,7 @@ your home (many routers have one built in). **Don't forward port 443 or 8554 fro
 ## Connect Homey (optional)
 
 You need a Homey Pro. Install the
-[Panelkeeper app](https://homey.app/a/com.thomassidor.panelkeeper/test/) on it; the App Store has it as
-a test version, until Homey has reviewed it. In the admin page, **Settings → Homey and other apps**, make a token and copy the address shown there:
+[Panelkeeper app](https://homey.app/a/com.thomassidor.panelkeeper/) on it, from the Homey App Store. In the admin page, **Settings → Homey and other apps**, make a token and copy the address shown there:
 
 <img src="images/settings.png" alt="The Settings page: General, with the clock; Homey and other apps, with the address to copy, a token name field and Create token" width="720">
 

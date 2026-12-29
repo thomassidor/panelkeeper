@@ -143,6 +143,26 @@ describe('a paired tablet', () => {
     await until(() => d.values.get('onoff') === false);
   });
 
+  it('loses the battery alarm it was paired with', async () => {
+    const a = await started();
+    const d = await paired(a);
+    expect(d.hasCapability('alarm_battery')).toBe(false);
+    d.onUninit();
+    homey.devices.splice(0);
+
+    // As the app starts with a panel that an older version paired, and no controller to ask.
+    app.panels.configure(null);
+    const old = withHomey(new PanelDevice()) as Panel;
+    Object.assign(old, {
+      driver,
+      data: d.data,
+      capabilities: [...d.capabilities, 'alarm_battery'],
+    });
+    homey.devices.push(old);
+    await old.onInit();
+    expect(old.capabilities).toEqual(d.capabilities);
+  });
+
   it('reloads its page with the button', async () => {
     const d = await paired(await started());
     const command = vi.spyOn(d, 'command');
@@ -601,6 +621,29 @@ describe('Flow conditions and actions', () => {
     expect(env.c.store.getConfig(a.deviceId!)!.config.display.brightness).toBe(15);
   });
 
+  it('keeps every brightness within 0 to 100, wherever it comes from', async () => {
+    const a = await started();
+    const d = await paired(a);
+    const sent = vi.spyOn(env.c.hub, 'command');
+    const widgetSets = (brightness: unknown) =>
+      widget.control({ homey, params: { id: d.getId() }, body: { brightness } } as never);
+    try {
+      await run('set_brightness', d, { brightness: 250 });
+      await run('set_brightness', d, { brightness: 12.4 });
+      await d.use('dim', -0.5);
+      await widgetSets(1000);
+      expect(sent.mock.calls.map(([, , params]) => params.value)).toEqual([100, 12, 0, 100]);
+      sent.mockClear();
+      const refused = 'The brightness has to be a number from 0 to 100.';
+      await expect(run('set_brightness', d, { brightness: NaN })).rejects.toThrow(refused);
+      await expect(d.use('dim', NaN)).rejects.toThrow(refused);
+      await expect(widgetSets('50')).rejects.toThrow(refused);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
   it('wakes the screen and turns it off again', async () => {
     const a = await started();
     const d = await paired(a);
@@ -800,14 +843,13 @@ describe('the Panels widget', () => {
     ]);
   });
 
-  it('says when the battery is low, as the low battery alarm does', async () => {
+  it('says when the battery is low', async () => {
     const a = await started();
     const d = await paired(a);
     const low = async () => (await status(d.getId())).panels[0]!.batteryLow;
     const patch = (battery: object) => publishPatch(a, { battery });
     patch({ level: 14, charging: false });
     await until(async () => (await low()) === true, 3000, 'low');
-    expect(d.values.get('alarm_battery')).toBe(true);
     patch({ charging: true });
     await until(async () => (await low()) === false, 3000, 'charging');
   });
@@ -917,6 +959,17 @@ describe('more Flow cards', () => {
     await until(() => run('is_charging', d), 3000, 'charging');
     publishPatch(a, { battery: { charging: false } });
     await until(async () => !(await run('is_charging', d)), 3000, 'not charging');
+  });
+
+  it('whether the battery is below a level', async () => {
+    const a = await started();
+    const d = await paired(a);
+    publishPatch(a, { battery: { level: 14 } });
+    await until(() => d.values.get('measure_battery') === 14, 3000, 'level');
+    const below = async (percent: number) => await run('battery_is_below', d, { percent });
+    expect([await below(14), await below(15), await below(100)]).toEqual([false, true, true]);
+    publishPatch(a, { battery: { level: null } });
+    await until(async () => !(await below(100)), 3000, 'an unknown level is not below any');
   });
 
   it('clears the cache and reloads, and lets people leave the kiosk', async () => {

@@ -12,7 +12,7 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
     ...(can('display.power') ? ['onoff'] : []),
     ...(can('display.brightness') ? ['dim'] : []),
     ...(can('kiosk') ? ['panel_url', 'alarm_generic'] : []),
-    ...(battery?.level != null ? ['measure_battery', 'alarm_battery', 'panel_charging'] : []),
+    ...(battery?.level != null ? ['measure_battery', 'panel_charging'] : []),
     ...(battery?.temperatureC != null ? ['measure_temperature'] : []),
     ...(panel.state?.screen?.lightLux != null ? ['measure_luminance'] : []),
     // A motion sensor once it can see people: on the panel, or on the controller for it.
@@ -23,10 +23,19 @@ export function capabilitiesFor(panel: PanelInfo): string[] {
   ];
 }
 
-/** Whether the battery is low (below 15 % and not charging); null without a level. */
-export function batteryLow(battery: PanelState['battery']): boolean | null {
-  const level = battery?.level ?? null;
-  return level === null ? null : level < 15 && battery?.charging !== true;
+/** Whether the battery is low (below 15 % and not charging); not without a level. */
+export function batteryLow(battery: PanelState['battery']): boolean {
+  return (battery?.level ?? 100) < 15 && battery?.charging !== true;
+}
+
+/**
+ * The brightness to send to a panel: a whole number from 0 to 100, the nearest to what was asked.
+ * Throws for what isn't a number at all.
+ */
+export function brightnessPercent(asked: unknown): number {
+  if (typeof asked !== 'number' || !Number.isFinite(asked))
+    throw new Translatable('error.brightness');
+  return Math.round(Math.min(100, Math.max(0, asked)));
 }
 
 /** Values for the capabilities; null where the panel doesn't know. */
@@ -34,15 +43,13 @@ export function capabilityValues(
   state: PanelState | null,
 ): Record<string, boolean | number | string | null> {
   const { screen, kiosk, battery } = state ?? {};
-  const level = battery?.level ?? null;
   return {
     onoff: screen?.on ?? null,
     dim: screen?.brightness == null ? null : screen.brightness / 100,
     panel_url: kiosk?.url ?? null,
     // Needs attention: the page failed (an update that failed is added by the device).
     alarm_generic: kiosk?.loaded == null ? null : kiosk.loaded === false && !!kiosk.lastError,
-    measure_battery: level,
-    alarm_battery: batteryLow(battery),
+    measure_battery: battery?.level ?? null,
     panel_charging: battery?.charging ?? null,
     measure_temperature: battery?.temperatureC ?? null,
     measure_luminance: screen?.lightLux ?? null,

@@ -10,9 +10,8 @@ unencrypted (and port 8554 for live video).
 
 ## Install
 
-From the Homey App Store, for now as a [test version](https://homey.app/a/com.thomassidor.panelkeeper/test/)
-until Homey has reviewed it. Choose **Install App** there, and the Homey to put it on. Or from a
-checkout of this repo with the [Homey CLI](https://apps.developer.homey.app/the-basics/getting-started):
+From the [Homey App Store](https://homey.app/a/com.thomassidor.panelkeeper/): choose **Install App**
+there, and the Homey to put it on. Or from a checkout of this repo with the [Homey CLI](https://apps.developer.homey.app/the-basics/getting-started):
 
 ```sh
 npm install -g homey
@@ -41,8 +40,7 @@ Each tablet is a device with:
 - buttons that reload its page and bring back its own page;
 - maintenance actions in the device's settings: clear the cache, restart the panel, and let people
   leave the kiosk for 10 minutes (Android);
-- battery level, low battery, charging and the battery's temperature, as far as the tablet reports
-  them;
+- battery level, charging and the battery's temperature, as far as the tablet reports them;
 - the light in the room in lux, on tablets with a light sensor that works;
 - the screen as a picture, and each camera as live video where the controller has live video on
   (`PK_RTSP_PORT`), otherwise as a picture;
@@ -67,8 +65,8 @@ Flow cards:
 - **When** the panel was touched, went offline or came online, its page loaded or failed to load,
   its battery dropped below a level, a person was seen or no one is seen any more, or an update
   failed.
-- **And** the panel is online, it is charging, its screen is on, it shows a page whose address
-  contains a text, or person detection is on.
+- **And** the panel is online, it is charging, its battery is below a level, its screen is on, it
+  shows a page whose address contains a text, or person detection is on.
 - **Then** show a page (or show one for some minutes), reload it, clear the cache, set the
   brightness, wake the screen, take a screenshot or a photo, turn person detection on or off,
   restart the panel, or let people leave the kiosk for a while (Android); a page or brightness can be kept as the tablet's own.

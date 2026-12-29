@@ -137,6 +137,11 @@ class Device extends Base {
     this.capabilities.push(id);
     return Promise.resolve();
   }
+  removeCapability(id: string) {
+    this.capabilities = this.capabilities.filter((c) => c !== id);
+    this.values.delete(id);
+    return Promise.resolve();
+  }
   getCapabilityValue(id: string) {
     return this.values.get(id) ?? null;
   }
