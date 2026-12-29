@@ -22,6 +22,7 @@
     "noRearCamera": "Dit paneel heeft geen achtercamera.",
     "noCamera": "Dit paneel heeft geen camera.",
     "time": "Schrijf de tijden als 23:00 of 06:30.",
+    "brightness": "De helderheid moet een getal van 0 tot 100 zijn.",
     "removedFromHomey": "Dit paneel is uit Homey verwijderd.",
     "tokenAgain": "Vul de API-token opnieuw in voor dit adres."
   },

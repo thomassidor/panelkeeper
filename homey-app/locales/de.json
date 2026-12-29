@@ -22,6 +22,7 @@
     "noRearCamera": "Dieses Panel hat keine Rückkamera.",
     "noCamera": "Dieses Panel hat keine Kamera.",
     "time": "Gib die Zeiten im Format 23:00 oder 06:30 ein.",
+    "brightness": "Die Helligkeit muss eine Zahl von 0 bis 100 sein.",
     "removedFromHomey": "Dieses Panel wurde aus Homey entfernt.",
     "tokenAgain": "Gib das API-Token für diese Adresse erneut ein."
   },

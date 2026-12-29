@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- Changed: a panel in Homey no longer has a battery alarm next to its battery level, as Homey allows only
+  one of the two. It goes away by itself, also from panels that are paired already. Flows that use Homey's
+  own cards for the battery alarm on a panel break: use *The battery dropped below …%* or the new condition
+  *The battery is below …%* instead.
+- Homey: the brightness from a Flow, the widget or the dim slider always stays within 0 to 100. A Flow can
+  use a tag with decimals or a number outside that range; what isn't a number is refused.
+- The Homey app's page in the App Store links to its topic on the Homey Community Forum.
+
 ## [0.5.5] - 2026-12-25
 
 - **Add a panel** says that a tablet with Android 17 must be set up over USB when the controller is on the

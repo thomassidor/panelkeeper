@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SseParser } from '../lib/sse.ts';
 import {
+  batteryLow,
+  brightnessPercent,
   capabilitiesFor,
   capabilityValues,
   configPatch,
@@ -73,7 +75,6 @@ describe('capabilities', () => {
       'panel_url',
       'alarm_generic',
       'measure_battery',
-      'alarm_battery',
       'panel_charging',
       'button.reload',
       'button.own_page',
@@ -101,7 +102,6 @@ describe('capabilities', () => {
       dim: 0.4,
       panel_url: 'http://x/',
       measure_battery: 78,
-      alarm_battery: false,
       panel_charging: true,
       measure_temperature: null,
       measure_luminance: null,
@@ -115,10 +115,27 @@ describe('capabilities', () => {
     [14, true, false],
     [14, null, true],
     [15, false, false],
-    [null, false, null],
-  ])('battery alarm at %s %%, charging %s: %s', (level, charging, alarm) => {
-    const state = { battery: { level, charging, temperatureC: null } };
-    expect(capabilityValues(state).alarm_battery).toBe(alarm);
+    [null, false, false],
+  ])('a battery at %s %%, charging %s, is low: %s', (level, charging, low) => {
+    expect(batteryLow({ level, charging, temperatureC: null })).toBe(low);
+  });
+});
+
+describe('brightness', () => {
+  it.each([
+    [0, 0],
+    [100, 100],
+    [32.6, 33],
+    [-1, 0],
+    [-0.2, 0],
+    [101, 100],
+    [1e9, 100],
+  ])('%s is sent as %s', (asked, sent) => {
+    expect(brightnessPercent(asked)).toBe(sent);
+  });
+
+  it.each([NaN, Infinity, -Infinity, '50', null, undefined, true, {}])('%s is refused', (asked) => {
+    expect(() => brightnessPercent(asked)).toThrow('error.brightness');
   });
 });
 

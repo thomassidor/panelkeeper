@@ -47,6 +47,6 @@ export default {
     const panel = device(request);
     const { on, brightness } = request.body ?? {};
     if (typeof on === 'boolean') await panel.setScreen(on);
-    if (typeof brightness === 'number') await panel.setBrightness(brightness);
+    if (brightness !== undefined) await panel.setBrightness(brightness);
   },
 };

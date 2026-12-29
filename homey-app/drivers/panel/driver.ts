@@ -21,6 +21,11 @@ export default class PanelDriver extends Homey.Driver {
       .getConditionCard('is_charging')
       .registerRunListener(({ device }: Args) => device.isCharging());
     flow
+      .getConditionCard('battery_is_below')
+      .registerRunListener(({ device, percent }: Args<{ percent: number }>) =>
+        device.batteryBelow(percent),
+      );
+    flow
       .getConditionCard('url_contains')
       .registerRunListener(({ device, text }: Args<{ text: string }>) => device.showsUrl(text));
     flow
@@ -42,8 +47,7 @@ export default class PanelDriver extends Homey.Driver {
     );
     action<{ brightness: number; persist?: boolean }>(
       'set_brightness',
-      ({ device, brightness, persist }) =>
-        device.command('display.setBrightness', { value: brightness, persist: persist === true }),
+      ({ device, brightness, persist }) => device.setBrightness(brightness, persist === true),
     );
     action<{ seconds: number }>('wake_screen', ({ device, seconds }) => device.wake(seconds));
     action('take_screenshot', async ({ device }) => ({

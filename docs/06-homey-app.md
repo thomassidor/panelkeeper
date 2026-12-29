@@ -37,9 +37,8 @@ Pair view `list_devices` → `GET /api/v1/devices` → one Homey device per tabl
 | Homey capability | Source / action |
 |---|---|
 | `onoff` | `state.screen.on` ↔ `display.setPower` |
-| `dim` | `state.screen.brightness / 100` ↔ `display.setBrightness` (Decision 7) |
-| `measure_battery` | `state.battery.level` |
-| `alarm_battery` | level < 15 and not charging |
+| `dim` | `state.screen.brightness / 100` ↔ `display.setBrightness` (Decisions 7 and 20) |
+| `measure_battery` | `state.battery.level`. No `alarm_battery` next to it (Decision 19) |
 | `panel_charging` (custom, boolean, read-only) | `state.battery.charging` |
 | `panel_url` (custom, string, read-only, not shown on the device: Homey does not wrap long text, which breaks the layout) | `state.kiosk.url` |
 | `measure_temperature` | `state.battery.temperatureC`, titled "Battery temperature". Added once the panel reports one |
@@ -77,6 +76,7 @@ Page to show (`kiosk_url`), brightness, what the screen does when off (`off_mode
 **Conditions**
 - The panel is online
 - The panel is charging (`state.battery.charging`)
+- The battery is below a level (argument: the percentage; an unknown level is not below any)
 - The page contains … (`state.kiosk.url`)
 - Person detection is on
 
@@ -118,7 +118,7 @@ A Homey dashboard widget (`widgets/panels/`) shows the panels chosen in Homey's 
 3. **Short absences don't count.** A panel or controller that is gone for under 20 seconds (an update, a restart) doesn't become unavailable or start a Flow. An unreachable controller never starts *went offline*: absences are not counted while it is away, and a panel that is offline when it comes back gets 80 seconds, because agents wait up to 72 s before they try again (`02-protocol.md`).
 4. **Every (re)connect fetches all panels again**, so nothing stays wrong after a gap. `Last-Event-ID` is still sent, but a touch or page error that is over a minute old starts no Flow. It still changes what Homey shows, such as the motion alarm and *Needs attention*, so those are right after a gap. A state report from before the reconnect is skipped: the panels just fetched have it already, and an old one would show, and start Flows for, what is long over.
 5. **No Flow cards for what Homey already has.** *Turn the screen on/off* and *the screen is on* come with the `onoff` capability.
-6. **Capabilities are added when a panel starts to report them, and never removed**, because removing one breaks Flows.
+6. **Capabilities are added when a panel starts to report them, and not removed when it stops**, because removing one breaks Flows. The one exception is the battery alarm (Decision 19).
 7. **Dimming a panel in Homey is temporary**, as in the controller. The device setting, or *Keep as the panel's brightness* in the Flow card, changes it for good.
 8. **The night in the device settings is the panel's brightness schedule: its times are the first window's, and *Dim at night* turns all of it off and on.** With only the first window turned off, the next one would be the first and the setting would turn itself on again, and the panel would still dim. The windows turned off are kept in the device's store, since the controller has no place for a schedule that is off, and come back as they were, with any change made to the times in Homey meanwhile. The setting is on whenever the panel has a schedule: one made on the admin page while it is off turns it on, and takes the place of the one that was kept. Removing the device from Homey while it is off loses what was kept.
 9. **The device class is `other`.** As a `light`, the tablets would turn off with "all lights".
@@ -131,3 +131,5 @@ A Homey dashboard widget (`widgets/panels/`) shows the panels chosen in Homey's 
 16. **The backoff starts over only after a stream that worked**: one that brought an event or lasted 30 seconds. A proxy that accepts `/events` and closes it at once would otherwise make the app reconnect, and fetch all panels, every second. A stream is closed whenever the app gives it up, also when fetching the panels after connecting fails.
 17. **"Needs attention" is one alarm for what someone has to look at**: the page failing to load, and an update that failed. `alarm_generic` so dashboards and Flows can show it without a trigger. A failed update is kept in the device's store with the version the panel had then, so it lasts through app restarts; it ends when an update is tried again (`agent.updating`) or the panel reports another version, the sign that one worked.
 18. **The app speaks English, Dutch, German and Danish**: Homey's largest markets and the maintainer's language. Every text people see is in `locales/<lang>.json` or in the compose files' translation objects, also the code's error messages, which get Homey's `__` (`lib/i18n.ts`). What the controller sends, such as a command's error or a camera's name, is shown as it is. Informal address, as Homey itself uses. The admin page is English only, so its menu names stay English in every language. `test/i18n.test.ts` fails if a text lacks a language or a language changes a `__tag__`, `[[arg]]` or `!{{…}}`.
+19. **A panel has the battery level, and no battery alarm.** Homey's rules allow only one of `measure_battery` and `alarm_battery`, and ask for the level where a device reports one; both would show the battery twice. The app removes `alarm_battery` from panels that were paired with it when it starts, without the controller, so nobody has to pair again. Flows with Homey's cards for that alarm break; the app's own *The battery dropped below …%* and *The battery is below …%* take their place, with a level people choose themselves.
+20. **Every brightness goes through one check** (`brightnessPercent` in `lib/mapping.ts`): dimming in Homey, the Flow card, where a tag can bring any number, and the widget. A number outside 0 to 100 becomes 0 or 100 and is rounded, since what was meant is clear; anything that isn't a number is refused. The controller refuses what is not a whole number from 0 to 100 as well, for every client.

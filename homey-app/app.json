@@ -82,6 +82,7 @@
   },
   "homepage": "https://panelkeeper.thomassidor.com/",
   "source": "https://github.com/thomassidor/panelkeeper",
+  "homeyCommunityTopicId": 163662,
   "support": "https://github.com/thomassidor/panelkeeper/issues",
   "bugs": {
     "url": "https://github.com/thomassidor/panelkeeper/issues"
@@ -472,6 +473,41 @@
             "type": "device",
             "name": "device",
             "filter": "driver_id=panel"
+          }
+        ]
+      },
+      {
+        "id": "battery_is_below",
+        "title": {
+          "en": "The battery !{{is|is not}} below a level",
+          "nl": "De batterij !{{zit|zit niet}} onder een niveau",
+          "de": "Der Akkustand !{{liegt|liegt nicht}} unter einem Wert",
+          "da": "Batteriet !{{er|er ikke}} under et niveau"
+        },
+        "titleFormatted": {
+          "en": "The battery !{{is|is not}} below [[percent]]%",
+          "nl": "De batterij !{{zit|zit niet}} onder [[percent]]%",
+          "de": "Der Akkustand !{{liegt|liegt nicht}} unter [[percent]] %",
+          "da": "Batteriet !{{er|er ikke}} under [[percent]]%"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=panel"
+          },
+          {
+            "name": "percent",
+            "type": "number",
+            "title": {
+              "en": "Level",
+              "nl": "Niveau",
+              "de": "Wert",
+              "da": "Niveau"
+            },
+            "min": 1,
+            "max": 100,
+            "value": 20
           }
         ]
       },

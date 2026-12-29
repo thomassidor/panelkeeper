@@ -3,6 +3,7 @@ import type PanelkeeperApp from '../../app.ts';
 import type { ControllerClient, PanelInfo } from '../../lib/controller.ts';
 import {
   batteryLow,
+  brightnessPercent,
   capabilitiesFor,
   capabilityValues,
   configPatch,
@@ -34,7 +35,7 @@ export interface PanelSummary {
   brightness: number | null;
   battery: number | null;
   charging: boolean | null;
-  /** Low enough for the low battery alarm. */
+  /** Low enough to show it in red. */
   batteryLow: boolean;
   canShowScreen: boolean;
   canShowCamera: boolean;
@@ -95,6 +96,7 @@ export default class PanelDevice extends Homey.Device {
 
     // Homey kept the motion alarm while the app was stopped, and a "gone" then was missed.
     this.forgetPeople();
+    this.queue(() => this.dropBatteryAlarm());
     this.queue(() => this.update());
     this.queue(() => this.readSettings());
     await this.work;
@@ -162,6 +164,11 @@ export default class PanelDevice extends Homey.Device {
 
   isCharging(): boolean {
     return this.panels.get(this.panelId)?.state?.battery?.charging === true;
+  }
+
+  batteryBelow(percent: number): boolean {
+    const level = this.panels.get(this.panelId)?.state?.battery?.level ?? null;
+    return level !== null && level < percent;
   }
 
   async command(name: string, params: object = {}): Promise<void> {
@@ -253,7 +260,7 @@ export default class PanelDevice extends Homey.Device {
       brightness: screen?.brightness ?? null,
       battery: battery?.level ?? null,
       charging: battery?.charging ?? null,
-      batteryLow: batteryLow(battery) === true,
+      batteryLow: batteryLow(battery),
       canShowScreen: can('screen.capture'),
       canShowCamera: (info?.cameras.length ?? 0) > 0,
       canTurnOff: can('display.power'),
@@ -277,9 +284,13 @@ export default class PanelDevice extends Homey.Device {
     await this.command('display.setPower', { on });
   }
 
-  /** The brightness for now, as dimming in Homey does. */
-  async setBrightness(percent: number): Promise<void> {
-    await this.command('display.setBrightness', { value: Math.round(percent) });
+  /**
+   * The brightness for now, or with `persist` for good. Dimming in Homey, the Flow card and the
+   * widget all go through here, so a panel never gets one outside 0 to 100.
+   */
+  async setBrightness(percent: unknown, persist = false): Promise<void> {
+    const value = this.translating(() => brightnessPercent(percent));
+    await this.command('display.setBrightness', { value, persist });
   }
 
   // ---------------------------------------------------------------- keeping up with the panel
@@ -295,6 +306,14 @@ export default class PanelDevice extends Homey.Device {
     } catch (err) {
       throw translated(err, translator(this));
     }
+  }
+
+  /**
+   * Panels paired with an older version have the battery alarm next to the level. Homey allows only
+   * one of the two (docs/06-homey-app.md Decision 19).
+   */
+  private async dropBatteryAlarm(): Promise<void> {
+    if (this.hasCapability('alarm_battery')) await this.removeCapability('alarm_battery');
   }
 
   /** One thing at a time, in order. */
