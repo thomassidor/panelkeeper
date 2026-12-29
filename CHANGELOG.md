@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-29
+
 - Changed: a panel in Homey no longer has a battery alarm next to its battery level, as Homey allows only
   one of the two. It goes away by itself, also from panels that are paired already. Flows that use Homey's
   own cards for the battery alarm on a panel break: use *The battery dropped below …%* or the new condition
@@ -380,6 +382,7 @@ The first public release.
 - The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
 - The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
+[0.5.6]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.6
 [0.5.5]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.5
 [0.5.4]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.4
 [0.5.3]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.3
