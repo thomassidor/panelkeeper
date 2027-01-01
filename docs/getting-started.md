@@ -32,6 +32,9 @@ Tablets only trust a controller with a real HTTPS certificate, and a certificate
    stays right.
 3. Keep the page open: the next step needs the **token** at the top.
 
+Choose a name you can keep: every tablet stores it when it is set up, and has to be erased and set up
+again if it changes. The address behind the name may change.
+
 The name leads to an address that only exists in your home, so nobody outside can reach the
 controller, and you open nothing in your router. A domain of your own works too: point a name at the
 same address, and see `example.env` in the next step.
