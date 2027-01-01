@@ -1,6 +1,6 @@
 # Hardware
 
-Panelkeeper has been tried on two tablets. Others should work if they meet the requirements below;
+Panelkeeper has been tried on three tablets. Others should work if they meet the requirements below;
 please tell us how yours does with a **Hardware report** issue, whether it works or not.
 
 ## Tested
@@ -9,6 +9,7 @@ please tell us how yours does with a **Hardware report** issue, whether it works
 | ----------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dell Venue 11 Pro 7130 (Core i5-4300Y)    | Linux: Ubuntu Server 24.04 from the installer | Wi-Fi (Intel AC 7260), touch, backlight, both cameras with hardware H.264, battery level, charging and health         | Tried with BIOS A28 and Secure Boot on. The charge limit is set in the BIOS (Power Management → Primary Battery Charge Configuration → Custom, such as start 50 %, stop 80 %) and holds under Linux. Hung Windows-logo-up, it needs `linux.rotation` 180, and the front camera `rotation` 180 |
 | Samsung Galaxy Tab A7 10.4 (SM-T500)      | Android 12, stock One UI                      | QR setup, kiosk, screen and brightness, screenshots, both cameras, remote touch and keys, updates | Turn on **Protect battery** (charges to 85 %) in Samsung's settings during maintenance; the app can't. Samsung no longer ships security updates for it |
+| Samsung Galaxy Tab A9+ (SM-X216B)         | Android, stock One UI                         | QR setup, kiosk, screen and brightness, screenshots, both cameras, remote touch and keys, updates |                                                                                                                                                        |
 
 ## What a tablet needs
 

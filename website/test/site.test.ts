@@ -12,8 +12,6 @@ const repo = 'https://github.com/thomassidor/panelkeeper';
 const attrs = (name: string) =>
   [...html.matchAll(new RegExp(`\\s${name}="([^"]*)"`, 'g'))].map((m) => m[1]!);
 const isExternal = (url: string) => /^[a-z]+:/i.test(url);
-// The host's first-party analytics: served from the site's own address by the host, not from the repo.
-const analytics = '/_tk/script.js';
 
 describe('the website', () => {
   it('serves files that are in the repo', () => {
@@ -29,8 +27,7 @@ describe('the website', () => {
       ...[...css.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]!),
     ];
     expect(local.length).toBeGreaterThan(10);
-    expect(local.filter((url) => url === analytics)).toHaveLength(1);
-    for (const url of local.filter((u) => u !== analytics)) {
+    for (const url of local) {
       expect(isExternal(url), `${url} is loaded from outside the site`).toBe(false);
       expect(siteFiles[url], `${url} is not served`).toBeDefined();
     }
@@ -93,10 +90,13 @@ describe('the built website', () => {
   it('holds every served file, with its address for link previews and search engines', async () => {
     out = await mkdtemp(join(tmpdir(), 'pk-site-'));
     const base = 'https://example.com/panelkeeper/';
-    await buildSite(out, 'https://example.com/panelkeeper', {
-      name: 'A. Maker',
-      url: 'https://maker.example.com/',
-    });
+    const head = '<script defer src="/stats.js" data-price="$&"></script>';
+    await buildSite(
+      out,
+      'https://example.com/panelkeeper',
+      { name: 'A. Maker', url: 'https://maker.example.com/' },
+      head,
+    );
     for (const served of Object.keys(siteFiles))
       expect(existsSync(join(out, served)), served).toBe(true);
     const built = await readFile(join(out, 'index.html'), 'utf8');
@@ -104,6 +104,9 @@ describe('the built website', () => {
     expect(built).toContain(`<meta property="og:url" content="${base}" />`);
     expect(built).toContain(`<link rel="canonical" href="${base}" />`);
     expect(built).toContain('Made by <a href="https://maker.example.com/">A. Maker</a>.');
+    expect(built).toContain('<nav class="ts-bar" aria-label="maker.example.com">');
+    expect(built).toContain('More projects on <strong>maker.example.com</strong>');
+    expect(built.slice(0, built.indexOf('</head>'))).toContain(head);
 
     const ld = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(built);
     const data = JSON.parse(ld![1]!) as Record<string, unknown>;
@@ -126,6 +129,6 @@ describe('the built website', () => {
 
   it('names no address and no author without a deployment', async () => {
     const plain = await renderIndex();
-    expect(plain).not.toMatch(/rel="canonical"|og:url|ld\+json|Made by/);
+    expect(plain).not.toMatch(/rel="canonical"|og:url|ld\+json|Made by|More projects on|ts-bar/);
   });
 });

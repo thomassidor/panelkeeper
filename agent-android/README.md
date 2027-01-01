@@ -129,11 +129,18 @@ debug build. The top of the file says how to run it. It needs:
 
 - an emulator image without Google Play (the test uses `su`), running as `emulator-…`;
 - a camera in the emulator for the camera steps (start it with `-camera-front emulated` and a
-  window), or expect those steps to fail;
+  window, and on Android 12 with `-camera-back emulated` too), or expect those steps to fail;
 - `ffmpeg` on the PATH for the live video steps, and an image that has Google's dialer for the
   hidden apps step, or expect those to fail;
 - `PK_DEMO_DEVICES=0` for the demo, or the test may pick the demo's simulated Android tablet;
-  the emulator reaches the demo at `PK_PUBLIC_URL=http://10.0.2.2:8470`.
+  the emulator reaches the demo at `PK_PUBLIC_URL=http://10.0.2.2:8470`;
+- `PK_RTSP_PORT=18554` for the demo, or another free port: the emulator itself uses 8554.
+
+Try a change on Android 12 as well as on a newer version, as they behave differently. Two things go
+wrong now and then without a fault in the app: `dev-provision.sh` says that there are already some
+accounts on a new Android 15 or 16 emulator (wipe it and start again), and the *power button* step
+fails on Android 15 (run it again with `ONLY=`). A computer without KVM can run the emulator on a
+GitHub Actions runner, which has it.
 
 `ONLY=<regex>` runs only the steps whose names match.
 

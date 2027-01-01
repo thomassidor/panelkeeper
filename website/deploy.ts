@@ -8,8 +8,9 @@
 //   PK_WEBSITE_DEPLOY=rsync -a --delete {dir}/ www@example.com:/srv/panelkeeper/
 //
 // {dir} in the command becomes the built folder. --dry-run builds it and prints the command.
-// PK_WEBSITE_AUTHOR_NAME and PK_WEBSITE_AUTHOR_URL, if set, put who made the site in the footer and
-// in the page's structured data.
+// PK_WEBSITE_AUTHOR_NAME and PK_WEBSITE_AUTHOR_URL, if set, put who made the site in a bar at the top,
+// in the footer and in the page's structured data. PK_WEBSITE_HEAD, if set, is HTML for the end of the
+// page's head, such as your host's visitor statistics.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,7 +44,7 @@ const authorUrl = optional('PK_WEBSITE_AUTHOR_URL');
 const author: Author | undefined =
   authorName && authorUrl ? { name: authorName, url: new URL(authorUrl).href } : undefined;
 
-await buildSite(join(repoRoot, 'website/_site'), url.href, author);
+await buildSite(join(repoRoot, 'website/_site'), url.href, author, optional('PK_WEBSITE_HEAD'));
 console.log(`Built the website for ${url.href}`);
 if (values['dry-run']) {
   console.log(`Would run: ${command}`);
