@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- The website you publish yourself with `deploy:website` no longer links to the maker's other projects at
+  the top, nor asks for a statistics script: the bar shows your own site, with `PK_WEBSITE_AUTHOR_NAME`
+  and `PK_WEBSITE_AUTHOR_URL`, and the new `PK_WEBSITE_HEAD` adds tags of your own to the page.
+- The guides list the Samsung Galaxy Tab A9+ as tested, say that the controller's name is for good, and
+  have more on running the Android app's emulator test.
+
 ## [0.5.6] - 2026-12-29
 
 - Changed: a panel in Homey no longer has a battery alarm next to its battery level, as Homey allows only
@@ -364,23 +370,6 @@ The first public release.
 - **Android tablets:** a device-owner kiosk app, set up from a QR code, for Android 11 and newer.
 - **Homey app:** tablets as Homey devices (screen, brightness, page, camera, motion), with Flow
   cards.
-
-### Changed from the private versions before it
-
-- **Every installation signs updates with its own key.** `pnpm signing-key` makes it, and the
-  controller needs its public half in `PK_ARTIFACT_PUBLIC_KEY`; there is no built-in key any more.
-  Linux tablets get the key from the agent tarball they are installed with.
-- `deploy:nas` is now `deploy:controller`. It and `update:tablets` read the image and controller
-  address from flags or a gitignored `deploy/local.env`.
-- New devices get the time zone `UTC` unless `PK_TIMEZONE` says otherwise.
-- Logins take turns and slow down after wrong passwords.
-- Only the admin can turn on remote commands (`linux.execAllowed`, `linux.execAsRoot`) or send
-  `system.exec`; API tokens get 403.
-- The controller trusts `X-Forwarded-For` only with `PK_TRUST_PROXY=true`.
-- `hash-password` asks for the password at a hidden prompt only.
-- The Android version code is the last commit's time in minutes, so new clones build newer apps.
-- The Linux installer never erases a removable or USB disk, and erases exactly the disk it showed.
-- The controller image keeps ONNX Runtime for its own architecture, so arm64 images detect people.
 
 [0.5.6]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.6
 [0.5.5]: https://github.com/thomassidor/panelkeeper/releases/tag/v0.5.5
