@@ -232,8 +232,7 @@ Unit tests use sysfs in a temp dir and a mocked CDP. The VM test (Part A) covers
     config (Decision 24). The generated config keeps it a kiosk: no bar, no borders, no key
     bindings (so no way out of Chrome), no Xwayland, and the pointer hidden after 1 s. When
     Chrome exits, `kiosk-session` runs `swaymsg exit` so systemd restarts the whole kiosk. VT
-    switching (Ctrl+Alt+F2) still works. A tablet installed with cage needs `sudo apt install
-    sway` before the update that switches; without it the update undoes itself.
+    switching (Ctrl+Alt+F2) still works.
 27. **A camera's picture is turned in each viewer's ffmpeg** (`cameras.<id>.rotation`), by a filter ahead of the scaling (`transpose=clock`, `hflip,vflip`, `transpose=cclock`), so `maxWidth` is the width of the turned picture; the camera's own ffmpeg copies its JPEGs untouched. A running stream keeps the rotation it started with (the device page restarts its picture when it changes); person detection restarts at once, because it needs people upright. The cameras don't follow the screen's rotation (`02-protocol.md` Decision 16).
 28. **The local pages follow `docs/design.md` §6.** The start page (`localui.ts`) has the night colours, the mark (pulsing while it connects, unlit when something is wrong) and the panel's name large. When the page doesn't load, the kiosk shows the local `/error` page instead of Chrome's own: why, in plain words (the same list as the Android app's), when it tries again, and a *Try now* button that calls the `pkRetry` DevTools binding. `kiosk.error` still carries Chrome's message, and the error page's load doesn't count as the page loading. After a crash Chrome's own page stays.
 29. **Root commands run in a unit of their own, through `systemd-run`.** With
