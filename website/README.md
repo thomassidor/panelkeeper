@@ -40,10 +40,13 @@ node website/build.ts                       # the published folder, in website/_
   The address goes into the page where it has to be absolute: the canonical link, the link
   preview (`og:url`, `og:image`), the structured data for search engines (a
   `<script type="application/ld+json">`, which is data, not a script, so the CSP allows it), and
-  the `robots.txt` and `sitemap.xml` the build adds. Two more settings, both optional, name who
-  made the site, in the footer and in the structured data:
+  the `robots.txt` and `sitemap.xml` the build adds. Three more settings are optional. Two name who
+  made the site, in a bar at the top that links to their own site, in the footer and in the
+  structured data. The third is HTML for the end of the page's head, such as the script of your host's
+  visitor statistics; quote it, and mind that the host's CSP must allow it:
 
   ```sh
   PK_WEBSITE_AUTHOR_NAME=Your Name
   PK_WEBSITE_AUTHOR_URL=https://you.example.com/
+  PK_WEBSITE_HEAD='<script defer src="/stats.js"></script>'
   ```

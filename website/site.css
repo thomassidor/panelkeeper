@@ -232,7 +232,7 @@ code {
   border-color: var(--on-brand);
 }
 
-/* The bar back to the maker's site, at the top of each of their sites. It scrolls away; the
+/* The bar back to the maker's own site, if the deployment names one (build.ts). It scrolls away; the
    header below it is what sticks. Dark in both schemes, like the header it sits on. */
 .ts-bar {
   background: #071216;

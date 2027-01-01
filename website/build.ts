@@ -59,7 +59,7 @@ export const siteFiles: Record<string, string> = {
   'images/related/lightkeeper.jpg': 'docs/related/lightkeeper.jpg',
 };
 
-/** Who made the site, for the footer and the structured data. Set by the deployment. */
+/** Who made the site, for the top bar, the footer and the structured data. Set by the deployment. */
 export interface Author {
   name: string;
   url: string;
@@ -94,13 +94,32 @@ function structuredData(html: string, base: string, author?: Author): string {
   return `<script type="application/ld+json">\n${json}\n</script>`;
 }
 
+/** The bar above the header, back to the maker's own site. */
+function makerBar(author: Author): string {
+  const host = escapeHtml(new URL(author.url).host);
+  return `<nav class="ts-bar" aria-label="${host}">
+      <div class="wrap">
+        <a href="${escapeHtml(author.url)}"
+          ><span aria-hidden="true">←</span
+          ><em>More projects on <strong>${host}</strong></em></a
+        >
+      </div>
+    </nav>`;
+}
+
 /**
- * The page as published. Its address and its author are the deployment's, not the repo's, so
- * with a base URL the page gets its canonical address, absolute link-preview addresses and
- * structured data, and with an author a footer line naming them.
+ * The page as published. Its address, its author and what its host adds to the head are the
+ * deployment's, not the repo's, so with a base URL the page gets its canonical address, absolute
+ * link-preview addresses and structured data, with an author a bar and a footer line naming them,
+ * and with `head` that HTML at the end of its head.
  */
-export async function renderIndex(baseUrl?: string, author?: Author): Promise<string> {
+export async function renderIndex(
+  baseUrl?: string,
+  author?: Author,
+  head?: string,
+): Promise<string> {
   let html = await readFile(join(repoRoot, siteFiles['index.html']!), 'utf8');
+  if (head) html = html.replace('  </head>', () => `    ${head}\n  </head>`);
   if (baseUrl) {
     const base = withSlash(baseUrl);
     html = html
@@ -112,10 +131,13 @@ export async function renderIndex(baseUrl?: string, author?: Author): Promise<st
       .replace('</head>', `${structuredData(html, base, author)}\n  </head>`);
   }
   if (author)
-    html = html.replace(
-      '<p class="fine">',
-      `<p class="fine">Made by <a href="${escapeHtml(author.url)}">${escapeHtml(author.name)}</a>. `,
-    );
+    html = html
+      .replace('<header class="top">', () => `${makerBar(author)}\n\n    <header class="top">`)
+      .replace(
+        '<p class="fine">',
+        () =>
+          `<p class="fine">Made by <a href="${escapeHtml(author.url)}">${escapeHtml(author.name)}</a>. `,
+      );
   return html;
 }
 
@@ -132,12 +154,17 @@ function crawlerFiles(baseUrl: string): Record<string, string> {
   };
 }
 
-export async function buildSite(outDir: string, baseUrl?: string, author?: Author): Promise<void> {
+export async function buildSite(
+  outDir: string,
+  baseUrl?: string,
+  author?: Author,
+  head?: string,
+): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
   for (const [served, source] of Object.entries(siteFiles)) {
     const target = join(outDir, served);
     await mkdir(dirname(target), { recursive: true });
-    if (served === 'index.html') await writeFile(target, await renderIndex(baseUrl, author));
+    if (served === 'index.html') await writeFile(target, await renderIndex(baseUrl, author, head));
     else await copyFile(join(repoRoot, source), target);
   }
   if (baseUrl)
